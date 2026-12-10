@@ -11,3 +11,17 @@
 # Pairing records are generated from the three confirmed owner-blob pairs.
 # The worktree-local installer registers the fail-closed driver command.
 *.i18n.yaml merge=dsh-translation-pairing
+
+# UQMR fork: brand-locked files — on merge conflicts keep the UQMR version.
+# Requires the local driver: git config merge.ours.driver true
+# README/CONTRIBUTING are wholly rewritten here and the favicon is a pure
+# brand asset; line-level merging is meaningless for them. Functional files
+# that merely contain brand strings (index.html, manifest, args.ts,
+# system-prompt, onboarding copy, tests) are deliberately NOT locked —
+# sync with `git merge -X ours upstream/master` so only conflicting lines
+# keep the UQMR version while upstream fixes flow in.
+README.md merge=ours
+README.zh.md merge=ours
+CONTRIBUTING.md merge=ours
+CONTRIBUTING.zh.md merge=ours
+apps/web/public/favicon.svg merge=ours
