@@ -1,44 +1,39 @@
-# DeepSeek Harness
+# UQMR
 
 English | [中文](README.zh.md)
 
-DeepSeek Harness (`dsh`) is an open-source agent harness developed by [DeepSeek AI](https://deepseek.com).
+UQMR is an open-source agent harness for **uncertainty quantification and multiscale reliability** (UQ&MR) workflows, built by the UQ&MR Team on top of [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (MIT License).
 
-It uses an architecture where **everything is a plugin**, and is powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://github.com/cordiverse/paper).
+It inherits the architecture where **everything is a plugin**, powered by [Cordis](https://github.com/cordiverse/cordis), whose design is described in [_A Programming Paradigm for Spatiotemporal Composability_](https://github.com/cordiverse/paper).
 
-## Developer preview
+## Status
 
-DeepSeek Harness is currently in _developer preview_ and is iterating rapidly. **THERE WILL BE COMPATIBILITY-BREAKING CHANGES.**
+UQMR tracks the upstream release line (currently `dsh 0.1.0-rc.7`) and rebrands the user-facing product as **UQMR**. Compatibility-breaking changes on the upstream preview line apply to this fork as well.
 
 ## Run
 
-### Run from `npm`
-
-Install `Node.js`, then run:
+UQMR is not published to npm; run from a repository checkout:
 
 ```sh
-npx @deepseek-ai/dsh web
-```
-
-The command starts the Web UI, served at `http://127.0.0.1:3080` by default. See [Web UI guide](docs/user/guide/index.md).
-
-### Run from source
-
-To run from a repository checkout:
-
-```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/Xiaohu-Zheng/UQMRHarness.git
+cd UQMRHarness
 pnpm install
 pnpm run build
 pnpm dsh web
 ```
 
+The command starts the Web UI, served at `http://127.0.0.1:3080` by default. See the [Web UI guide](docs/user/guide/index.md).
+
+The CLI command name remains `dsh`, inherited from upstream.
+
+## UQ&MR domain plugins
+
+Domain capabilities for the UQ&MR toolchain — the `uqmrlib` algorithm catalog exposed over MCP, data, plotting, and reporting plugins — are under development and will be registered the same way as any other plugin.
+
 ## Community and support
 
-- Feel free to submit feedback or bug reports through [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions).
-- Add the [`dsh-plugin`](https://github.com/topics/dsh-plugin) topic to your plugin repository for discoverability.
-- Join <a href="https://discord.gg/Ycq5dCaS4">DeepSeek Harness Discord community</a>.
+- Submit feedback or bug reports through [Issues](https://github.com/Xiaohu-Zheng/UQMRHarness/issues).
+- For general questions about the underlying harness, plugins, and the wider ecosystem, see upstream [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness).
 
 ## Contributing
 
@@ -50,8 +45,10 @@ Start with the [development guide](docs/development.md) and [architecture docume
 
 For agents, follow [AGENTS.md](AGENTS.md).
 
-## License
+## License and attribution
 
 [MIT](LICENSE)
+
+UQMR is based on [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) by DeepSeek-AI (MIT License). The UQMR name, dolphin mark, and domain-specific assets are the UQ&MR Team's own.
 
 Third-party dependencies and their licenses are disclosed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

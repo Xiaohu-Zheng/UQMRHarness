@@ -1,61 +1,39 @@
-# DeepSeek Harness
+# UQMR
 
 [English](README.md) | 中文
 
-DeepSeek Harness（`dsh`）是由 [DeepSeek AI](https://deepseek.com) 开发的开源 agent harness（智能体框架）。
+UQMR 是由 UQ&MR 团队在 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT 许可）之上构建的开源智能体运行时（agent harness），面向**不确定性量化与多尺度可靠性**（UQ&MR）工作流。
 
-它采用**一切皆插件**的架构，并由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://github.com/cordiverse/paper)。
+它继承**一切皆插件**的架构，由 [Cordis](https://github.com/cordiverse/cordis) 驱动，其设计参见论文 [_A Programming Paradigm for Spatiotemporal Composability_](https://github.com/cordiverse/paper)。
 
-## 开发者预览
+## 状态
 
-DeepSeek Harness 目前处于 _开发者预览_ 阶段，正在快速迭代。**未来将出现破坏兼容性的变更。**
+UQMR 跟随上游发布线（当前为 `dsh 0.1.0-rc.7`），并将用户可见产品品牌化为 **UQMR**。上游预览线的破坏性变更同样会作用于本 fork。
 
 ## 运行
 
-### 通过 `npm` 运行
-
-安装 `Node.js`，然后运行：
+UQMR 未发布到 npm，请从仓库源码运行：
 
 ```sh
-npx @deepseek-ai/dsh web
-```
-
-该命令会启动 Web UI，默认地址为 `http://127.0.0.1:3080`。详见 [Web UI 指南](docs/user/guide/index.md)。
-
-### 从源码运行
-
-如需从仓库源码运行：
-
-```sh
-git clone https://github.com/deepseek-ai/deepseek-harness.git
-cd deepseek-harness
+git clone https://github.com/Xiaohu-Zheng/UQMRHarness.git
+cd UQMRHarness
 pnpm install
 pnpm run build
 pnpm dsh web
 ```
 
+该命令会启动 Web UI，默认地址为 `http://127.0.0.1:3080`。详见 [Web UI 指南](docs/user/guide/index.md)。
+
+CLI 命令名沿用上游的 `dsh`。
+
+## UQ&MR 领域插件
+
+面向 UQ&MR 工具链的领域能力——`uqmrlib` 算法目录（经 MCP 暴露）、数据、绘图与报告插件——正在开发中，将以与其他插件完全相同的方式注册。
+
 ## 社区与支持
 
-- 欢迎通过 [GitHub Discussions](https://github.com/deepseek-ai/deepseek-harness/discussions) 提交反馈或 bug 报告。
-- 为你的插件仓库添加 [`dsh-plugin`](https://github.com/topics/dsh-plugin) 话题，便于被发现。
-- 欢迎加入 DeepSeek Harness 企微群：扫码添加企微小助手并填写入群问卷，完成后小助手会邀请你入群。
-
-<table>
-  <thead>
-    <tr>
-      <th align="center">企微小助手</th>
-      <th align="center">入群问卷</th>
-      <th align="center">微信公众号</th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td align="center"><img src="assets/community-wecom-assistant.png" alt="DeepSeek Harness 企微小助手二维码" width="180" height="180"></td>
-      <td align="center"><a href="https://trtgsjkv6r.feishu.cn/share/base/form/shrcnIt5twSVdLGD52KJBckGCgg"><img src="assets/community-wecom-survey.png" alt="DeepSeek Harness 入群问卷二维码" width="180" height="180"></a></td>
-      <td align="center"><img src="assets/community-wechat-official-account.png" alt="DeepSeek Harness 团队微信公众号二维码" width="180" height="180"></td>
-    </tr>
-  </tbody>
-</table>
+- 欢迎通过 [Issues](https://github.com/Xiaohu-Zheng/UQMRHarness/issues) 提交反馈或 bug 报告。
+- 关于底层 harness、插件体系与更广泛生态的一般性问题，请参见上游 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)。
 
 ## 参与贡献
 
@@ -67,8 +45,10 @@ pnpm dsh web
 
 面向 agent：请遵循 [AGENTS.md](AGENTS.md)。
 
-## 许可证
+## 许可证与署名
 
 [MIT](LICENSE)
+
+UQMR 基于 DeepSeek-AI 的 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（MIT 许可）构建。UQMR 名称、海豚标志及领域专属资产归 UQ&MR 团队所有。
 
 第三方依赖及其许可证见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
