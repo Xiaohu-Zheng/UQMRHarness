@@ -1,12 +1,16 @@
 /* Shell-owned global base: full-height mount plus the theme token sheets.
- * The five ui-theme sheets are the sole token source (--dsw-*); the shell
- * links them here so tokens exist before any plugin CSS lands. scrollbar.css
- * follows design-platform.css because it reads that sheet's tokens. */
+ * The five upstream ui-theme sheets are the sole token source (--dsw-*); the
+ * shell links them here so tokens exist before any plugin CSS lands.
+ * scrollbar.css follows design-platform.css because it reads that sheet's
+ * tokens. The trailing uqmr-overrides.css is fork-only (UQMR re-skin); it
+ * loads last so its re-declared tokens win, and upstream syncs never
+ * conflict with it. */
 @import '@deepseek-ai/dsh-client-ui-theme/styles/base.css';
 @import '@deepseek-ai/dsh-client-ui-theme/styles/design-platform.css';
 @import '@deepseek-ai/dsh-client-ui-theme/styles/scrollbar.css';
 @import '@deepseek-ai/dsh-client-ui-theme/styles/gradient-shadow-text.css';
 @import '@deepseek-ai/dsh-client-ui-theme/styles/shiki.css';
+@import '@deepseek-ai/dsh-client-ui-theme/styles/uqmr-overrides.css';
 
 html,
 body,

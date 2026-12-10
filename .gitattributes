@@ -25,3 +25,7 @@ README.zh.md merge=ours
 CONTRIBUTING.md merge=ours
 CONTRIBUTING.zh.md merge=ours
 apps/web/public/favicon.svg merge=ours
+# Deep UI takeovers: when a fork rewrite wholly owns an upstream file (e.g. a
+# restyled component sheet), lock it here so merges keep the fork version.
+# Register every takeover in docs/uqmr-customizations.md first:
+#   packages/client/<pkg>/src/client/<File>.module.css merge=ours

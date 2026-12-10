@@ -1,0 +1,37 @@
+/*
+ * UQMR brand overrides — fork-only sheet, loaded LAST.
+ *
+ * packages/client/web/src/base.css imports this file after every upstream
+ * sheet (base, design-platform, scrollbar, gradient-shadow-text, shiki), so
+ * any token re-declared here wins the cascade without touching upstream
+ * files. Upstream merges can never conflict with this file.
+ *
+ * Scope guide:
+ * - Token re-skins are the preferred customization: re-declare `--dsw-*`
+ *   alias tokens and every component follows. The token sheets bind on
+ *   `body` (light) and `body[data-ds-dark-theme]` (dark), so overrides must
+ *   target BOTH selectors — a `:root` override loses to the dark-theme
+ *   selector's specificity.
+ * - Global element selectors (body, ::selection, scrollbars) also work.
+ * - CSS Modules class names are hashed at build time and CANNOT be
+ *   targeted from here. To restyle one component, edit its `*.module.css`
+ *   in place, then register the takeover in docs/uqmr-customizations.md so
+ *   upstream syncs re-check it (and optionally lock it with `merge=ours`
+ *   in .gitattributes).
+ *
+ * Templates — uncomment to activate:
+ *
+ * Re-skin the brand primary (UQMR dolphin purple, both themes):
+ *
+ * body,
+ * body[data-ds-dark-theme] {
+ *   --dsw-alias-brand-primary-new-colorprimary-new-color: rgb(103, 80, 164);
+ *   --dsw-alias-brand-primary-invert: rgb(255, 255, 255);
+ * }
+ *
+ * Selection accent:
+ *
+ * ::selection {
+ *   background: rgba(103, 80, 164, 0.24);
+ * }
+ */
