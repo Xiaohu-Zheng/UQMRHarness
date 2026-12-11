@@ -18,20 +18,68 @@
  *   in place, then register the takeover in docs/uqmr-customizations.md so
  *   upstream syncs re-check it (and optionally lock it with `merge=ours`
  *   in .gitattributes).
- *
- * Templates — uncomment to activate:
- *
- * Re-skin the brand primary (UQMR dolphin purple, both themes):
- *
- * body,
- * body[data-ds-dark-theme] {
- *   --dsw-alias-brand-primary-new-colorprimary-new-color: rgb(103, 80, 164);
- *   --dsw-alias-brand-primary-invert: rgb(255, 255, 255);
- * }
- *
- * Selection accent:
- *
- * ::selection {
- *   background: rgba(103, 80, 164, 0.24);
- * }
  */
+
+/*
+ * UQMR dolphin-purple brand scale (hue 256, saturation capped at the
+ * dolphin mark's soft range, lightness ladder kept from the upstream blue
+ * scale). The `--dsw-static-deepseek-*` slot names stay — they are the
+ * brand-scale slots every alias token and component reads; only the values
+ * change, so info buttons, business states, chat bubbles, the sidebar
+ * active accent, the ongoing state dot, and the message shimmer all follow
+ * automatically. Static values are theme-independent.
+ */
+body,
+body[data-ds-dark-theme] {
+  --dsw-static-deepseek-50: rgb(244, 241, 250);
+  --dsw-static-deepseek-100: rgb(237, 234, 247);
+  --dsw-static-deepseek-200: rgb(228, 223, 243);
+  --dsw-static-deepseek-300: rgb(211, 202, 235);
+  --dsw-static-deepseek-400: rgb(162, 144, 213);
+  --dsw-static-deepseek-450: rgb(152, 132, 208);
+  --dsw-static-deepseek-500: rgb(125, 99, 196);
+  --dsw-static-deepseek-600: rgb(100, 72, 178);
+  --dsw-static-deepseek-700-delete: rgb(75, 52, 138);
+  --dsw-static-deepseek-800: rgb(62, 52, 91);
+  --dsw-static-deepseek-900: rgb(47, 40, 66);
+}
+
+/*
+ * Brand primary: the upstream black/white minimal primary becomes dolphin
+ * purple. Primary buttons, input focus rings, selected-card outlines, and
+ * the app spinner all read `--dsw-alias-brand-primary`. White foreground
+ * text on purple-500 keeps WCAG AA (4.7:1) in both themes.
+ */
+body {
+  --dsw-alias-brand-primary: var(--dsw-static-deepseek-500);
+  --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-brand-text: var(--dsw-static-deepseek-600);
+  --dsw-alias-button-primary-hover: var(--dsw-static-deepseek-600);
+  --dsw-alias-button-primary-dimmed: var(--dsw-static-deepseek-100);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-brand-primary: var(--dsw-static-deepseek-500);
+  --dsw-alias-brand-primary-invert: var(--dsw-static-neutral-bluish-00);
+  --dsw-alias-brand-text: var(--dsw-static-deepseek-400);
+  --dsw-alias-button-primary-hover: var(--dsw-static-deepseek-400);
+  --dsw-alias-button-primary-dimmed: var(--dsw-static-deepseek-700-delete);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-00);
+}
+
+/* Brand-tinted text: the welcome hero's bluish headline follows the same
+   purple brand — deep enough for contrast on light backgrounds, light
+   enough to read on dark ones. */
+body {
+  --dsw-alias-label-primary-bluish: var(--dsw-static-deepseek-700);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-alias-label-primary-bluish: var(--dsw-static-deepseek-300);
+}
+
+/* Text selection accent */
+::selection {
+  background: rgba(125, 99, 196, 0.28);
+}

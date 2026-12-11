@@ -4,6 +4,7 @@
 // Robocopy exit codes 0-7 are success (bit flags of what was copied); >= 8 is
 // a real failure.
 import { spawnSync } from 'node:child_process'
+import { copyFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -25,4 +26,12 @@ export default async function afterPack(context) {
     throw new Error(`robocopy failed with exit code ${result.status}`)
   }
   console.log(`[after-pack] robocopy finished with exit code ${result.status}`)
+
+  // Window icon source: BrowserWindow resolves it from the app resources
+  // directory (see src/window.ts resolveIconPath).
+  await copyFile(
+    join(appDir, 'resources', 'icon.png'),
+    join(context.appOutDir, 'resources', 'icon.png'),
+  )
+  console.log('[after-pack] copied window icon')
 }

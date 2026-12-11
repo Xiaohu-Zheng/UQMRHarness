@@ -1,7 +1,21 @@
-import { BrowserWindow } from 'electron'
+import { app, BrowserWindow } from 'electron'
+import { join } from 'node:path'
 
 /** Background matched to the shell's dark theme so first paint is not white. */
 const BACKGROUND_COLOR = '#141414'
+
+/**
+ * Resolve the window icon: the packaged install carries the dolphin asset in
+ * the app resources directory (copied by the after-pack hook), dev resolves it
+ * from the workspace. Explicit is required — without an icon, Windows falls
+ * back to the loaded page's favicon (the served web app's), which is not the
+ * desktop app's own brand.
+ */
+function resolveIconPath(): string {
+  return app.isPackaged
+    ? join(process.resourcesPath, 'icon.png')
+    : join(app.getAppPath(), 'resources', 'icon.png')
+}
 
 /**
  * Create the single application window. The window stays hidden until first
@@ -15,6 +29,7 @@ export function createWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 600,
     title: 'UQMR',
+    icon: resolveIconPath(),
     autoHideMenuBar: true,
     show: false,
     backgroundColor: BACKGROUND_COLOR,

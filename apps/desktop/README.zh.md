@@ -45,4 +45,4 @@ corepack pnpm run desktop:package
 
 - 仅打包 Windows x64；macOS/Linux 属于 electron-builder 配置扩展。
 - 暂无桌面特有表面（原生菜单、托盘、自动更新）；界面即 Web UI。
-- 凭据与配置沿用 `dsh` 家目录约定（`~/.dsh`）。
+- 凭据与配置使用 UQMR 专属家目录（`~/.uqmr`），与同机安装的 DeepSeek Harness（`~/.dsh`）数据完全隔离。
