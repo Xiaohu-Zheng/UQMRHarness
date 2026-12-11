@@ -8,6 +8,11 @@ asar: true
 # electron's own postinstall) instead of downloading a matching zip again;
 # keeps packaging fully offline once dependencies are installed.
 electronDist: node_modules/electron/dist
+# Ship only the locales the desktop shell actually serves; Chromium ships 55
+# language packs (~46 MB) that would otherwise ride along unused.
+electronLanguages:
+  - zh-CN
+  - en-US
 files:
   - package.json
   - lib/**/*.js
