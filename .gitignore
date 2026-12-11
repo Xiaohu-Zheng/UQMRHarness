@@ -40,3 +40,10 @@ apps/desktop/.build/
 worktrees/
 .agents/worktrees/
 .typert-*/
+/.*.ps1
+/.*.mjs
+/.*.cmd
+/.*.log
+/.*.tmp
+/.*.signal
+/.build-tmp-bin/
