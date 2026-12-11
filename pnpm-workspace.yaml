@@ -40,6 +40,9 @@ peerDependencyRules:
 allowBuilds:
   esbuild: true
   lefthook: true
+  # The desktop shell's Electron dependency downloads its prebuilt binary
+  # through its postinstall; no other build step is involved.
+  electron: true
   # Cross-platform boundary for the persistent PTY backend, including ConPTY on Windows.
   node-pty: true
   # Pulled in by @earendil-works/pi-ai (optional LLM API backend). pnpm lists
@@ -53,6 +56,9 @@ allowBuilds:
   # The Python runtime deploy includes the reviewed workspace postinstall that
   # restores the executable bit on node-pty's macOS spawn helper.
   '@deepseek-ai/dsh-subprocess-local@file:packages/subprocess/subprocess-local': true
+  # Pulled in by electron-builder's Squirrel target, which the NSIS-only desktop
+  # build never uses, so its install script is denied.
+  electron-winstaller: false
 
 minimumReleaseAgeExclude:
   # Fresh pi-ai releases carry the model catalog updates that are the whole

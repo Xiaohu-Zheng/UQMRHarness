@@ -1,0 +1,29 @@
+appId: cn.uqmr.desktop
+productName: UQMR
+directories:
+  output: release
+  buildResources: resources
+asar: true
+# Use the dist tree already unpacked under node_modules/electron (populated by
+# electron's own postinstall) instead of downloading a matching zip again;
+# keeps packaging fully offline once dependencies are installed.
+electronDist: node_modules/electron/dist
+files:
+  - package.json
+  - lib/**/*.js
+# Copy the staged dsh runtime with a afterPack hook instead of extraResources:
+# electron-builder copies extraResources file-by-file, which takes hours for the
+# ~200k-file runtime tree; robocopy with parallel threads finishes in minutes.
+afterPack: scripts/after-pack.mjs
+win:
+  icon: resources/icon.png
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  artifactName: UQMR-Setup-${version}.${ext}
+  shortcutName: UQMR

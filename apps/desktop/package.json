@@ -1,0 +1,32 @@
+{
+  "name": "@uqmr/desktop",
+  "description": "UQMR desktop shell: an Electron window over a bundled dsh web runtime",
+  "version": "0.1.0-rc.7",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/deepseek-ai/deepseek-harness.git",
+    "directory": "apps/desktop"
+  },
+  "type": "module",
+  "main": "lib/main.js",
+  "license": "MIT",
+  "scripts": {
+    "build": "tsdown",
+    "dev": "tsdown && electron .",
+    "start": "electron .",
+    "prepare:runtime": "node --import tsx/esm scripts/prepare-runtime.ts",
+    "package": "tsdown && node --import tsx/esm scripts/prepare-runtime.ts && electron-builder --win --x64"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.0",
+    "electron": "^44.11.5",
+    "electron-builder": "^26.17.0",
+    "extract-zip": "^2.0.1",
+    "tsdown": "^0.22.2",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  }
+}

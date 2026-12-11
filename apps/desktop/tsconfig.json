@@ -1,0 +1,12 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "outDir": "lib/types"
+  },
+  "include": [
+    "src",
+    "scripts",
+    "tsdown.config.ts"
+  ]
+}
