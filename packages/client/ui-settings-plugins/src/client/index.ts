@@ -13,9 +13,13 @@ import type { ConnectionHandle } from '@deepseek-ai/dsh-client-connection/client
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 // Type-only: the settings shell's SlotMap merge (the 'settings.section' entry)
-// and the ctx.settingsScope Context merge. Cross-plugin collaboration goes
-// through the service, never a value import (client bundle purity gate).
+// and the ctx.settingsScope/ctx.settingsPanel Context merges. Cross-plugin
+// collaboration goes through the service, never a value import (client bundle
+// purity gate).
 import type {} from '@deepseek-ai/dsh-client-ui-settings/client'
+// Type-only: pulls ui-settings-general's Context merge (ctx.settingsPanel)
+// and the service face the footer entry calls through.
+import type { SettingsPanelOpener } from '@deepseek-ai/dsh-client-ui-settings-general/client'
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 import { resolveSlotLabel } from '@deepseek-ai/dsh-client-ui-slots'
 // Type-only: the ctx.remote Context merge and the forwarded-event key face.
@@ -23,6 +27,8 @@ import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import { AgentLoopCard } from './AgentLoopCard.tsx'
 import { BashCard } from './BashCard.tsx'
 import { ConfigurablePluginsTab } from './ConfigurablePluginsTab.tsx'
+import { PluginsFooterButton } from './PluginsFooterButton.tsx'
+import type { PluginsFooterButtonFace } from './PluginsFooterButton.tsx'
 import { PluginsSettingsSection } from './PluginsSettingsSection.tsx'
 import type { PluginsSettingsSectionInjected, PluginsSettingsTabEntry } from './PluginsSettingsSection.tsx'
 import { WebSearchCard } from './WebSearchCard.tsx'
@@ -33,6 +39,7 @@ import { WEB_SEARCH_NS, WebSearchCardController } from './web-search-card-contro
 import { en, zh } from './locales.ts'
 
 export type { PluginsSettingsSectionInjected, PluginsSettingsSectionProps } from './PluginsSettingsSection.tsx'
+export type { PluginsFooterButtonProps, PluginsFooterButtonFace } from './PluginsFooterButton.tsx'
 export type { ConfigurablePluginsTabProps } from './ConfigurablePluginsTab.tsx'
 export type { ConfigurablePluginsTabFace, ConfigurablePluginsTabState } from './tab-store.ts'
 export type { PluginCardProps } from './PluginCard.tsx'
@@ -49,7 +56,7 @@ export type { WebSearchCardFace, WebSearchCardState } from './web-search-card-co
 const NS = 'settings.plugins'
 
 /** Required services (cordis fiber inject). */
-export const inject = ['slots', 'locale', 'connection', 'remote', 'settingsScope']
+export const inject = ['slots', 'locale', 'connection', 'remote', 'settingsScope', 'settingsPanel']
 
 /**
  * Mount the plugin configuration section and the cards this package ships.
@@ -172,4 +179,18 @@ export function apply(ctx: ClientContext): void {
       inject: () => webSearch.inject(),
     }, WebSearchCard)
   })
+
+  // The sidebar-foot entry for this surface: always present, unlike the
+  // Cordis run-management badge above which mounts only with live dynamic
+  // plugins. It opens this section in the settings panel through the
+  // panel-opener service, so the two entries share one destination.
+  ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
+    name: 'sidebar.footer.action',
+    id: 'plugins-settings',
+    order: 0,
+    locale: NS,
+    inject: (): PluginsFooterButtonFace => ({
+      onOpen: (sectionId) => { (ctx.get('settingsPanel') as SettingsPanelOpener).open(sectionId) },
+    }),
+  }, PluginsFooterButton))
 }

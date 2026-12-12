@@ -30,7 +30,14 @@ function mount({
     { id: 'welcome', order: -100 },
     { id: 'credential', order: 0 },
   ],
-}: { wide?: boolean; onboardingActive?: boolean; rows?: Row[]; steps?: Step[] } = {}) {
+  panelOpener = { bind: () => () => {}, open: () => {} },
+}: {
+  wide?: boolean
+  onboardingActive?: boolean
+  rows?: Row[]
+  steps?: Step[]
+  panelOpener?: { bind: (opener: (id: string) => void) => () => void; open: (id: string) => void }
+} = {}) {
   // Mutable row source standing in for the bound useSections hook; bump()
   // plays a ledger change through the same observable contract.
   let current = rows
@@ -64,6 +71,7 @@ function mount({
       return select(current)
     },
     renderSlot,
+    panelOpener: panelOpener as never,
   }
   const view = render(<SettingsRoot {...props} />)
   const bump = (next: Row[]) => {
@@ -265,5 +273,26 @@ describe('SettingsPanel navigation', () => {
     expect(listeners.size).toBe(1)
     view.unmount()
     expect(listeners.size).toBe(0)
+  })
+})
+
+describe('SettingsPanel open requests', () => {
+  it('binds its open callback to the panel opener while mounted', () => {
+    let delivered: ((id: string) => void) | undefined
+    const bound = mount({ panelOpener: { bind: (opener) => { delivered = opener; return () => {} }, open: () => {} } })
+    expect(delivered).toBeTypeOf('function')
+    act(() => { delivered!('models') })
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Models' }).getAttribute('aria-current')).toBe('true')
+    expect(screen.getByTestId('section-models')).toBeTruthy()
+    bound.view.unmount()
+  })
+
+  it('releases the binding when it unmounts', () => {
+    const release = vi.fn()
+    const { view } = mount({ panelOpener: { bind: () => release, open: () => {} } })
+    expect(release).not.toHaveBeenCalled()
+    view.unmount()
+    expect(release).toHaveBeenCalledTimes(1)
   })
 })

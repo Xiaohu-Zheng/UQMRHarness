@@ -137,7 +137,9 @@ export function SidebarRoot({
             aria-label={t('session.new.label')}
             onClick={() => { startSession() }}
           >
-            <BrandWordmark />
+            {/* 32 doubles the shipped default so the wordmark holds the
+                logo row like a product header rather than an inline icon. */}
+            <BrandWordmark size={32} />
           </button>
         )}
         {/* Rail resting state is the dolphin mark; hovering swaps in the panel

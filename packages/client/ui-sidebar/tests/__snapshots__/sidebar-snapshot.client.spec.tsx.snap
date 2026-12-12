@@ -101,16 +101,16 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
       >
         <span
           aria-hidden="true"
-          style="display: inline-flex; align-items: center; gap: 7px; height: 24px;"
+          style="display: inline-flex; align-items: center; gap: 10px; height: 32px;"
         >
           <img
             alt=""
-            height="24"
+            height="32"
             src="/uqmr.png"
-            width="24"
+            width="32"
           />
           <span
-            style="font-size: 15px; font-weight: 600; letter-spacing: 0.5px; line-height: 1;"
+            style="font-size: 20px; font-weight: 600; letter-spacing: 0.64px; line-height: 1;"
           >
             UQMR
           </span>
@@ -202,16 +202,16 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
       >
         <span
           aria-hidden="true"
-          style="display: inline-flex; align-items: center; gap: 7px; height: 24px;"
+          style="display: inline-flex; align-items: center; gap: 10px; height: 32px;"
         >
           <img
             alt=""
-            height="24"
+            height="32"
             src="/uqmr.png"
-            width="24"
+            width="32"
           />
           <span
-            style="font-size: 15px; font-weight: 600; letter-spacing: 0.5px; line-height: 1;"
+            style="font-size: 20px; font-weight: 600; letter-spacing: 0.64px; line-height: 1;"
           >
             UQMR
           </span>

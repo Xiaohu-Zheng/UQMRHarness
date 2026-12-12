@@ -84,6 +84,7 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
     name: 'sidebar.footer.action',
     id: 'cordis-panel',
+    order: 10,
     locale: NS,
     inject: (): CordisPanelFace => ({
       hooks: {

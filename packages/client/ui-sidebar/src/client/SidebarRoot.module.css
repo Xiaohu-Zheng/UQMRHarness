@@ -258,6 +258,10 @@
 
 .footerActions {
   display: flex;
+  /* Footer actions stack as full-width rows above Settings, mirroring the
+     conversation-side menu lists. */
+  flex-direction: column;
+  gap: 2px;
 }
 
 .collapsed .footArea {

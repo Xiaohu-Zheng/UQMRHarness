@@ -7,6 +7,7 @@ import { SlotRegistry } from '@deepseek-ai/dsh-client-runtime/client'
 import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { TestRemote, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
 import { SettingsScopeBinder } from '@deepseek-ai/dsh-client-ui-settings/client'
+import { SettingsPanelOpener } from '@deepseek-ai/dsh-client-ui-settings-general/client'
 import { apply, inject } from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
 import type {
   ConfigurablePluginsTabFace, PluginsSettingsSectionInjected,
@@ -53,19 +54,23 @@ async function bench(served?: string[]) {
     },
   } as never)
   await ctx.plugin(SettingsScopeBinder).await()
+  new SettingsPanelOpener(ctx)
   return { ctx, slots: ctx.get('slots') as SlotRegistry, describeCredentials, describeSettings }
 }
 
 function declareRoot(slots: SlotRegistry): () => void {
   return slots.register({
     name: 'root',
-    children: { 'settings.section': { kind: 'list', scope: 'root' } },
+    children: {
+      'settings.section': { kind: 'list', scope: 'root' },
+      'sidebar.footer.action': { kind: 'list', scope: 'root' },
+    },
   } as never, () => null)
 }
 
 describe('ui-settings-plugins apply', () => {
   it('declares the services it uses', () => {
-    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'settingsScope'])
+    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'settingsScope', 'settingsPanel'])
   })
 
   it('registers one Plugins section and declares the tab and card slots', async () => {
@@ -218,5 +223,19 @@ describe('ui-settings-plugins apply', () => {
     expect(slots.entries('settings.section')).toHaveLength(0)
     expect(slots.spec('settings.plugins.tab')).toBeUndefined()
     expect(slots.spec('settings.plugin.item')).toBeUndefined()
+  })
+
+  it('registers the sidebar-foot Plugins entry that opens this section through the service', async () => {
+    const { ctx, slots } = await bench()
+    declareRoot(slots)
+    await ctx.plugin({ inject: [...inject], apply }).await()
+
+    const entry = slots.entries('sidebar.footer.action').find(e => e.options.id === 'plugins-settings')!
+    expect(entry.options).toMatchObject({ order: 0 })
+
+    const face = (entry.inject as unknown as () => { onOpen: (id: string) => void })()
+    const open = vi.spyOn(ctx.get('settingsPanel') as SettingsPanelOpener, 'open')
+    face.onOpen('plugins')
+    expect(open).toHaveBeenCalledWith('plugins')
   })
 })
