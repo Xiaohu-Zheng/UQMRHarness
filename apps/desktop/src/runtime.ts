@@ -122,8 +122,10 @@ export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
     }
     if (lines.length > OUTPUT_TAIL_LINES) lines.splice(0, lines.length - OUTPUT_TAIL_LINES)
   }
-  child.stdout?.on('data', collect)
-  child.stderr?.on('data', collect)
+  // The literal ['ignore', 'pipe', 'pipe'] stdio above types both streams as
+  // present, so the optional chain is unnecessary.
+  child.stdout.on('data', collect)
+  child.stderr.on('data', collect)
 
   const outputTail = (): string => lines.join('\n')
   const ready = new Promise<void>((resolveReady, rejectReady) => {
@@ -133,8 +135,14 @@ export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
       rejectReady(new Error(`${message}\n--- dsh web output ---\n${outputTail()}`))
     }
     const poll = setInterval(() => {
-      if (child.exitCode !== null) return fail(`dsh web exited with code ${child.exitCode} before serving`)
-      if (Date.now() - startedAt > READY_TIMEOUT_MS) return fail(`dsh web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`)
+      if (child.exitCode !== null) {
+        fail(`dsh web exited with code ${child.exitCode} before serving`)
+        return
+      }
+      if (Date.now() - startedAt > READY_TIMEOUT_MS) {
+        fail(`dsh web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`)
+        return
+      }
       const request = http.get({ host: '127.0.0.1', port, path: '/' }, (response) => {
         response.resume()
         if (response.statusCode === 200) {

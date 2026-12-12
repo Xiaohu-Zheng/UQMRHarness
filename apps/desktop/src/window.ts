@@ -34,23 +34,26 @@ export function createWindow(): BrowserWindow {
     show: false,
     backgroundColor: BACKGROUND_COLOR,
   })
-  window.once('ready-to-show', () => window.show())
+  window.once('ready-to-show', () => {
+    window.show()
+  })
   return window
 }
 
 /**
- * Render a startup failure inside the window itself instead of leaving a blank
- * frame. The runtime output tail is shown so a misconfigured checkout is
- * diagnosable without reopening the launching terminal.
+ * Render a startup or runtime failure inside the window itself instead of
+ * leaving a blank frame. The error text is shown so a misconfigured checkout
+ * or a dead runtime is diagnosable without reopening the launching terminal.
  * @param window - The window to render into.
- * @param error - The boot failure, already carrying the runtime output tail.
+ * @param error - The failure, already carrying the runtime output tail when known.
+ * @param heading - Page headline; defaults to the startup-failure wording.
  */
-export async function showRuntimeFailure(window: BrowserWindow, error: unknown): Promise<void> {
+export async function showRuntimeFailure(window: BrowserWindow, error: unknown, heading = 'UQMR 桌面端启动失败'): Promise<void> {
   const message = error instanceof Error ? error.message : String(error)
   const html = [
     '<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>UQMR</title>',
     `<body style="font-family: system-ui, sans-serif; background: ${BACKGROUND_COLOR}; color: #e6e6e6; padding: 32px;">`,
-    '<h2 style="color: #ff6b6b;">UQMR 桌面端启动失败</h2>',
+    `<h2 style="color: #ff6b6b;">${escapeHtml(heading)}</h2>`,
     `<pre style="white-space: pre-wrap; line-height: 1.6;">${escapeHtml(message)}</pre>`,
     '</body></html>',
   ].join('')

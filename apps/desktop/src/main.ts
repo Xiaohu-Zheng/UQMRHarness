@@ -1,9 +1,59 @@
 import { app, type BrowserWindow } from 'electron'
+import { join } from 'node:path'
+import { writeCrashLog } from './crash-log.ts'
 import { findFreePort, resolveRuntimeSpec, startRuntime, stopRuntime, type RunningRuntime } from './runtime.ts'
 import { createWindow, showRuntimeFailure } from './window.ts'
 
 let window: BrowserWindow | undefined
 let runtime: RunningRuntime | undefined
+// True from `before-quit` on: a child exit seen afterwards is the intentional
+// teardown, not a runtime crash worth reporting.
+let stopping = false
+// Flips once boot() has resolved; unhandled failures before it are `booting`.
+let booted = false
+
+/**
+ * Persist one unhandled main-process failure as a crash log beside the app
+ * data and surface it in the window. The upstream desktop once exited on an
+ * unhandled boot-time `fetch failed` (ECONNRESET); this handler is the shell's
+ * promise that a transport-level failure degrades to an error page instead of
+ * a dead process.
+ * @param error - The uncaught exception or unhandled rejection reason.
+ */
+function reportUnhandled(error: unknown): void {
+  writeCrashLog({
+    dir: join(app.getPath('userData'), 'logs'),
+    phase: booted ? 'running' : 'booting',
+    appLabel: `@uqmr/desktop ${app.getVersion()}`,
+    locale: resolveLocale(),
+    electronVersion: process.versions.electron,
+    nodeVersion: process.versions.node,
+    platform: `${process.platform} ${process.arch}`,
+    pid: process.pid,
+    error,
+  })
+  const target = window
+  if (target !== undefined && !target.isDestroyed()) {
+    showRuntimeFailure(target, error, 'UQMR 遇到未处理的错误').catch(() => {
+      // The error page itself failed to render (window mid-close, GPU gone);
+      // the crash log written above is the remaining record.
+    })
+  }
+}
+
+function resolveLocale(): string {
+  try {
+    return app.getLocale()
+  } catch {
+    // `getLocale` is documented for the ready phase; a pre-ready crash still logs.
+    return 'unknown'
+  }
+}
+
+// Node turns an unhandled rejection into an exit and Electron turns an
+// uncaught exception into its error dialog; both must land here instead.
+process.on('uncaughtException', reportUnhandled)
+process.on('unhandledRejection', reportUnhandled)
 
 /**
  * Boot sequence: pick a free port, launch the `dsh web` runtime behind it, and
@@ -23,6 +73,19 @@ async function boot(): Promise<void> {
       port,
     }), port)
     await runtime.ready
+    booted = true
+    // A runtime that dies mid-session otherwise leaves a dead page. The exit
+    // code and signal are reported independently, and `stopping` separates
+    // the intentional teardown from a crash.
+    runtime.child.on('exit', (code, signal) => {
+      if (stopping) return
+      const target = window
+      if (target === undefined || target.isDestroyed()) return
+      const tail = runtime?.outputTail() ?? ''
+      void showRuntimeFailure(target, new Error(`UQMR 运行时已退出 (code: ${code}, signal: ${signal})\n--- dsh web output ---\n${tail}`), 'UQMR 桌面端运行时已停止').catch(() => {
+        // The window may be closing concurrently; nothing further to record.
+      })
+    })
     await appWindow.loadURL(`http://127.0.0.1:${port}/`)
   } catch (error: unknown) {
     runtime = undefined
@@ -42,8 +105,13 @@ if (!gotLock) {
     window.focus()
   })
   void app.whenReady().then(() => boot())
-  app.on('window-all-closed', () => app.quit())
+  app.on('window-all-closed', () => {
+    app.quit()
+  })
   app.on('before-quit', () => {
+    // Mark the intentional teardown before killing so the runtime's exit
+    // event is not reported as a crash.
+    stopping = true
     if (runtime !== undefined) stopRuntime(runtime.child)
   })
 }

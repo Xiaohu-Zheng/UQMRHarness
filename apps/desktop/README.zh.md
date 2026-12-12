@@ -7,7 +7,8 @@ UQMR Harness 的 Windows 桌面壳：Electron 窗口内嵌完整 `dsh web` 运�
 ## 形态
 
 - 主进程掌管一个 `dsh web` 子进程的完整生命周期：探测空闲端口（经 `--port` 传入，不占用默认端口）→ 轮询 HTTP 200（60 秒预算）→ 打开 1280×800 窗口加载 `http://127.0.0.1:<port>`。
-- 窗口关闭即 `taskkill /T /F` 杀掉整棵运行时进程树；运行时提前退出或就绪超时时，窗口内显示错误页（含运行时输出尾部）。
+- 窗口关闭即 `taskkill /T /F` 杀掉整棵运行时进程树；运行时提前退出、就绪超时或会话中途意外退出时，窗口内显示错误页（含运行时输出尾部）。
+- 主进程全局兜底未捕获异常与被拒绝的 Promise（上游桌面端曾因启动期 `fetch failed`/ECONNRESET 未被捕获而整体退出）：写崩溃日志到 `%APPDATA%\UQMR\logs\crash-*.log`（与上游诊断报告同格式）并在窗口内渲染错误页，进程不退出。
 - 界面与 `dsh web` 完全一致：同一前端 bundle，由 `dsh-host-frontend-static` 内嵌服务。
 
 ## 开发
