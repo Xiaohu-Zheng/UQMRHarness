@@ -16,11 +16,13 @@ The shape decision (why a home-grown shell instead of syncing the upstream deskt
 ## Development
 
 ```powershell
-# 仓库根执行
-corepack pnpm run desktop:dev
+# 仓库根执行：一次性前置，然后两个终端
+corepack pnpm run build
+corepack pnpm run dev:web      # 终端 A：保持运行
+corepack pnpm run desktop:dev  # 终端 B：打开窗口
 ```
 
-Development mode runs `apps/cli/src/bin.ts web` directly with tsx (workspace root = repository root); after editing harness sources, restarting the window picks them up. The shell source lives in `src/` (`main.ts` lifecycle, `runtime.ts` runtime launch, `window.ts` window), bundled by tsdown into `lib/main.js`.
+Two long-running processes form the loop; neither builds an installer. `dev:web` watch-builds every `dsh.client` plugin package to its `lib/client.js`, and the dev runtime stat-polls those files and broadcasts a `rebuilt` frame — saving a client source change (ui-sidebar, ui-conversation, external panels, …) rebuilds and reloads the UI automatically, no window restart. `desktop:dev` runs the checkout's `apps/cli/src/bin.ts web` directly with tsx (workspace root = repository root), so runtime source changes need only closing and reopening the window; the Electron shell itself is rebuilt by the script's tsdown step (`src/`: `main.ts` lifecycle, `runtime.ts` runtime launch, `window.ts` window). The one exception is the web shell itself (`apps/web` and the packages aliased in its `vite.config.ts`): vite compiles them, so rerun `pnpm run build:web` and reload the page. `desktop:package` is the delivery path — run it only when an installer is actually needed.
 
 ## Packaging (Windows NSIS installer)
 

@@ -16,11 +16,13 @@ UQMR Harness 的 Windows 桌面壳：Electron 窗口内嵌完整 `dsh web` 运�
 ## 开发
 
 ```powershell
-# 仓库根执行
-corepack pnpm run desktop:dev
+# 仓库根执行：一次性前置，然后两个终端
+corepack pnpm run build
+corepack pnpm run dev:web      # 终端 A：保持运行
+corepack pnpm run desktop:dev  # 终端 B：打开窗口
 ```
 
-开发模式以 tsx 直接运行 `apps/cli/src/bin.ts web`（workspace 根 = 仓库根），修改 harness 源码后重启窗口即生效。壳源码在 `src/`（`main.ts` 生命周期、`runtime.ts` 运行时拉起、`window.ts` 窗口），由 tsdown 打包到 `lib/main.js`。
+两个常驻进程构成开发回路，都不打安装包。`dev:web` watch 构建全部 `dsh.client` 插件包到各自 `lib/client.js`，dev 运行时 stat-poll 这些文件并广播 `rebuilt` 帧——保存任何 client 源码改动（ui-sidebar、ui-conversation、外部面板……）都会自动重建并刷新界面，无需重启窗口。`desktop:dev` 以 tsx 直接运行 checkout 的 `apps/cli/src/bin.ts web`（workspace 根 = 仓库根），runtime 源码改动只需关掉再开窗口；Electron 壳本身由脚本的 tsdown 步骤构建（`src/`：`main.ts` 生命周期、`runtime.ts` 运行时拉起、`window.ts` 窗口）。唯一例外是 web 壳本身（`apps/web` 与其 `vite.config.ts` 里 alias 的包）：它们由 vite 编译，改后需重跑 `pnpm run build:web` 并刷新页面。`desktop:package` 是交付路径——只在真正需要安装包时运行。
 
 ## 打包（Windows NSIS 安装包）
 
