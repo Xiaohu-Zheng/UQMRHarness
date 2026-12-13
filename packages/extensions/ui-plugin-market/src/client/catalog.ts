@@ -16,7 +16,7 @@ export interface CatalogEntry {
   patch?: string
 }
 
-const REPO = 'https://github.com/deepseek-ai/deepseek-harness'
+const REPO = 'https://github.com/Xiaohu-Zheng/UQMRHarness'
 
 /** The curated catalog, in display order. */
 export const CATALOG: readonly CatalogEntry[] = [

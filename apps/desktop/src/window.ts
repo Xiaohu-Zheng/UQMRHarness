@@ -1,4 +1,4 @@
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'node:path'
 
 /** Background matched to the shell's dark theme so first paint is not white. */
@@ -36,6 +36,17 @@ export function createWindow(): BrowserWindow {
   })
   window.once('ready-to-show', () => {
     window.show()
+  })
+  // A target=_blank click (the plugin catalog's "open page" and any future
+  // one) hands the URL to the system browser instead of spawning an
+  // in-app child window. Non-web schemes are dropped; an openExternal
+  // refusal (no default-browser association) is the user's environment,
+  // not a shell failure worth reporting.
+  window.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith('https://') || url.startsWith('http://')) {
+      void shell.openExternal(url).catch(() => {})
+    }
+    return { action: 'deny' }
   })
   return window
 }
