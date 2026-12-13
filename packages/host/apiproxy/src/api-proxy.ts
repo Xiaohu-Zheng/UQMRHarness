@@ -37,10 +37,13 @@ import type {} from '@deepseek-ai/dsh-tools'
 import type {
   ApiProxy, ConfigurableProviderView, CredentialView, GoalRef, HistoryEntry, HostFrame,
   ModelCatalogFailure, ModelProviderGroup,
-  ModelReasoning, MuxFrame, PromptContentPart, QuestionResponsePayload, SessionListMetadata, SessionProjectionsBlock, SessionSearchItem,
+  ModelReasoning, MuxFrame, PromptContentPart, QuestionResponsePayload, ScheduleCapability,
+  ScheduleTaskId, SessionListMetadata, SessionProjectionsBlock, SessionSearchItem,
   QueuedInboxItem, SessionSummary, SettingsNamespaceView, SubagentAddress, JobView, ToolEventView,
   WorkspaceId, WorkspaceView,
 } from './api/index.ts'
+// ScheduleDomainError narrows domain rejections to their stable codes at the wire boundary.
+import { ScheduleDomainError as ScheduleCapabilityError } from './api/schedules.ts'
 import {
   DEFAULT_SESSION_LOG_COMPRESSION_LEVEL,
   flushLiveSessionLog,
@@ -1963,6 +1966,40 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
     return ok(request, namespaceView(descriptor))
   }
 
+  /**
+   * Run one schedule verb against the capability: resolve the optional
+   * service (a deployment without @deepseek-ai/dsh-host-schedule answers 'internal'
+   * with the mounting hint, the sessionQuery precedent) and fold
+   * ScheduleDomainError into the wire error its code names — the details are
+   * the domain error's own payload, so no re-shaping happens here.
+   */
+  async function scheduleVerb<T>(
+    request: RpcRequest<unknown>,
+    run: (schedule: ScheduleCapability) => RpcResponse<T> | Promise<RpcResponse<T>>,
+  ): Promise<RpcResponse<T>> {
+    const schedule = ctx.get('schedule')
+    if (schedule === undefined) {
+      return err(request, {
+        code: 'internal',
+        message: 'schedule is unavailable: this deployment does not mount @deepseek-ai/dsh-host-schedule',
+        details: {},
+      })
+    }
+    try {
+      return await run(schedule)
+    } catch (error: unknown) {
+      if (error instanceof ScheduleCapabilityError) {
+        if (error.code === 'schedule-not-found' && 'id' in error.details) {
+          return err(request, { code: 'schedule-not-found', message: error.message, details: { id: error.details.id } })
+        }
+        if (error.code === 'schedule-invalid' && 'reason' in error.details) {
+          return err(request, { code: 'schedule-invalid', message: error.message, details: { reason: error.details.reason } })
+        }
+      }
+      throw error
+    }
+  }
+
   return {
     sessions: {
       // Attached sessions summarize from memory; persisted-but-unattached (cold)
@@ -2995,6 +3032,51 @@ export function createApiProxy(ctx: Context, defaults: ApiProxyDefaults): ApiPro
         } catch (error: unknown) {
           return goalError(request, error)
         }
+      },
+    },
+
+    schedule: {
+      // CRUD verbs are thin capability delegations (scheduleVerb owns the
+      // optional-mount answer and the error fold); runNow resolves the
+      // gateway itself and records the trigger outcome on the task.
+      list(request) {
+        return scheduleVerb(request, schedule => ok(request, { tasks: schedule.list() }))
+      },
+
+      create(request) {
+        const { name, schedule, prompt, enabled } = request.payload
+        return scheduleVerb(request, cap => ok(request, {
+          task: cap.create({ name, schedule, prompt, ...(enabled !== undefined ? { enabled } : {}) }),
+        }))
+      },
+
+      update(request) {
+        const { id, name, schedule, prompt } = request.payload
+        return scheduleVerb(request, cap => ok(request, {
+          task: cap.update(id as ScheduleTaskId, {
+            ...(name !== undefined ? { name } : {}),
+            ...(schedule !== undefined ? { schedule } : {}),
+            ...(prompt !== undefined ? { prompt } : {}),
+          }),
+        }))
+      },
+
+      remove(request) {
+        return scheduleVerb(request, (cap) => {
+          cap.remove(request.payload.id as ScheduleTaskId)
+          return ok(request, { removed: true as const })
+        })
+      },
+
+      setEnabled(request) {
+        const { id, enabled } = request.payload
+        return scheduleVerb(request, cap => ok(request, {
+          task: cap.setEnabled(id as ScheduleTaskId, enabled),
+        }))
+      },
+
+      runNow(request) {
+        return scheduleVerb(request, cap => cap.runNow(request.payload.id as ScheduleTaskId).then(task => ok(request, { task })))
       },
     },
 

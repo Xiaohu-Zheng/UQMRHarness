@@ -1,16 +1,22 @@
-/** Registers the sidebar shell into the layout-owned slot. */
+/** Registers the sidebar shell into the layout-owned slot, with the panel registry. */
 import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
 // Type-only: pulls the locale plugin's Context merge (ctx.locale).
 import type {} from '@deepseek-ai/dsh-client-locale/client'
+// Value: this package provides the panel registry (ctx.panels).
+import { PanelsService } from './panels-service.ts'
 import type { SidebarRootInjected } from './contract/slots.ts'
 import { SidebarRoot } from './SidebarRoot.tsx'
 import { en, zh, type SidebarKey } from './locales.ts'
 
 export type {
-  SidebarFooterActionOwnerProps, SidebarRootComponentProps, SidebarRootInjected,
-  SidebarSectionOwnerProps, SidebarSettingsOwnerProps,
+  SidebarFooterActionOwnerProps, SidebarPanelBodyOwnerProps, SidebarRootComponentProps,
+  SidebarRootInjected, SidebarSectionOwnerProps, SidebarSettingsOwnerProps,
 } from './contract/slots.ts'
 export type { SidebarKey } from './locales.ts'
+export type {
+  PanelEntry, PanelListAction, PanelBodyRender, PanelsSnapshot,
+} from './panels-service.ts'
+export { PanelsService } from './panels-service.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
@@ -22,7 +28,7 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
 /** Dictionary namespace owned by this plugin (shell controls copy). */
 const NS = 'sidebar'
 
-/** Services required by the sidebar plugin. */
+/** Services required by the sidebar plugin (panels is this package's own provide). */
 export const inject = ['slots', 'layout', 'sessions', 'workspaces', 'locale']
 
 /** Registers the sidebar shell and its service callbacks.
@@ -31,11 +37,17 @@ export const inject = ['slots', 'layout', 'sessions', 'workspaces', 'locale']
 export function apply(ctx: ClientContext): void {
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'ui-sidebar: dictionaries')
 
+  // The panel registry: this package provides ctx.panels; sibling client
+  // packages register panels and More rows through it (service, never a value
+  // import — client bundle purity gate).
+  const panels = new PanelsService(ctx)
+
   const injectProps = (): SidebarRootInjected => ({
     // The shell's New Session button rides the runtime's shared action
     // (current Session Workspace, then recent Workspace).
     startSession: (workspaceId) => { ctx.workspaces.startSession(workspaceId) },
     toggleSidebar: () => { ctx.layout.toggleSidebar() },
+    panels,
   })
   ctx.effect(
     () => ctx.slots.register({
@@ -48,6 +60,9 @@ export function apply(ctx: ClientContext): void {
         'sidebar.workspaces': { kind: 'single', scope: 'root' },
         'sidebar.settings': { kind: 'single', scope: 'root' },
         'sidebar.footer.action': { kind: 'list', scope: 'root' },
+        // The overlay bodies: keyed by panel id; the overlay renders the
+        // active panel's key through its authorized renderSlot face.
+        'sidebar.panel.body': { kind: 'keyed', scope: 'root' },
       },
       inject: injectProps,
     }, SidebarRoot),

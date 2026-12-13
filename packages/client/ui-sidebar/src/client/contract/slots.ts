@@ -12,6 +12,8 @@ import type { PropsLocale, PropsRenderSlots, PropsRuntime } from '@deepseek-ai/d
 // program that sees this contract, so PropsRuntime<'sidebar'> resolves.
 import type {} from '@deepseek-ai/dsh-client-ui-layout/client'
 import type { WorkspaceId } from '@deepseek-ai/dsh-client-runtime/client'
+// Type-only: resolves the injected `panels` field to the panel registry.
+import type { PanelsService } from '../panels-service.ts'
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface SlotMap {
@@ -33,6 +35,14 @@ declare module '@deepseek-ai/dsh-client-ui-slots' {
      * package's 'sidebar' entry; each action receives only the column state.
      */
     'sidebar.footer.action': { kind: 'list'; scope: 'root'; owner: SidebarFooterActionOwnerProps }
+    /**
+     * One sidebar panel's overlay-body contributions, keyed by panel id.
+     * Declared by this package's 'sidebar' entry; the overlay renders the
+     * active panel's key through its authorized renderSlot face, and plugin
+     * packages register their panel surfaces here (ui-cordis registers the
+     * dynamic-plugin runs under the 'plugins' key).
+     */
+    'sidebar.panel.body': { kind: 'keyed'; scope: 'root'; owner: SidebarPanelBodyOwnerProps }
   }
 }
 
@@ -62,6 +72,12 @@ export interface SidebarFooterActionOwnerProps {
   wide: boolean
 }
 
+/** Owner share of a panel body (the overlay renders it always wide). */
+export interface SidebarPanelBodyOwnerProps {
+  /** Whether the host column renders wide content; the overlay body is always wide. */
+  wide: boolean
+}
+
 /**
  * Registrant-private injected share (arrives via the register inject
  * factory). The shell keeps only its own controls: starting a Session from
@@ -76,6 +92,8 @@ export type SidebarRootInjected = {
   startSession: (workspaceId?: WorkspaceId) => void
   /** Toggle the sidebar column through the layout service. */
   toggleSidebar: () => void
+  /** The panel registry the nav block, the More menu, and the overlay read. */
+  panels: PanelsService
 }
 
 /**
@@ -85,5 +103,5 @@ export type SidebarRootInjected = {
  */
 export type SidebarRootComponentProps =
   PropsRuntime<'sidebar'>
-  & PropsRenderSlots<'sidebar.workspaces' | 'sidebar.settings' | 'sidebar.footer.action'>
+  & PropsRenderSlots<'sidebar.workspaces' | 'sidebar.settings' | 'sidebar.footer.action' | 'sidebar.panel.body'>
   & SidebarRootInjected & PropsLocale<'sidebar'>

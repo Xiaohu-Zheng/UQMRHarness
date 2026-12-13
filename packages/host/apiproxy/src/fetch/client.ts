@@ -67,6 +67,10 @@ import {
   subagentListValueSchema,
   subagentPromptValueSchema,
 } from '../api/subagents.schema.ts'
+import {
+  scheduleCreateValueSchema, scheduleListValueSchema, scheduleRemoveValueSchema,
+  scheduleRunNowValueSchema, scheduleSetEnabledValueSchema, scheduleUpdateValueSchema,
+} from '../api/schedules.schema.ts'
 
 /**
  * Client consumption face of the contract (shape a): same domain tree as ApiProxy, but unary
@@ -144,6 +148,14 @@ export interface IApiClient {
     complete(payload: RequestPayload<'goal.complete'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'goal.complete'>>>
     clear(payload: RequestPayload<'goal.clear'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'goal.clear'>>>
   }
+  schedule: {
+    list(payload: RequestPayload<'schedule.list'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.list'>>>
+    create(payload: RequestPayload<'schedule.create'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.create'>>>
+    update(payload: RequestPayload<'schedule.update'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.update'>>>
+    remove(payload: RequestPayload<'schedule.remove'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.remove'>>>
+    setEnabled(payload: RequestPayload<'schedule.setEnabled'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.setEnabled'>>>
+    runNow(payload: RequestPayload<'schedule.runNow'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'schedule.runNow'>>>
+  }
   settings: {
     describe(payload: RequestPayload<'settings.describe'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'settings.describe'>>>
     openDocument(payload: RequestPayload<'settings.openDocument'>, signal?: AbortSignal): Promise<RpcResponse<ResponseValue<'settings.openDocument'>>>
@@ -211,6 +223,12 @@ const UNARY_VALUE_SCHEMAS: { [K in keyof RpcMethodMap]: z.ZodType<Wire<ResponseV
   'goal.resume': goalResumeValueSchema,
   'goal.complete': goalCompleteValueSchema,
   'goal.clear': goalClearValueSchema,
+  'schedule.list': scheduleListValueSchema,
+  'schedule.create': scheduleCreateValueSchema,
+  'schedule.update': scheduleUpdateValueSchema,
+  'schedule.remove': scheduleRemoveValueSchema,
+  'schedule.setEnabled': scheduleSetEnabledValueSchema,
+  'schedule.runNow': scheduleRunNowValueSchema,
   'settings.describe': settingsDescribeValueSchema,
   'settings.openDocument': settingsOpenDocumentValueSchema,
   'settings.update': settingsUpdateValueSchema,
@@ -478,6 +496,15 @@ export abstract class AbstractApiClient implements IApiClient {
     resume: (payload, signal) => this.callUnary('goal.resume', payload, signal),
     complete: (payload, signal) => this.callUnary('goal.complete', payload, signal),
     clear: (payload, signal) => this.callUnary('goal.clear', payload, signal),
+  }
+
+  readonly schedule: IApiClient['schedule'] = {
+    list: (payload, signal) => this.callUnary('schedule.list', payload, signal),
+    create: (payload, signal) => this.callUnary('schedule.create', payload, signal),
+    update: (payload, signal) => this.callUnary('schedule.update', payload, signal),
+    remove: (payload, signal) => this.callUnary('schedule.remove', payload, signal),
+    setEnabled: (payload, signal) => this.callUnary('schedule.setEnabled', payload, signal),
+    runNow: (payload, signal) => this.callUnary('schedule.runNow', payload, signal),
   }
 
   readonly settings: IApiClient['settings'] = {

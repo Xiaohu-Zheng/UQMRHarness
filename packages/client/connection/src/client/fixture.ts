@@ -36,7 +36,7 @@ import type {
   ModelProviderGroup, ModelSelection, RpcRequest, RpcResponse, RpcResult, ServerRequest, ServerResponse, SessionSummary,
   ToolCallView, ToolEventView, ToolResultView, WorkspaceId, WorkspaceView,
 } from './api.ts'
-import type { RequestPayload, ResponseValue, RpcMethodMap } from '@deepseek-ai/dsh-host-apiproxy/api'
+import type { RequestPayload, ResponseValue, RpcMethodMap, ScheduleTask } from '@deepseek-ai/dsh-host-apiproxy/api'
 import { AbstractApiClient, RpcId, SESSION_SEARCH_RESULT_LIMIT } from './api.ts'
 import { randomUuid } from './random-uuid.ts'
 import type { ClientConnectionRpc } from '../rpc.ts'
@@ -2892,6 +2892,56 @@ function createFixtureWorld(options: FixtureOptions): FixtureWorld {
         }
       },
     },
+    // In-memory task table behind the schedule domain: enough behavior for a
+    // fixture journey to list, mutate, and fire tasks without a Host scheduler.
+    schedule: (() => {
+      const tasks: ScheduleTask[] = []
+      let nextId = 1
+      const findTask = (request: RpcRequest<{ id: string }>): ScheduleTask | undefined =>
+        tasks.find(candidate => candidate.id === request.payload.id)
+      const notFound = <P extends { id: string }>(request: RpcRequest<P>): Promise<RpcResponse<never>> =>
+        err(request, { code: 'schedule-not-found', message: `fixture: no task ${request.payload.id}`, details: { id: request.payload.id } })
+      return {
+        list: request => ok(request, { tasks: [...tasks] }),
+        create: (request) => {
+          const task: ScheduleTask = {
+            id: `fx-task-${nextId++}` as ScheduleTask['id'],
+            name: request.payload.name,
+            schedule: request.payload.schedule,
+            prompt: request.payload.prompt,
+            enabled: request.payload.enabled ?? true,
+            createdAt: Date.now(),
+          }
+          tasks.push(task)
+          return ok(request, { task })
+        },
+        update: (request) => {
+          const task = findTask(request)
+          if (task === undefined) return notFound(request)
+          const { id: _replaced, ...patch } = request.payload
+          Object.assign(task, patch)
+          return ok(request, { task })
+        },
+        remove: (request) => {
+          const index = tasks.findIndex(candidate => candidate.id === request.payload.id)
+          if (index < 0) return notFound(request)
+          tasks.splice(index, 1)
+          return ok(request, { removed: true })
+        },
+        setEnabled: (request) => {
+          const task = findTask(request)
+          if (task === undefined) return notFound(request)
+          task.enabled = request.payload.enabled
+          return ok(request, { task })
+        },
+        runNow: (request) => {
+          const task = findTask(request)
+          if (task === undefined) return notFound(request)
+          task.lastRun = { at: Date.now(), ok: true, summary: 'session fixture-session accepted' }
+          return ok(request, { task })
+        },
+      }
+    })(),
     settings: {
       // Only the resolved DeepSeek address needed by first-run readiness is
       // represented here. Fixture-backed journeys do not open its Models
@@ -3118,6 +3168,12 @@ export class FixtureApiClient extends AbstractApiClient {
       case 'goal.resume': return this.api.goals.resume(request)
       case 'goal.complete': return this.api.goals.complete(request)
       case 'goal.clear': return this.api.goals.clear(request)
+      case 'schedule.list': return this.api.schedule.list(request)
+      case 'schedule.create': return this.api.schedule.create(request)
+      case 'schedule.update': return this.api.schedule.update(request)
+      case 'schedule.remove': return this.api.schedule.remove(request)
+      case 'schedule.setEnabled': return this.api.schedule.setEnabled(request)
+      case 'schedule.runNow': return this.api.schedule.runNow(request)
       case 'settings.describe': return this.api.settings.describe(request)
       case 'settings.openDocument': return this.api.settings.openDocument(request, signal)
       case 'settings.update': return this.api.settings.update(request)

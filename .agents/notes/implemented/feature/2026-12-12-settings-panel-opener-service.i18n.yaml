@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-12-settings-panel-opener-service.md
-2026-12-12-settings-panel-opener-service.md: c2823f571061f1511c1a6df41f0ae5a57fc46847
-2026-12-12-settings-panel-opener-service.zh.md: 4f570102f1ed2cc54259cd8126016d826a6b793b
+2026-12-12-settings-panel-opener-service.md: 018486caa51b6fe64c57f95e79e5c96c1ed8bd72
+2026-12-12-settings-panel-opener-service.zh.md: 72ac2a971c5550447a1570e4aff86910f558433c

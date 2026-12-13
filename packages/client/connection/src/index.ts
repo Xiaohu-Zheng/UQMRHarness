@@ -115,6 +115,17 @@ const PRIVILEGED_METHODS = new Set([
   'credentials.describe',
   'credentials.set',
   'credentials.unset',
+  // The schedule domain is the user's automation plan: reading it lists every
+  // task and its prompt text, mutations rewrite what the host will run, and
+  // runNow makes the host start a session and burn API quota on a prompt the
+  // caller chose — the same configuration plane the settings and credential
+  // domains sit on, pinned to loopback for the same reason.
+  'schedule.list',
+  'schedule.create',
+  'schedule.update',
+  'schedule.remove',
+  'schedule.setEnabled',
+  'schedule.runNow',
   'llm.discoverModels',
 ])
 

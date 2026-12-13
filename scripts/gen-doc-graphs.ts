@@ -522,6 +522,14 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Composes the __DSH_BOOT__ entry graph from an incremental dsh.client scan, serves plugin bundles, and notifies rebuilt/graph-changed subscribers.',
   },
   {
+    key: 'schedule',
+    pkg: 'host-schedule',
+    title: 'Scheduled automation trigger',
+    mode: 'core',
+    consumers: ['host-apiproxy'],
+    note: 'Owns persisted schedule tasks on interval/daily cadences, scans due tasks on a 30-second unref timer, and fires each through the gateway by composing a fresh headless session; the gateway schedule domain serves the RPC surface against the ScheduleCapability face.',
+  },
+  {
     key: 'workflowEngine',
     pkg: 'workflow',
     title: 'Workflow script engine',

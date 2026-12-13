@@ -30,6 +30,21 @@ export function ok<T>(value: T): RpcResponse<T> {
   return { rpcId: RpcId(`fake-${nextRpc++}`), result: { ok: true, value } }
 }
 
+/** Response row of schedule.create, extracted so the fake needs no contract import. */
+type ScheduleTaskRow = Extract<Awaited<ReturnType<IApiClient['schedule']['create']>>['result'], { ok: true }>['value']['task']
+
+/** Programmable-default schedule row (branded id, minimal cadence). */
+function fakeScheduleTask(): ScheduleTaskRow {
+  return {
+    id: 'fk-task' as never,
+    name: 'fk',
+    schedule: { kind: 'interval', minutes: 5 },
+    prompt: 'p',
+    enabled: true,
+    createdAt: 0,
+  }
+}
+
 
 type StreamItem<F> = { kind: 'frame'; envelope: RpcRequest<F> } | { kind: 'end' } | { kind: 'fail'; error: unknown }
 
@@ -202,6 +217,15 @@ export class FakeApiClient implements IApiClient {
     resume: payload => this.record('goal.resume', payload, Promise.resolve(ok({ ref: { id: 'fake-goal' as never, revision: 1 } }))),
     complete: payload => this.record('goal.complete', payload, Promise.resolve(ok({ ref: { id: 'fake-goal' as never, revision: 1 } }))),
     clear: payload => this.record('goal.clear', payload, Promise.resolve(ok({ cleared: true as const }))),
+  }
+
+  readonly schedule: IApiClient['schedule'] = {
+    list: payload => this.record('schedule.list', payload, Promise.resolve(ok({ tasks: [] }))),
+    create: payload => this.record('schedule.create', payload, Promise.resolve(ok({ task: fakeScheduleTask() }))),
+    update: payload => this.record('schedule.update', payload, Promise.resolve(ok({ task: fakeScheduleTask() }))),
+    remove: payload => this.record('schedule.remove', payload, Promise.resolve(ok({ removed: true as const }))),
+    setEnabled: payload => this.record('schedule.setEnabled', payload, Promise.resolve(ok({ task: fakeScheduleTask() }))),
+    runNow: payload => this.record('schedule.runNow', payload, Promise.resolve(ok({ task: fakeScheduleTask() }))),
   }
 
   readonly settings: IApiClient['settings'] = {

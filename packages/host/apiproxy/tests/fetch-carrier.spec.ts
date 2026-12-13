@@ -9,6 +9,8 @@ import { AbstractApiClient, InProcessApiClient } from '../src/fetch/client.ts'
 function fakeApi(overrides: Partial<{ muxFrames: MuxFrame[]; hostFrames: HostFrame[]; crashOn: string }> = {}): ApiProxy {
   const muxFrames = overrides.muxFrames ?? [{ type: 'session/subscribed', sessionId: 's1' as never, lastSeq: -1 }]
   const hostFrames = overrides.hostFrames ?? [{ type: 'host/session-removed', sessionId: 's1' as never }]
+  // One reusable schedule row: schedule.* is not the carrier under test.
+  const stubTask = { id: 's-fix' as never, name: 'fix', schedule: { kind: 'interval' as const, minutes: 5 }, prompt: 'p', enabled: true, createdAt: 0 }
   async function * stream<F>(frames: F[], signal: AbortSignal): AsyncGenerator<RpcRequest<F>> {
     for (const payload of frames) {
       if (signal.aborted) return
@@ -241,6 +243,26 @@ function fakeApi(overrides: Partial<{ muxFrames: MuxFrame[]; hostFrames: HostFra
       },
       async clear(request) {
         return { rpcId: request.rpcId, result: { ok: false, error: { code: 'internal', message: 'stub', details: {} } } }
+      },
+    },
+    schedule: {
+      async list(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { tasks: [] } } }
+      },
+      async create(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { task: stubTask } } }
+      },
+      async update(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { task: stubTask } } }
+      },
+      async remove(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { removed: true as const } } }
+      },
+      async setEnabled(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { task: stubTask } } }
+      },
+      async runNow(request) {
+        return { rpcId: request.rpcId, result: { ok: true, value: { task: stubTask } } }
       },
     },
     settings: {

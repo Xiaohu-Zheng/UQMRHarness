@@ -15,14 +15,19 @@
  * scrollbar indirection away while it is elsewhere, so a list the user is not
  * pointing at carries no bar.
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import clsx from 'clsx'
 import {
   BrandWordmark, DolphinLogo,
+  IconEllipsisOutline16,
   IconNewChatOutline16, IconPanelLeftOutline16,
+  Menu,
   Tooltip,
+  type MenuItem,
 } from '@deepseek-ai/dsh-client-ui-primitives'
+import type { PanelEntry, PanelsSnapshot } from './panels-service.ts'
 import type { SidebarRootComponentProps } from './contract/slots.ts'
+import { PanelsOverlay } from './panels-overlay.tsx'
 import css from './SidebarRoot.module.css'
 
 /** Wide-content unmount delay; matches the 150ms wide-content fade-out. */
@@ -46,6 +51,7 @@ export function SidebarRoot({
   width,
   startSession,
   toggleSidebar,
+  panels,
   t,
   renderSlot,
 }: SidebarRootComponentProps) {
@@ -171,6 +177,10 @@ export function SidebarRoot({
         </button>
       </Tooltip>
 
+      {/* Panel nav: one fixed row per nav panel, then the More menu over the
+          registered action rows; the overlay body reads the same snapshot. */}
+      <PanelNav panels={panels} wide={wide} t={t} />
+
       {/* The browsing region fills the column between the controls and the
           foot in both states; its rail icon column rides the same slot. */}
       <div className={css.regionArea}>
@@ -189,6 +199,95 @@ export function SidebarRoot({
           {renderSlot('sidebar.settings', { wide })}
         </div>
       </div>
+
+      {/* The panel overlay is a fixed-position descendant of the column (the
+          same placement the settings panel uses), so it survives the rail
+          unmount rules and covers the whole viewport. The shell's own slot
+          authorization is what lets panel bodies render their contributions. */}
+      <PanelsOverlay panels={panels} renderSlot={renderSlot} />
     </div>
+  )
+}
+
+/** A registered panel row: fixed nav block entry, active-highlighted. */
+function PanelRow({ entry, snapshot, panels, wide }: {
+  entry: PanelEntry
+  snapshot: PanelsSnapshot
+  panels: SidebarRootComponentProps['panels']
+  wide: boolean
+}) {
+  const active = snapshot.activePanelId === entry.id
+  return (
+    <Tooltip label={entry.label()} delayMs={500} disabled={wide}>
+      <button
+        type="button"
+        className={clsx(css.panelRow, active && css.panelRowActive)}
+        aria-label={entry.label()}
+        aria-current={active || undefined}
+        onClick={() => {
+          if (active) panels.closePanel()
+          else panels.openPanel(entry.id)
+        }}
+      >
+        {entry.icon(wide, active)}
+        {wide && <span className={css.panelRowLabel}>{entry.label()}</span>}
+      </button>
+    </Tooltip>
+  )
+}
+
+/**
+ * The panel nav block under New Session: one row per nav panel, then the
+ * More menu listing every registered action. The menu portals out of the
+ * column (the rail clips it) and closes on selection.
+ */
+function PanelNav({ panels, wide, t }: {
+  panels: SidebarRootComponentProps['panels']
+  wide: boolean
+  t: SidebarRootComponentProps['t']
+}) {
+  const snapshot = useSyncExternalStore(panels.subscribe, panels.getSnapshot)
+  const navEntries = snapshot.entries.filter(entry => entry.nav)
+  const [menuOpen, setMenuOpen] = useState(false)
+
+  const items: MenuItem[] = snapshot.actions.map(action => ({
+    id: action.id,
+    label: action.label(),
+    icon: action.icon(),
+  }))
+
+  return (
+    <nav className={css.panelNav} aria-label={t('panel.more')}>
+      {navEntries.map(entry => (
+        <PanelRow key={entry.id} entry={entry} snapshot={snapshot} panels={panels} wide={wide} />
+      ))}
+      {items.length > 0 && (
+        <Menu
+          open={menuOpen}
+          portal
+          side="bottom"
+          align="start"
+          anchor={
+            <Tooltip label={t('panel.more')} delayMs={500} disabled={wide}>
+              <button
+                type="button"
+                className={css.panelRow}
+                aria-label={t('panel.more')}
+                onClick={() => { setMenuOpen(true) }}
+              >
+                <IconEllipsisOutline16 size={wide ? 16 : 18} />
+                {wide && <span className={css.panelRowLabel}>{t('panel.more')}</span>}
+              </button>
+            </Tooltip>
+          }
+          items={items}
+          onSelect={(id) => {
+            setMenuOpen(false)
+            snapshot.actions.find(action => action.id === id)?.onSelect()
+          }}
+          onClose={() => { setMenuOpen(false) }}
+        />
+      )}
+    </nav>
   )
 }

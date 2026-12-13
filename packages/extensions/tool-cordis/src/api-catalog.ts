@@ -1012,6 +1012,53 @@ export const SERVICE_API: readonly ServiceApiEntry[] = [
     ],
   },
   {
+    key: 'schedule',
+    summary: 'Host capability face the gateway\'s schedule domain serves through.',
+    description: 'Host capability face the gateway\'s schedule domain serves through. Verbs throw ScheduleDomainError for rejections and never return error unions, mirroring the GoalService discipline; `runNow` resolves the gateway itself, so it is the one async verb.',
+    methods: [
+      {
+        signature: 'list(): ScheduleTask[]',
+        description: 'All persisted tasks in creation order.',
+        parameters: [],
+        returns: 'a fresh copy of the task roster, oldest first.',
+      },
+      {
+        signature: 'create(input: ScheduleTaskInput & { enabled?: boolean }): ScheduleTask',
+        description: 'Create and persist one task.',
+        parameters: [{ name: 'input', description: 'the name, cadence, prompt, and optional enabled flag as received.' }],
+        returns: 'the stored task, with its computed `nextDueAt`.',
+        throws: ['{@link ScheduleDomainError} `schedule-invalid` when the input violates a bound.'],
+      },
+      {
+        signature: 'update(id: ScheduleTaskId, patch: Partial<ScheduleTaskInput>): ScheduleTask',
+        description: 'Patch the mutable fields of one task.',
+        parameters: [{ name: 'id', description: 'the task to patch.' }, { name: 'patch', description: 'the subset of the mutation body to apply.' }],
+        returns: 'the updated task.',
+        throws: ['{@link ScheduleDomainError} `schedule-not-found` for an unknown id, `schedule-invalid` for a bad patch.'],
+      },
+      {
+        signature: 'remove(id: ScheduleTaskId): void',
+        description: 'Delete one task.',
+        parameters: [{ name: 'id', description: 'the task to delete.' }],
+        throws: ['{@link ScheduleDomainError} `schedule-not-found` for an unknown id.'],
+      },
+      {
+        signature: 'setEnabled(id: ScheduleTaskId, enabled: boolean): ScheduleTask',
+        description: 'Enable or disable one task; enabling recomputes its due time from now.',
+        parameters: [{ name: 'id', description: 'the task to flip.' }, { name: 'enabled', description: 'the new enabled state.' }],
+        returns: 'the updated task.',
+        throws: ['{@link ScheduleDomainError} `schedule-not-found` for an unknown id.'],
+      },
+      {
+        signature: 'runNow(id: ScheduleTaskId): Promise<ScheduleTask>',
+        description: 'Fire one task immediately, recorded like a scheduled trigger but without advancing its cadence.',
+        parameters: [{ name: 'id', description: 'the task to fire.' }],
+        returns: 'the updated task carrying the new `lastRun`.',
+        throws: ['{@link ScheduleDomainError} `schedule-not-found` for an unknown id.'],
+      },
+    ],
+  },
+  {
     key: 'sessionPersistence',
     summary: 'Durable append-only session storage.',
     description: 'Durable append-only session storage. Implementations preserve contiguous, losslessly JSON-serializable events; append resolves only after durability, and load balances a complete interrupted tail without rewriting committed events.',
@@ -3698,6 +3745,26 @@ export const TYPE_API: readonly TypeApiEntry[] = [
   {
     name: 'ScheduledToolPreparation',
     declaration: 'export type ScheduledToolPreparation = {\n    kind: \'dispatch\';\n    exec: ToolRunContext;\n} | {\n    kind: \'post-result\';\n    exec: ToolRunContext;\n    result: ToolExecutionResult;\n} | {\n    kind: \'final-result\';\n    exec: ToolRunContext;\n    result: ToolExecutionResult;\n};',
+  },
+  {
+    name: 'ScheduleRun',
+    declaration: 'export interface ScheduleRun {\n    at: number;\n    ok: boolean;\n    summary: string;\n    sessionId?: SessionId;\n}',
+  },
+  {
+    name: 'ScheduleSpec',
+    declaration: 'export type ScheduleSpec = {\n    kind: \'interval\';\n    minutes: number;\n} | {\n    kind: \'daily\';\n    time: string;\n};',
+  },
+  {
+    name: 'ScheduleTask',
+    declaration: 'export interface ScheduleTask {\n    id: ScheduleTaskId;\n    name: string;\n    schedule: ScheduleSpec;\n    prompt: string;\n    enabled: boolean;\n    createdAt: number;\n    nextDueAt?: number;\n    lastRun?: ScheduleRun;\n}',
+  },
+  {
+    name: 'ScheduleTaskId',
+    declaration: 'export type ScheduleTaskId = Branded<\'ScheduleTaskId\'>;',
+  },
+  {
+    name: 'ScheduleTaskInput',
+    declaration: 'export interface ScheduleTaskInput {\n    name: string;\n    schedule: ScheduleSpec;\n    prompt: string;\n}',
   },
   {
     name: 'Scoped',

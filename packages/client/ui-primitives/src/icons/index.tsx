@@ -870,3 +870,17 @@ export const IconArchiveOutline20 = ({ size = 20, className }: IconProps) => (
     <path d="M12.7962 12.5661V11.0832H7.20548V12.5661L12.7962 12.5661Z" fill="currentColor" />
   </svg>
 )
+
+/** clock_outline_16 (schedules panel nav glyph): ring + hands, stroke geometry pre-expanded. */
+export const IconClockOutline16 = ({ size = 16, className }: IconProps) => (
+  <svg width={size} height={size} className={className} viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+    <path
+      fillRule="evenodd"
+      clipRule="evenodd"
+      d="M8 1.4C4.355 1.4 1.4 4.355 1.4 8C1.4 11.645 4.355 14.6 8 14.6C11.645 14.6 14.6 11.645 14.6 8C14.6 4.355 11.645 1.4 8 1.4ZM8 2.7C4.926 2.7 2.7 4.926 2.7 8C2.7 11.074 4.926 13.3 8 13.3C11.074 13.3 13.3 11.074 13.3 8C13.3 4.926 11.074 2.7 8 2.7Z"
+      fill="currentColor"
+    />
+    <path d="M7.35 4.1L8.65 4.1L8.65 8.65L7.35 8.65L7.35 4.1Z" fill="currentColor" />
+    <path d="M8 7.35L11.4 7.35L11.4 8.65L8 8.65L8 7.35Z" fill="currentColor" />
+  </svg>
+)

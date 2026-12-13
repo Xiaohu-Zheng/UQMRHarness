@@ -81,35 +81,49 @@ export function apply(ctx: ClientContext): void {
     inventory.refresh()
   })
 
+  const panelFace = (variant: 'footer' | 'panel'): CordisPanelFace => ({
+    variant,
+    hooks: {
+      inventory,
+      activeRuns: runner.activeRuns,
+      runErrors: runner.lastRunError,
+      loaded,
+      renderFailures: runner.renderFailures,
+    },
+    onApprove: (requestId, approveFutureVersions) => runner.approve(requestId, approveFutureVersions),
+    onDecline: requestId => runner.decline(requestId),
+    onRun: request => runner.startUserRun(request),
+    onStop: async (sessionId, pluginId) => {
+      const result = await port.stop(sessionId, pluginId)
+      inventory.refresh()
+      return result
+    },
+    onRemove: async (sessionId, pluginId) => {
+      const result = await port.remove(sessionId, pluginId)
+      if (result.ok) inventory.retire(pluginId)
+      inventory.refresh()
+      return result
+    },
+    onRefresh: () => { inventory.refresh() },
+  })
+
+  // The sidebar-foot badge: always-present quick access to runs and
+  // approvals, opening its popup in place above Settings.
   ctx.slots.inject('sidebar.footer.action', () => ctx.slots.register({
     name: 'sidebar.footer.action',
     id: 'cordis-panel',
-    order: 10,
+    order: 0,
     locale: NS,
-    inject: (): CordisPanelFace => ({
-      hooks: {
-        inventory,
-        activeRuns: runner.activeRuns,
-        runErrors: runner.lastRunError,
-        loaded,
-        renderFailures: runner.renderFailures,
-      },
-      onApprove: (requestId, approveFutureVersions) => runner.approve(requestId, approveFutureVersions),
-      onDecline: requestId => runner.decline(requestId),
-      onRun: request => runner.startUserRun(request),
-      onStop: async (sessionId, pluginId) => {
-        const result = await port.stop(sessionId, pluginId)
-        inventory.refresh()
-        return result
-      },
-      onRemove: async (sessionId, pluginId) => {
-        const result = await port.remove(sessionId, pluginId)
-        if (result.ok) inventory.retire(pluginId)
-        inventory.refresh()
-        return result
-      },
-      onRefresh: () => { inventory.refresh() },
-    }),
+    inject: (): CordisPanelFace => panelFace('footer'),
+  }, CordisPanel))
+
+  // The Plugins sidebar panel body: the same run list, rendered inline in
+  // the panel overlay under the 'plugins' body key.
+  ctx.slots.inject('sidebar.panel.body', () => ctx.slots.register({
+    name: 'sidebar.panel.body',
+    key: 'plugins',
+    locale: NS,
+    inject: (): CordisPanelFace => panelFace('panel'),
   }, CordisPanel))
 
   const cardFace = (): CordisCardFace => ({ hooks: { inventory, loaded } })

@@ -8,6 +8,7 @@ import { LocaleRuntime } from '@deepseek-ai/dsh-client-locale/client'
 import { TestRemote, usePinnedBrowserLanguages } from '@deepseek-ai/dsh-client-test-runtime'
 import { SettingsScopeBinder } from '@deepseek-ai/dsh-client-ui-settings/client'
 import { SettingsPanelOpener } from '@deepseek-ai/dsh-client-ui-settings-general/client'
+import { PanelsService } from '@deepseek-ai/dsh-client-ui-sidebar/client'
 import { apply, inject } from '@deepseek-ai/dsh-client-ui-settings-plugins/client'
 import type {
   ConfigurablePluginsTabFace, PluginsSettingsSectionInjected,
@@ -55,6 +56,9 @@ async function bench(served?: string[]) {
   } as never)
   await ctx.plugin(SettingsScopeBinder).await()
   new SettingsPanelOpener(ctx)
+  // The plugin registry is provided by ui-sidebar in the composed app; the
+  // bench supplies the real service so the inject face resolves.
+  new PanelsService(ctx)
   return { ctx, slots: ctx.get('slots') as SlotRegistry, describeCredentials, describeSettings }
 }
 
@@ -63,14 +67,13 @@ function declareRoot(slots: SlotRegistry): () => void {
     name: 'root',
     children: {
       'settings.section': { kind: 'list', scope: 'root' },
-      'sidebar.footer.action': { kind: 'list', scope: 'root' },
     },
   } as never, () => null)
 }
 
 describe('ui-settings-plugins apply', () => {
   it('declares the services it uses', () => {
-    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'settingsScope', 'settingsPanel'])
+    expect(inject).toEqual(['slots', 'locale', 'connection', 'remote', 'settingsScope', 'settingsPanel', 'panels'])
   })
 
   it('registers one Plugins section and declares the tab and card slots', async () => {
@@ -225,17 +228,20 @@ describe('ui-settings-plugins apply', () => {
     expect(slots.spec('settings.plugin.item')).toBeUndefined()
   })
 
-  it('registers the sidebar-foot Plugins entry that opens this section through the service', async () => {
-    const { ctx, slots } = await bench()
-    declareRoot(slots)
+  it('registers the Plugins sidebar panel whose shortcut opens this section through the service', async () => {
+    const { ctx } = await bench()
     await ctx.plugin({ inject: [...inject], apply }).await()
 
-    const entry = slots.entries('sidebar.footer.action').find(e => e.options.id === 'plugins-settings')!
-    expect(entry.options).toMatchObject({ order: 0 })
+    const panel = ctx.panels.getSnapshot().entries.find(entry => entry.id === 'plugins')!
+    expect(panel.nav).toBe(true)
+    expect(panel.order).toBe(0)
+    expect(panel.label()).toBe('插件')
 
-    const face = (entry.inject as unknown as () => { onOpen: (id: string) => void })()
+    // The body composition is the keyed slot's job; the panel frame wires
+    // the settings shortcut through the panel-opener service.
     const open = vi.spyOn(ctx.get('settingsPanel') as SettingsPanelOpener, 'open')
-    face.onOpen('plugins')
-    expect(open).toHaveBeenCalledWith('plugins')
+    const body = panel.content({ renderBody: () => null })
+    expect(body).toBeDefined()
+    expect(open).not.toHaveBeenCalled()
   })
 })

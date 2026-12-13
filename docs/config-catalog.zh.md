@@ -755,7 +755,7 @@ export interface Config {
 }
 ```
 
-来源：[`packages/host/apiproxy/src/index.ts:41`](../packages/host/apiproxy/src/index.ts)
+来源：[`packages/host/apiproxy/src/index.ts:48`](../packages/host/apiproxy/src/index.ts)
 
 <a id="deepseek-aidsh-host-directory-picker-browse"></a>
 
@@ -786,6 +786,23 @@ export interface Config {
 ```
 
 来源：[`packages/host/frontend-static/src/index.ts:28`](../packages/host/frontend-static/src/index.ts)
+
+<a id="deepseek-aidsh-host-schedule"></a>
+
+## `@deepseek-ai/dsh-host-schedule`
+
+```ts config-catalog
+/** Plugin config: `path` overrides the persistence file under the harness home. */
+export interface Config {
+  /**
+   * Persistence file override; the default lives under the harness home
+   * (`~/.uqmr/schedule.yaml`). Tests point this at a temp directory.
+   */
+  path?: string
+}
+```
+
+来源：[`packages/host/schedule/src/index.ts:48`](../packages/host/schedule/src/index.ts)
 
 <a id="deepseek-aidsh-host-webserver"></a>
 
@@ -2226,7 +2243,7 @@ export interface Config {
 ```ts config-catalog
 /** Plugin config: the deployment-authored fragment of the system prompt (see {@link Config.persona} for its contract). */
 export interface Config {
-  /** Include the fixed DeepSeek Harness identity before the deployment persona (default true). */
+  /** Include the fixed UQMR identity before the deployment persona (default true). */
   includeHarnessIdentity?: boolean
   /** Include dynamic runtime-context snapshots in model history (default true). */
   includeRuntimeContext?: boolean
@@ -3048,6 +3065,8 @@ export interface Config {
 - `@deepseek-ai/dsh-client-ui-model-selection`（[`packages/client/ui-model-selection/src/index.ts`](../packages/client/ui-model-selection/src/index.ts)）
 - `@deepseek-ai/dsh-client-ui-permission-presets`（[`packages/client/ui-permission-presets/src/index.ts`](../packages/client/ui-permission-presets/src/index.ts)）
 - `@deepseek-ai/dsh-client-ui-plan`（[`packages/client/ui-plan/src/index.ts`](../packages/client/ui-plan/src/index.ts)）
+- `@deepseek-ai/dsh-client-ui-plugin-market`（[`packages/extensions/ui-plugin-market/src/index.ts`](../packages/extensions/ui-plugin-market/src/index.ts)）
+- `@deepseek-ai/dsh-client-ui-schedules`（[`packages/client/ui-schedules/src/index.ts`](../packages/client/ui-schedules/src/index.ts)）
 - `@deepseek-ai/dsh-client-ui-settings`（[`packages/client/ui-settings/src/index.ts`](../packages/client/ui-settings/src/index.ts)）
 - `@deepseek-ai/dsh-client-ui-settings-general`（[`packages/client/ui-settings-general/src/index.ts`](../packages/client/ui-settings-general/src/index.ts)）
 - `@deepseek-ai/dsh-client-ui-settings-models`（[`packages/client/ui-settings-models/src/index.ts`](../packages/client/ui-settings-models/src/index.ts)）

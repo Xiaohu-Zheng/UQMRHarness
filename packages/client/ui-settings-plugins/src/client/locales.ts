@@ -1,9 +1,9 @@
-/** Locale bundles for the plugin configuration section, its plugin cards, and the sidebar footer entry. */
+/** Locale bundles for the plugin configuration section, its plugin cards, and the sidebar panel. */
 
 /** Locale keys these surfaces render. */
 export type PluginsSettingsLocaleKey =
   | 'nav' | 'title' | 'intro' | 'tabs' | 'configurableTab' | 'empty'
-  | 'footerPlugins' | 'footerPluginsAria'
+  | 'panelIntro' | 'panelEmpty' | 'openSettings'
   | 'overridden' | 'reset' | 'readOnly' | 'expand' | 'collapse'
   | 'save' | 'saving' | 'discard' | 'unsaved' | 'saveFailed' | 'invalidNumber'
   | 'bashTitle' | 'bashDescription' | 'bashTimeoutMs' | 'bashTimeoutMsHint'
@@ -15,7 +15,7 @@ export type PluginsSettingsLocaleKey =
 
 declare module '@deepseek-ai/dsh-client-ui-slots' {
   interface LocaleNamespaceMap {
-    /** Plugin settings section and sidebar footer entry copy. */
+    /** Plugin settings section and sidebar panel copy. */
     'settings.plugins': PluginsSettingsLocaleKey
   }
 }
@@ -25,8 +25,9 @@ export const en: Record<PluginsSettingsLocaleKey, string> = {
   nav: 'Plugins',
   title: 'Plugins',
   intro: 'Configure and inspect the plugins installed in this deployment.',
-  footerPlugins: 'Plugins',
-  footerPluginsAria: 'Open plugin settings',
+  panelIntro: 'Dynamic plugins installed in this deployment, with their run state.',
+  panelEmpty: 'No plugins are installed in this deployment yet.',
+  openSettings: 'Open plugin settings',
   tabs: 'Plugin views',
   configurableTab: 'Plugin configuration',
   empty: 'This deployment exposes no plugin settings.',
@@ -68,8 +69,9 @@ export const zh: Record<PluginsSettingsLocaleKey, string> = {
   nav: '插件',
   title: '插件',
   intro: '配置和查看本部署已安装的插件。',
-  footerPlugins: '插件',
-  footerPluginsAria: '打开插件设置',
+  panelIntro: '本部署已安装的动态插件及其运行状态。',
+  panelEmpty: '本部署还没有安装任何插件。',
+  openSettings: '打开插件设置',
   tabs: '插件视图',
   configurableTab: '插件配置',
   empty: '本部署没有开放任何插件设置。',

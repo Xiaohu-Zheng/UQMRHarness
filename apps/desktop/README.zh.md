@@ -1,8 +1,10 @@
 # UQMR 桌面端（@uqmr/desktop）
 
+[English](README.md) | 中文
+
 UQMR Harness 的 Windows 桌面壳：Electron 窗口内嵌完整 `dsh web` 运行时（自带 Node 与全部依赖），安装后开箱即用，不需要终端、Node 安装或仓库检出。
 
-形态决策（自研壳而非同步上游桌面端的原因）见 Agent Note：[Desktop delivery is a thin Electron host over the dsh web runtime](../../.agents/notes/implemented/architecture/2026-12-10-desktop-electron-host-over-web-runtime.zh.md)。
+形态决策（自研壳而非同步上游桌面端的原因）见 Agent Note：[Desktop delivery is a thin Electron host over the dsh web runtime](../../.agents/notes/implemented/architecture/2026-12-10-desktop-electron-host-over-web-runtime.md)。
 
 ## 形态
 

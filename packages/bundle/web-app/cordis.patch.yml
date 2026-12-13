@@ -94,6 +94,13 @@
     - id: plugin-inventory
       name: '@deepseek-ai/dsh-host-plugin-inventory'
 
+    # Scheduled automation: persisted tasks fired on interval/daily cadences
+    # into headless sessions through the gateway below. The gateway's schedule
+    # domain resolves this service dynamically, so row order is not load-
+    # bearing; it sits beside the api-gateway for composition clarity.
+    - id: schedule
+      name: '@deepseek-ai/dsh-host-schedule'
+
     # The API gateway: the transport-agnostic dispatch face every client shape
     # shares. The base layer's agent-default-model service owns the default model.
     - id: api-gateway
@@ -262,6 +269,16 @@
     # cards. A namespace this deployment does not expose renders nothing.
     - id: ui-settings-plugins
       name: '@deepseek-ai/dsh-client-ui-settings-plugins'
+
+    # The sidebar More menu's plugin rows: the curated catalog and the
+    # authoring wizard, opening nav:false panels through the panel service.
+    - id: ui-plugin-market
+      name: '@deepseek-ai/dsh-client-ui-plugin-market'
+
+    # The sidebar Schedules panel: create and manage the Host's scheduled
+    # automation tasks (interval / daily cadences over headless sessions).
+    - id: ui-schedules
+      name: '@deepseek-ai/dsh-client-ui-schedules'
 
     # Plan control: the composer plan seat over the plan projection + /plan channel.
     - id: ui-plan

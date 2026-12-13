@@ -14,6 +14,7 @@ import type { SettingsApi } from './settings.ts'
 import type { CredentialsApi } from './credentials.ts'
 import type { LlmApi } from './llm.ts'
 import type { SubagentsApi } from './subagents.ts'
+import type { ScheduleApi } from './schedules.ts'
 import type { RpcResponse } from './rpc.ts'
 
 /**
@@ -63,6 +64,12 @@ export interface RpcMethodMap {
   'goal.resume': GoalsApi['resume']
   'goal.complete': GoalsApi['complete']
   'goal.clear': GoalsApi['clear']
+  'schedule.list': ScheduleApi['list']
+  'schedule.create': ScheduleApi['create']
+  'schedule.update': ScheduleApi['update']
+  'schedule.remove': ScheduleApi['remove']
+  'schedule.setEnabled': ScheduleApi['setEnabled']
+  'schedule.runNow': ScheduleApi['runNow']
   'settings.describe': SettingsApi['describe']
   'settings.openDocument': SettingsApi['openDocument']
   'settings.update': SettingsApi['update']

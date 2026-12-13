@@ -56,6 +56,8 @@ export interface CordisRunCardFace extends CordisCardFace {
 
 /** Frame-wide panel state and lifecycle verbs. */
 export interface CordisPanelFace {
+  /** Which chrome renders: the sidebar foot badge+popup, or the inline panel body. */
+  variant: 'footer' | 'panel'
   hooks: {
     inventory: CordisInventory
     activeRuns: HostObservable<ReadonlyMap<CordisDynamicPluginId, CordisRunActivity>>

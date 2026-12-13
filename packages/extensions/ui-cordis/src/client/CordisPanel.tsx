@@ -19,9 +19,10 @@ import type {
 import { cordisVisibleStatus, packageOf, type CordisVisibleStatus } from './status.ts'
 import css from './CordisPanel.module.css'
 
-/** Full panel props composed by the sidebar footer-action slot. */
+/** Full panel props composed by the sidebar footer-action or panel-body slot. */
 export type CordisPanelProps =
-  PropsRuntime<'sidebar.footer.action'> & InjectFace<CordisPanelFace> & PropsLocale<'cordis'>
+  (PropsRuntime<'sidebar.footer.action'> | PropsRuntime<'sidebar.panel.body'>)
+  & InjectFace<CordisPanelFace> & PropsLocale<'cordis'>
 
 type PanelStatus = CordisVisibleStatus | 'awaiting-approval' | 'failed'
 
@@ -104,7 +105,7 @@ function DoubleCheckIcon() {
 
 /** Render the inventory panel and its unified footer action. */
 export function CordisPanel({
-  wide,
+  wide, variant,
   useSessions, useInventory, useActiveRuns, useRunErrors, useLoaded, useRenderFailures,
   onApprove, onDecline, onRun, onStop, onRemove, onRefresh, t,
 }: CordisPanelProps) {
@@ -176,7 +177,7 @@ export function CordisPanel({
     loaded,
   ) === 'running').length
 
-  if (all.length === 0) return null
+  if (all.length === 0 && variant !== 'panel') return null
 
   const runAction = async (pluginId: CordisDynamicPluginId, action: () => Promise<void | { ok: boolean; message?: string }>) => {
     if (pending.has(pluginId)) return
@@ -435,6 +436,33 @@ export function CordisPanel({
           <span className={css.activeVersion}>{`${t('status.running')}: ${activePackage.name} · ${activePackage.packageId}`}</span>
         )}
       </li>
+    )
+  }
+
+  // The panel-body variant renders the same run list inline (the sidebar
+  // panel overlay hosts it), with explanatory empty states instead of the
+  // footer variant's mount-nothing behavior.
+  if (variant === 'panel') {
+    return (
+      <div className={css.inlineBody} data-cordis-panel-body>
+        {inventory.error !== undefined && (
+          <p className={css.readError} role="alert">{t('panel.readFailed', { message: inventory.error })}</p>
+        )}
+        {!inventory.read && inventory.error === undefined && <p className={css.note}>{t('panel.loading')}</p>}
+        {inventory.read && all.length === 0 && <p className={css.note}>{t('panel.empty')}</p>}
+        {mine.length > 0 && (
+          <section>
+            <h3 className={css.group}>{t('panel.group.current')}</h3>
+            <ul className={css.rows}>{mine.map(renderRow)}</ul>
+          </section>
+        )}
+        {theirs.length > 0 && (
+          <section>
+            <h3 className={css.group}>{t('panel.group.others')}</h3>
+            <ul className={css.rows}>{theirs.map(renderRow)}</ul>
+          </section>
+        )}
+      </div>
     )
   }
 

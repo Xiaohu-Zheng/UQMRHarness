@@ -14,9 +14,9 @@ Status: implemented
 
 **opener 走 InjectFace verbatim，不进 hooks compartment。** `HooksSources` 要求每个成员都是 `HostObservable`；服务实例混进 `hooks` 会让 `InjectFace` 条件失配，sections、onboarding steps 等所有 hook prop 停止展开。因此 `SettingsRootInjected` 把 `panelOpener` 放在顶层，`shellInjected` 把它与 `hooks` 并排返回——非 observable 成员原样透传。
 
-**Plugins section 拥有常驻 footer 入口。** `ui-settings-plugins` 注册 `sidebar.footer.action` entry（`plugins-settings`，order 0），点击在 `plugins` 上打开面板；`ui-cordis` badge 显式 `order: 10` 排在其后。footer 容器纵排其 entry。
+**插件的常驻入口已迁入侧边栏面板导航区。** 此处注册的 `sidebar.footer.action` entry（`plugins-settings`，order 0）已在[侧边栏面板体系](2026-12-13-sidebar-panel-system.md)落地时移除——插件面板是现在的常驻入口，且仍经 `SettingsPanelOpener` 打开本 section。footer 保留 `ui-cordis` badge，其 order 复位为 0。
 
-**本 fork 无法支撑的面板不加入口。** 上游 0.2.x 在"更多"下展示自动化任务与插件市场；本 fork 没有 workflow、automation、marketplace 包，因此不为它们渲染按钮。
+**本 fork 无法支撑的面板不加入口。** 写下时本 fork 没有 workflow、automation、marketplace 包；现在 automation 与 marketplace 已作为面板存在（[侧边栏面板体系](2026-12-13-sidebar-panel-system.md)），该规则只对本 fork 真正缺失的能力继续成立。
 
 ## Alternatives considered
 
@@ -27,4 +27,4 @@ Status: implemented
 
 ## Consequences
 
-其他插件在自己包内一次注册即可增加常驻入口；纵排、间距与顺序由 shell 容器和 slot 的 `order` 负责。本 fork 将来长出真正的自动化或市场能力时，其入口沿用同一模式——一个 `order`、一个 locale key、一次经同一服务的 `open(<section>)` 调用。
+其他插件在自己包内一次注册即可增加常驻入口；纵排、间距与顺序由 shell 容器和 slot 的 `order` 负责。automation 与 marketplace 入口走了面板导航路线（[侧边栏面板体系](2026-12-13-sidebar-panel-system.md)）；未来"单一动作入口"——打开设置 section X 而别无其他——是本 slot 剩余的形态。

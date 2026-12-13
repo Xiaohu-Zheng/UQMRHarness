@@ -70,6 +70,10 @@ import {
   subagentListRequestSchema,
   subagentPromptRequestSchema,
 } from '../api/subagents.schema.ts'
+import {
+  scheduleCreateRequestSchema, scheduleListRequestSchema, scheduleRemoveRequestSchema,
+  scheduleRunNowRequestSchema, scheduleSetEnabledRequestSchema, scheduleUpdateRequestSchema,
+} from '../api/schedules.schema.ts'
 
 /**
  * Unary dispatch table, keyed by (and compiler-locked to) RpcMethodMap: a map row without a
@@ -129,6 +133,12 @@ const UNARY_ROUTES: UnaryRoutes = {
   'goal.resume': { schema: goalResumeRequestSchema, invoke: (api, r) => api.goals.resume(r) },
   'goal.complete': { schema: goalCompleteRequestSchema, invoke: (api, r) => api.goals.complete(r) },
   'goal.clear': { schema: goalClearRequestSchema, invoke: (api, r) => api.goals.clear(r) },
+  'schedule.list': { schema: scheduleListRequestSchema, invoke: (api, r) => api.schedule.list(r) },
+  'schedule.create': { schema: scheduleCreateRequestSchema, invoke: (api, r) => api.schedule.create(r) },
+  'schedule.update': { schema: scheduleUpdateRequestSchema, invoke: (api, r) => api.schedule.update(r) },
+  'schedule.remove': { schema: scheduleRemoveRequestSchema, invoke: (api, r) => api.schedule.remove(r) },
+  'schedule.setEnabled': { schema: scheduleSetEnabledRequestSchema, invoke: (api, r) => api.schedule.setEnabled(r) },
+  'schedule.runNow': { schema: scheduleRunNowRequestSchema, invoke: (api, r) => api.schedule.runNow(r) },
   'settings.describe': { schema: settingsDescribeRequestSchema, invoke: (api, r) => api.settings.describe(r) },
   'settings.openDocument': { schema: settingsOpenDocumentRequestSchema, invoke: (api, r, signal) => api.settings.openDocument(r, signal) },
   'settings.update': { schema: settingsUpdateRequestSchema, invoke: (api, r) => api.settings.update(r) },
@@ -174,7 +184,6 @@ function fullResponse(narrow: RpcResponse<unknown>): Response {
  */
 // K appears once in the signature but ties the UNARY_ROUTES[K] row lookup to its own
 // schema/invoke pairing; a union parameter degrades the row to an uninvokable intersection.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters
 async function handleUnary<K extends keyof RpcMethodMap>(
   api: ApiProxy, method: K, message: ClientRequest, signal: AbortSignal,
 ): Promise<Response> {

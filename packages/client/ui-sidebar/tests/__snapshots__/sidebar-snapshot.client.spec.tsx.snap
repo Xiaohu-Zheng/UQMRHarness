@@ -50,6 +50,10 @@ exports[`sidebar shell snapshots > renders the collapsed rail after the crossfad
         xmlns="http://www.w3.org/2000/svg"
       />
     </button>
+    <nav
+      aria-label="More"
+      class="panelNav"
+    />
     <div
       class="regionArea"
     >
@@ -151,6 +155,10 @@ exports[`sidebar shell snapshots > renders the expanded column (wordmark, capsul
         New Session
       </span>
     </button>
+    <nav
+      aria-label="More"
+      class="panelNav"
+    />
     <div
       class="regionArea"
     >
@@ -252,6 +260,10 @@ exports[`sidebar shell snapshots > renders the expanded column in the default lo
         新会话
       </span>
     </button>
+    <nav
+      aria-label="更多"
+      class="panelNav"
+    />
     <div
       class="regionArea"
     >

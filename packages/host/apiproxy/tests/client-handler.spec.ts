@@ -25,6 +25,7 @@ function scriptedApi(overrides: {
   agentPresets?: Partial<ApiProxy['agentPresets']>
   events?: Partial<ApiProxy['events']>
   goals?: Partial<ApiProxy['goals']>
+  schedule?: Partial<ApiProxy['schedule']>
   settings?: Partial<ApiProxy['settings']>
   credentials?: Partial<ApiProxy['credentials']>
   llm?: Partial<ApiProxy['llm']>
@@ -107,6 +108,15 @@ function scriptedApi(overrides: {
       complete: err,
       clear: err,
       ...overrides.goals,
+    },
+    schedule: {
+      list: r => ok(r, { tasks: [] }),
+      create: err,
+      update: err,
+      remove: err,
+      setEnabled: err,
+      runNow: err,
+      ...overrides.schedule,
     },
     settings: {
       describe: r => ok(r, { writable: true, hasDocument: false, namespaces: [] }),

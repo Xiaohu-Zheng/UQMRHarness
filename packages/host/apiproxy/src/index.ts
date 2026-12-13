@@ -15,7 +15,7 @@
 import { Context, Service } from '@deepseek-ai/cordis'
 import z from '@deepseek-ai/schemastery'
 import type {} from '@deepseek-ai/dsh-agent-default-model'
-import type { ApiProxy } from './api/index.ts'
+import type { ApiProxy, ScheduleCapability } from './api/index.ts'
 import { createApiProxy, DEFAULT_COLD_BLANK_PROBE_MAX_BYTES } from './api-proxy.ts'
 import {
   DEFAULT_SESSION_LOG_COMPRESSION_LEVEL,
@@ -23,6 +23,7 @@ import {
 } from './session-export.ts'
 
 export type * from './api/index.ts'
+export { ScheduleDomainError } from './api/index.ts'
 export { RpcId } from './api/rpc.ts'
 export { toFetchHandler } from './fetch/handler.ts'
 export { AbstractApiClient, InProcessApiClient } from './fetch/client.ts'
@@ -34,6 +35,12 @@ declare module '@deepseek-ai/cordis' {
   interface Context {
     /** The host-side ApiProxy implementation (the transport-agnostic gateway face). */
     apiProxy: ApiProxy
+    /**
+     * The scheduled-automation capability when the composition mounts one.
+     * Optional: the gateway's schedule domain answers `internal` with the
+     * mounting hint when this service is absent (the sessionQuery precedent).
+     */
+    schedule: ScheduleCapability
   }
 }
 
@@ -84,6 +91,7 @@ export class ApiProxyService extends Service implements ApiProxy {
   readonly workspace: ApiProxy['workspace']
   readonly host: ApiProxy['host']
   readonly goals: ApiProxy['goals']
+  readonly schedule: ApiProxy['schedule']
   readonly skills: ApiProxy['skills']
   readonly agentPresets: ApiProxy['agentPresets']
   readonly settings: ApiProxy['settings']
@@ -112,6 +120,7 @@ export class ApiProxyService extends Service implements ApiProxy {
     this.workspace = api.workspace
     this.host = api.host
     this.goals = api.goals
+    this.schedule = api.schedule
     this.skills = api.skills
     this.agentPresets = api.agentPresets
     this.settings = api.settings

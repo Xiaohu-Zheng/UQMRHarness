@@ -92,6 +92,10 @@ export interface RpcErrorDetailsMap {
   'subagent-not-resumable': { childSessionId: SessionId }
   'subagent-unauthorized': { childSessionId: SessionId }
   'subagent-delivery-unavailable': { childSessionId: SessionId }
+  /** A schedule verb named an unknown task. */
+  'schedule-not-found': { id: string }
+  /** A schedule create/update carried a rejected value; the message is the seam's text. */
+  'schedule-invalid': { reason: string }
   'internal': {}
 }
 

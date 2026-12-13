@@ -14,9 +14,9 @@ The settings panel's open-section state was component-local to `SettingsRoot`, s
 
 **The opener rides InjectFace verbatim, not the hooks compartment.** `HooksSources` requires every member to be a `HostObservable`; a service instance mixed into `hooks` fails the `InjectFace` conditional and every hook prop — sections, onboarding steps — stops expanding. `SettingsRootInjected` therefore carries `panelOpener` at its top level, and `shellInjected` returns it beside `hooks`, where non-observable members pass through untouched.
 
-**The Plugins section owns a standing footer entry.** `ui-settings-plugins` registers a `sidebar.footer.action` entry (`plugins-settings`, order 0) whose click opens the panel on `plugins`; the `ui-cordis` badge takes explicit `order: 10` behind it. The footer container stacks its entries vertically.
+**The plugins standing entry moved into the sidebar panel nav.** The `sidebar.footer.action` entry (`plugins-settings`, order 0) registered here was removed when [the sidebar panel system](2026-12-13-sidebar-panel-system.md) landed — the plugins panel is the standing entry now, and it still opens this section through `SettingsPanelOpener`. The footer keeps the `ui-cordis` badge, whose order resets to 0.
 
-**No entry for surfaces this fork cannot serve.** Upstream 0.2.x shows automations and a plugin marketplace under "More"; this fork has no workflow, automation, or marketplace packages, so it renders no buttons for them.
+**No entry for surfaces this fork cannot serve.** Written when this fork had no workflow, automation, or marketplace packages; automation and marketplace now exist as panels ([the sidebar panel system](2026-12-13-sidebar-panel-system.md)), and the rule continues to hold only for capabilities the fork genuinely lacks.
 
 ## Alternatives considered
 
@@ -27,4 +27,4 @@ The settings panel's open-section state was component-local to `SettingsRoot`, s
 
 ## Consequences
 
-Another plugin adds a standing entry with one registration in its own package; vertical stacking, spacing, and order come from the shell container and the slot's `order`. When this fork grows real automation or marketplace capabilities, their entries follow the same pattern — an `order`, a locale key, and an `open(<section>)` call through the same service.
+Another plugin adds a standing entry with one registration in its own package; vertical stacking, spacing, and order come from the shell container and the slot's `order`. Automation and marketplace entries went the panel-nav route ([the sidebar panel system](2026-12-13-sidebar-panel-system.md)); a future one-action surface — open settings section X and nothing else — is this slot's remaining shape.
