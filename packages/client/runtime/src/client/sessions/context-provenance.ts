@@ -1,8 +1,10 @@
 // Context source projection: the role and the human-facing producer name
 // of one logged non-user `user/message`, read from its durable `source` alone.
-// The client keeps no table of known plugin ids — a renamed or newly mounted
-// producer must never need a client release to stay identifiable, and a resumed
-// or foreign log must project the same way as a live one.
+// The client keeps no table of known plugin ids for identification — a renamed
+// or newly mounted producer must never need a client release to stay
+// identifiable, and a resumed or foreign log must project the same way as a
+// live one. The display-name table below is presentation only: ids absent from
+// it still project verbatim.
 
 /**
  * Which model-facing role a logged non-user message plays.
@@ -59,6 +61,15 @@ function joined(names: string[]): string | null {
 }
 
 /**
+ * Product display names for first-party producers whose durable id is an
+ * internal package name. The id stays the sole identity on the durable record
+ * and in every fallback; the table only renames the row header.
+ */
+const PRODUCER_DISPLAY_NAMES: Readonly<Record<string, string>> = {
+  '@deepseek-ai/dsh-system-prompt': 'UQMR 智能引擎',
+}
+
+/**
  * Project one durable message source onto its transcript role and producer name.
  *
  * The source arrives over the wire as opaque JSON (`MessageSource` is
@@ -81,8 +92,10 @@ export function contextProvenance(source: unknown): ContextProvenanceView {
     // identifies the producer far better than the plugin id would.
     case 'agent-instructions':
       return { role: 'inject', label: joined(collect(record, 'changes', 'path')) ?? kind }
-    case 'plugin':
-      return { role: 'inject', label: readString(record, 'plugin') ?? kind }
+    case 'plugin': {
+      const plugin = readString(record, 'plugin') ?? kind
+      return { role: 'inject', label: PRODUCER_DISPLAY_NAMES[plugin] ?? plugin }
+    }
     // A user-explicit skill invocation names the skill it injected.
     case 'skill-invocation':
       return { role: 'inject', label: readString(record, 'name') ?? kind }
