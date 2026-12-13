@@ -35,7 +35,7 @@ async function bench(options: { locale?: 'en' } = {}) {
   // panels is provided by the package apply itself (PanelsService's
   // constructor registers it); a pre-provided instance would collide.
   runtime.slots.installLocale(locale)
-  await runtime.declare({ 'sidebar': { kind: 'single', scope: 'root' } })
+  await runtime.declare({ 'sidebar': { kind: 'single', scope: 'root' }, 'dock': { kind: 'single', scope: 'root' } })
   await runtime.mount({ inject: [...inject], apply })
   return { runtime, locale }
 }

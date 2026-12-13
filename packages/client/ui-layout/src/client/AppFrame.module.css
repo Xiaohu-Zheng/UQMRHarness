@@ -42,9 +42,20 @@
   border-left: 1px solid var(--dsw-alias-border-l2);
 }
 
+.dockCol {
+  min-width: 0;
+  overflow: hidden;
+  border-left: 1px solid var(--dsw-alias-border-l2);
+}
+
 /* The details subtree stays mounted at zero width, so its border must not paint
    a 1px seam. The collapsed sidebar instead retains a bordered compact rail. */
 .frame[data-details-collapsed] .detailsCol {
+  border-left: none;
+}
+
+/* Same zero-width seam rule for the dock column (it stays mounted too). */
+.frame[data-dock-collapsed] .dockCol {
   border-left: none;
 }
 
@@ -75,7 +86,8 @@
   }
 }
 
-.handle[data-side='details']::after {
+.handle[data-side='details']::after,
+.handle[data-side='dock']::after {
   content: '';
   position: absolute;
   top: 50%;
@@ -97,12 +109,17 @@
 
 .detailsCol:hover ~ .handle[data-side='details']::after,
 .handle[data-side='details']:hover::after,
-.handle[data-side='details'][data-dragging='true']::after {
+.handle[data-side='details'][data-dragging='true']::after,
+.dockCol:hover ~ .handle[data-side='dock']::after,
+.handle[data-side='dock']:hover::after,
+.handle[data-side='dock'][data-dragging='true']::after {
   opacity: 1;
 }
 
 .handle[data-side='details']:hover::after,
-.handle[data-side='details'][data-dragging='true']::after {
+.handle[data-side='details'][data-dragging='true']::after,
+.handle[data-side='dock']:hover::after,
+.handle[data-side='dock'][data-dragging='true']::after {
   background: var(--dsw-alias-button-floating-hover);
   border-color: var(--dsw-alias-border-l3);
 }

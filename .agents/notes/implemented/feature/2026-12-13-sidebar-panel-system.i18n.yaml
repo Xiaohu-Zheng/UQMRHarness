@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/feature/2026-12-13-sidebar-panel-system.md
-2026-12-13-sidebar-panel-system.md: b545d84816bbab93f0c9d7c50a724b355475513a
-2026-12-13-sidebar-panel-system.zh.md: 8037d9f01667d686014c5f5c0773dc68efd8b28d
+2026-12-13-sidebar-panel-system.md: 226cc7815ec326e3591d1a6ff2d7c273db710dda
+2026-12-13-sidebar-panel-system.zh.md: af4d7d5b440652f64fa0233e874c6df971e80000

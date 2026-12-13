@@ -1,8 +1,10 @@
 /**
  * The sidebar panel overlay: one fixed full-viewport layer over the app with
- * a centered card hosting the active panel's body. The placement mirrors the
- * settings panel (a fixed-position descendant of the sidebar column) so the
- * shell keeps one mount point; Escape, the mask, and the header button close.
+ * a centered card hosting the active overlay-placement panel's body. Dock
+ * placement panels render in the frame's dock column instead (DockPane). The
+ * placement mirrors the settings panel (a fixed-position descendant of the
+ * sidebar column) so the shell keeps one mount point; Escape, the mask, and
+ * the header button close.
  */
 
 import { useEffect, useSyncExternalStore } from 'react'
@@ -24,7 +26,9 @@ export function PanelsOverlay({ panels, renderSlot }: {
   renderSlot: SidebarRootComponentProps['renderSlot']
 }) {
   const snapshot = useSyncExternalStore(panels.subscribe, panels.getSnapshot)
-  const active = snapshot.entries.find(entry => entry.id === snapshot.activePanelId)
+  // Dock placement panels render in the frame's dock column (DockPane), not here.
+  const active = snapshot.entries.find(entry =>
+    entry.id === snapshot.activePanelId && entry.placement !== 'dock')
 
   useEffect(() => {
     if (active === undefined) return

@@ -216,7 +216,9 @@ function PanelRow({ entry, snapshot, panels, wide }: {
   panels: SidebarRootComponentProps['panels']
   wide: boolean
 }) {
-  const active = snapshot.activePanelId === entry.id
+  // Active across both surfaces: the overlay and the dock column share the
+  // open/close toggle, so a dock panel's row highlights while it is open.
+  const active = snapshot.activePanelId === entry.id || snapshot.activeDockId === entry.id
   return (
     <Tooltip label={entry.label()} delayMs={500} disabled={wide}>
       <button

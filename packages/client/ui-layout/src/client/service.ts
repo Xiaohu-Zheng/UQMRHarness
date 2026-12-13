@@ -5,8 +5,9 @@
  * the per-session active view dissolved into ui-conversation's session store
  * (its only consumer). What remains here is the contract other plugins'
  * apply worlds reach for panel transitions (sidebar toggle from ui-sidebar,
- * details open/close from ui-conversation) — writes stay inside the store's
- * declared action set, delivered as the registration's bound actions.
+ * details open/close from ui-conversation, dock open/close from ui-sidebar's
+ * dock pane) — writes stay inside the store's declared action set, delivered
+ * as the registration's bound actions.
  */
 import type { BoundActions } from '@deepseek-ai/dsh-client-ui-slots'
 import type { createLayoutStore } from './stores.ts'
@@ -27,6 +28,10 @@ export interface ILayout {
   openDetails(): void
   /** Close the details panel. */
   closeDetails(): void
+  /** Open the dock column (no-op when already open). */
+  openDock(): void
+  /** Close the dock column. */
+  closeDock(): void
 }
 
 /** Cross-plugin panel-action face (ctx.layout). */
@@ -57,6 +62,16 @@ export class LayoutController implements ILayout {
   /** Close the details panel. */
   closeDetails(): void {
     this.#require().closeDetails()
+  }
+
+  /** Open the dock column (no-op when already open). */
+  openDock(): void {
+    this.#require().openDock()
+  }
+
+  /** Close the dock column. */
+  closeDock(): void {
+    this.#require().closeDock()
   }
 
   #require(): PanelActions {

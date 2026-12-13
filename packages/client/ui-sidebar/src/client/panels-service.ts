@@ -58,6 +58,12 @@ export interface PanelEntry {
   content: (render: PanelBodyRender) => ReactNode
   /** Whether the panel owns a fixed nav row; false rows open from a More action. */
   nav: boolean
+  /**
+   * Where the open panel renders: the centered overlay (default) or the
+   * frame's right dock column — a persistent tool pane beside the
+   * conversation, for panels meant to stay visible while chatting.
+   */
+  placement?: 'overlay' | 'dock'
 }
 
 /** One "More" menu row: opens a hidden panel or runs a standalone action. */
@@ -80,8 +86,10 @@ export interface PanelsSnapshot {
   entries: readonly PanelEntry[]
   /** Registered More rows sorted by order. */
   actions: readonly PanelListAction[]
-  /** The open panel id, or null when the overlay is closed. */
+  /** The open overlay panel id, or null when no overlay panel is open. */
   activePanelId: string | null
+  /** The open dock panel id, or null when no dock panel is open. */
+  activeDockId: string | null
 }
 
 /**
@@ -93,8 +101,9 @@ export class PanelsService extends Service {
   private entries: PanelEntry[] = []
   private actions: PanelListAction[] = []
   private activeId: string | null = null
+  private activeDockId: string | null = null
   private readonly listeners = new Set<() => void>()
-  private snapshot: PanelsSnapshot = { entries: [], actions: [], activePanelId: null }
+  private snapshot: PanelsSnapshot = { entries: [], actions: [], activePanelId: null, activeDockId: null }
 
   /**
    * @param ctx - the providing plugin's context.
@@ -116,6 +125,7 @@ export class PanelsService extends Service {
     return () => {
       this.entries = this.entries.filter(candidate => candidate !== entry)
       if (this.activeId === entry.id) this.activeId = null
+      if (this.activeDockId === entry.id) this.activeDockId = null
       this.rebuild()
     }
   }
@@ -136,19 +146,29 @@ export class PanelsService extends Service {
   }
 
   /**
-   * Open one panel in the overlay; a second click on its nav row closes it.
+   * Open one panel in its placement's surface (overlay or dock column); a
+   * second click on its nav row closes it. The surfaces are mutually
+   * exclusive: opening one closes the other.
    * @param id - the registered panel id.
    */
   openPanel(id: string): void {
-    if (this.activeId === id) return
-    this.activeId = id
+    const dock = this.entries.find(candidate => candidate.id === id)?.placement === 'dock'
+    if (dock ? this.activeDockId === id : this.activeId === id) return
+    if (dock) {
+      this.activeDockId = id
+      this.activeId = null
+    } else {
+      this.activeId = id
+      this.activeDockId = null
+    }
     this.rebuild()
   }
 
-  /** Close the overlay, keeping every registration. */
+  /** Close the open panel (either surface), keeping every registration. */
   closePanel(): void {
-    if (this.activeId === null) return
+    if (this.activeId === null && this.activeDockId === null) return
     this.activeId = null
+    this.activeDockId = null
     this.rebuild()
   }
 
@@ -177,6 +197,7 @@ export class PanelsService extends Service {
       entries: [...this.entries].sort((left, right) => left.order - right.order),
       actions: [...this.actions].sort((left, right) => left.order - right.order),
       activePanelId: this.activeId,
+      activeDockId: this.activeDockId,
     }
     for (const listener of this.listeners) listener()
   }

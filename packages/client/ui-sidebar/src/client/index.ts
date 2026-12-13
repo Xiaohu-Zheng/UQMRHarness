@@ -6,6 +6,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { PanelsService } from './panels-service.ts'
 import type { SidebarRootInjected } from './contract/slots.ts'
 import { SidebarRoot } from './SidebarRoot.tsx'
+import { DockPane } from './DockPane.tsx'
 import { en, zh, type SidebarKey } from './locales.ts'
 
 export type {
@@ -67,5 +68,17 @@ export function apply(ctx: ClientContext): void {
       inject: injectProps,
     }, SidebarRoot),
     'ui-sidebar: slot registration',
+  )
+
+  // The dock pane: ui-layout's right dock column occupant. Dock-placement
+  // panels render beside the conversation there; the pane itself drives the
+  // column's open state through the layout service (see DockPane).
+  ctx.effect(
+    () => ctx.slots.register({
+      name: 'dock',
+      locale: NS,
+      inject: () => ({ panels, layout: ctx.layout }),
+    }, DockPane),
+    'ui-sidebar: dock pane registration',
   )
 }

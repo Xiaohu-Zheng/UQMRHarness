@@ -27,4 +27,4 @@ Status: implemented
 
 ## Consequences
 
-四个面板交付——插件与自动化任务在导航区，市场与创建在更多菜单——调度引擎活在桌面 runtime 进程内：应用关闭期间任务不触发、错过的触发不补跑，`lastRun` 记录的是受理而非完成，每次运行消耗所配置的 API 配额。[设置面板 opener note](2026-12-12-settings-panel-opener-service.md) 的 footer 入口决策让位于本面板体系；其 opener 服务仍是插件面板使用的设置 section 缝隙。
+四个面板交付——插件与自动化任务在导航区，市场与创建在更多菜单——调度引擎活在桌面 runtime 进程内：应用关闭期间任务不触发、错过的触发不补跑，`lastRun` 记录的是受理而非完成，每次运行消耗所配置的 API 配额。[设置面板 opener note](2026-12-12-settings-panel-opener-service.md) 的 footer 入口决策让位于本面板体系；其 opener 服务仍是插件面板使用的设置 section 缝隙。[停靠形态 note](2026-12-13-sidebar-panel-dock-placement.md) 随后以第二个 dock 表面扩展 `openPanel`/`closePanel`；此处描述的服务结构其余部分不变。
