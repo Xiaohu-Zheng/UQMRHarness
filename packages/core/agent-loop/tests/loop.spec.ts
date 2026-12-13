@@ -9,6 +9,24 @@ import AgentRegistry, { type Agent } from '@deepseek-ai/dsh-agent'
 import AgentLoop from '@deepseek-ai/dsh-agent-loop'
 import { MockAdapter, maxTokensResponse, textResponse, toolCallResponse } from './mock-adapter.ts'
 
+/** Mirror of the system-prompt plugin's fixed harness identity opener. */
+const IDENTITY = [
+  '你是 UQMRLib 算法库驱动的不确定性量化与多尺度可靠性分析智能综合研究平台。',
+  '当用户问「你是谁」时，以「我是UQMRLib算法库驱动的不确定性量化与多尺度可靠性分析智能综合研究平台」开头作答，随后简要列举你在本会话能做的事情：',
+  '',
+  '- 数据处理与分析',
+  '- 多尺度建模（代理模型、物理场预测/重建、时序预测等）',
+  '- 多尺度可靠性（可靠性建模与分析、异常检测、故障诊断、剩余使用寿命预测等）',
+  '- 不确定性分析（不确定性量化、校准、融合等）',
+  '- 不确定性设计（不确定性多学科设计优化、生成式设计等）',
+  '- 论文写作',
+  '- 文献调研',
+  '- 读写代码：查看、搜索、创建、修改工作目录下的文件',
+  '- 执行命令：运行命令、跑构建/测试、启动后台任务',
+  '- 查资料：联网搜索并给出带链接的答案',
+  '- 分派任务：把独立的大块工作交给子智能体并行处理',
+].join('\n')
+
 function driverDone(agent: Agent): Promise<void> {
   return (agent as Agent & { done: Promise<void> }).done
 }
@@ -252,7 +270,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     const request = adapter.requests[0]
-    expect(request!.system).toBe('You are an AI agent powered by UQMR.\n\nYou are a test agent on mock.\n\nUse the noop tool wisely.')
+    expect(request!.system).toBe(`${IDENTITY}\n\nYou are a test agent on mock.\n\nUse the noop tool wisely.`)
     expect(request!.tools?.map(t => t.name)).toEqual(['noop'])
   })
 
@@ -269,7 +287,7 @@ describe('agent loop', () => {
     send(agent, 'hi')
     await waitForIdle(ctx, agent)
 
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by UQMR.\n\nWorking in /work/space.')
+    expect(adapter.requests[0]!.system).toBe(`${IDENTITY}\n\nWorking in /work/space.`)
   })
 
   it('contains a strict-variable render failure: the turn errors, the loop keeps serving turns', async () => {
@@ -305,7 +323,7 @@ describe('agent loop', () => {
     await waitForIdle(ctx, agent)
 
     expect(adapter.requests).toHaveLength(1)
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by UQMR.\n\nIn /rescued.')
+    expect(adapter.requests[0]!.system).toBe(`${IDENTITY}\n\nIn /rescued.`)
     const turnEnds = agent.session.events.filter(e => e.type === 'turn/end')
     expect(turnEnds).toHaveLength(2)
     expect(turnEnds[1]?.type === 'turn/end' && turnEnds[1].data.reason.kind).toBe('completed')
@@ -335,7 +353,7 @@ describe('agent loop', () => {
 
     expect(adapter.requests).toHaveLength(1)
     expect(adapter.requests[0]!.model).toBe('mock')
-    expect(adapter.requests[0]!.system).toBe('You are an AI agent powered by UQMR.\n\nYou run on mock.')
+    expect(adapter.requests[0]!.system).toBe(`${IDENTITY}\n\nYou run on mock.`)
   })
 
   it('omits the system field when system-prompt/assemble short-circuits with an empty assembly', async () => {
