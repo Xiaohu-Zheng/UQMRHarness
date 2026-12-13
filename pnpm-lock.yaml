@@ -1354,6 +1354,12 @@ importers:
       '@deepseek-ai/dsh-client-ui-plan':
         specifier: workspace:^
         version: link:../../client/ui-plan
+      '@deepseek-ai/dsh-client-ui-plugin-market':
+        specifier: workspace:^
+        version: link:../../extensions/ui-plugin-market
+      '@deepseek-ai/dsh-client-ui-schedules':
+        specifier: workspace:^
+        version: link:../../client/ui-schedules
       '@deepseek-ai/dsh-client-ui-settings':
         specifier: workspace:^
         version: link:../../client/ui-settings
@@ -1426,6 +1432,9 @@ importers:
       '@deepseek-ai/dsh-host-plugin-inventory':
         specifier: workspace:^
         version: link:../../host/plugin-inventory
+      '@deepseek-ai/dsh-host-schedule':
+        specifier: workspace:^
+        version: link:../../host/schedule
       '@deepseek-ai/dsh-host-webserver':
         specifier: workspace:^
         version: link:../../host/webserver
