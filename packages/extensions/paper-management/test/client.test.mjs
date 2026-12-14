@@ -18,7 +18,11 @@ globalThis.window = {
 }
 
 // Minimal React shim: element trees as plain objects, hooks as stubs that
-// return the initial value and ignore updates (no re-render semantics).
+// ignore updates (no re-render semantics). useState draws from `scriptedState`
+// first — one slot per Body hook in declaration order — so tests can render
+// the body in any view; without a script it returns the initial value.
+const scriptedState = []
+let hookIndex = 0
 function createElement(type, props, ...children) {
   const { key: _reserved, ...rest } = props ?? {}
   void _reserved
@@ -28,7 +32,10 @@ const React = {
   createElement,
   memo: (component) => component,
   useState(initial) {
-    return [typeof initial === 'function' ? initial() : initial, () => {}]
+    const scripted = scriptedState[hookIndex]
+    hookIndex += 1
+    const value = scripted !== undefined ? scripted : initial
+    return [typeof value === 'function' ? value() : value, () => {}]
   },
   useEffect() {},
   useRef(value) { return { current: value } },
@@ -95,7 +102,10 @@ if (typeof panel.icon !== 'function') throw new Error('panel has no nav glyph')
 if (panel.label() !== '论文管理') throw new Error(`unexpected label ${panel.label()}`)
 
 // The body renders (loading state, no fetch effects run under the shim).
-const renderBody = () => {
+const renderBody = (state = null) => {
+  hookIndex = 0
+  scriptedState.length = 0
+  if (state !== null) scriptedState.push(...state)
   const element = panel.content()
   return element.type(element.props)
 }
@@ -115,7 +125,7 @@ function collect(node, into) {
       collect(node.type(node.props), into)
       return
     }
-    if (typeof node.props.className === 'string') into.classes.push(node.props.className)
+    if (typeof node.props.className === 'string') into.classes.push(...node.props.className.split(' '))
     if (typeof node.props.children === 'string') into.text.push(node.props.children)
     collect(node.props.children, into)
     return
@@ -123,7 +133,7 @@ function collect(node, into) {
   if (typeof node === 'string' || typeof node === 'number') into.text.push(String(node))
 }
 
-const found = { classes: [], text: [] }
+let found = { classes: [], text: [] }
 collect(body, found)
 if (!found.classes.includes('pm-page')) throw new Error('body missing page container')
 for (const tab of ['文献库', '字典', '分类', '设置']) {
@@ -131,6 +141,69 @@ for (const tab of ['文献库', '字典', '分类', '设置']) {
 }
 if (!found.text.includes('论文管理')) throw new Error('body missing title')
 if (!found.text.includes('正在读取文献库…')) throw new Error('body missing loading state')
+
+// Every view renders from a scripted state. Hook order: view, summary,
+// library, filters, dicts, taxonomy, settings, busy, notice, dup, form error.
+const paper = (over = {}) => ({
+  id: 'p1', title: 'Test paper', link: 'https://example.com', codeLink: '',
+  direction: '可靠性', algorithmName: 'MC', taxonomyRef: 'multiscale/xxx',
+  abstract: 'Abstract text', keywords: ['kw1', 'kw2'], authors: ['Alice', 'Bob'],
+  publicationDate: '2024-01-01', notes: '', source: 'manual', sourceRef: '',
+  archiveStatus: 'none', pdfPath: '', createdAt: 0, updatedAt: 0, ...over,
+})
+const ready = { phase: 'ready', data: { entries: [] } }
+const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, settings = ready, dupPrompt = null }) => {
+  const found = { classes: [], text: [] }
+  collect(renderBody([view, ready, library, filters, dicts, taxonomy, settings, false, null, dupPrompt, null]), found)
+  return found
+}
+const assertClasses = (found, label, expected) => {
+  for (const cls of expected) {
+    if (!found.classes.includes(cls)) throw new Error(`${label} missing class ${cls}`)
+  }
+}
+
+// Grid cards lead with chips and close with the archive footer and actions.
+found = renderView({ view: { name: 'library' } })
+assertClasses(found, 'grid', ['pm-spacer', 'pm-grid', 'pm-card', 'pm-card-chips', 'pm-card-title', 'pm-card-meta', 'pm-card-foot', 'pm-card-foot-actions', 'pm-icon-btn'])
+
+// List mode renders compact one-row cards.
+found = renderView({ view: { name: 'library' }, filters: { q: '', source: '', page: 0, mode: 'list' } })
+assertClasses(found, 'list', ['pm-stack', 'pm-list-card', 'pm-list-main', 'pm-list-side'])
+
+// The empty library shows the icon, its title, the guide text, and the add CTA.
+found = renderView({ view: { name: 'library' }, library: { phase: 'ready', data: { total: 0, papers: [] } } })
+assertClasses(found, 'empty', ['pm-empty', 'pm-empty-icon', 'pm-empty-title', 'pm-empty-text'])
+if (!found.text.includes('文献库还没有论文')) throw new Error('empty title text missing')
+
+// An empty search result names the query and hides the generic guide text.
+found = renderView({ view: { name: 'library' }, library: { phase: 'ready', data: { total: 0, papers: [] } }, filters: { q: '量子', source: '', page: 0, mode: 'grid' } })
+if (!found.text.includes('没有匹配「量子」的论文。')) throw new Error('search-empty text missing')
+if (found.classes.includes('pm-empty-text')) throw new Error('search-empty must not show generic empty text')
+
+// The detail view groups facts, abstract, keywords, and notes; empty
+// sections collapse instead of rendering "none" placeholders.
+found = renderView({ view: { name: 'detail', doc: paper() } })
+assertClasses(found, 'detail', ['pm-detail-title', 'pm-detail-chips', 'pm-detail-section', 'pm-section-label', 'pm-abstract', 'pm-row'])
+if (!found.text.includes('Abstract text') || !found.text.includes('kw1')) throw new Error('detail section content missing')
+found = renderView({ view: { name: 'detail', doc: paper({ abstract: '', keywords: [], notes: '', link: '', codeLink: '', authors: [], publicationDate: '', direction: '', algorithmName: '', taxonomyRef: '', createdAt: undefined, updatedAt: undefined }) } })
+if (found.text.includes('无')) throw new Error('detail must not render "none" placeholders')
+
+// Dict columns carry visible input boxes and the entry list.
+found = renderView({ view: { name: 'dicts' }, dicts: { phase: 'ready', data: { entries: [{ kind: 'direction', name: '可靠性' }] } } })
+assertClasses(found, 'dicts', ['pm-dict-grid', 'pm-dict-col', 'pm-input-box', 'pm-dict-list', 'pm-dict-item'])
+
+// Taxonomy groups carry their per-direction sub-category counts.
+found = renderView({ view: { name: 'taxonomy' }, taxonomy: { directions: [{ id: 'reliability', zh: '可靠性', en: 'Reliability' }], categories: [{ path: 'reliability/struct', zh: '结构可靠性', en: 'Structural' }] } })
+assertClasses(found, 'taxonomy', ['pm-tax-group', 'pm-tax-dir', 'pm-tax-count', 'pm-tax-items', 'pm-tax-chip'])
+
+// The settings current-root line sits on one row.
+found = renderView({ view: { name: 'settings' }, settings: { phase: 'ready', data: { pdfRoot: 'D:/Papers', pdfRootSource: 'user', previousPdfRoot: null } } })
+assertClasses(found, 'settings', ['pm-form', 'pm-kv-line', 'pm-kv-path'])
+
+// The duplicate prompt is a structured card with its own actions.
+found = renderView({ view: { name: 'add' }, dupPrompt: { field: 'title', input: { title: 'Test paper' }, existing: paper() } })
+assertClasses(found, 'dup', ['pm-dup', 'pm-dup-title', 'pm-dup-existing', 'pm-dup-actions'])
 
 // The nav glyph expands to an svg element.
 const glyphElement = panel.icon().type(panel.icon().props)

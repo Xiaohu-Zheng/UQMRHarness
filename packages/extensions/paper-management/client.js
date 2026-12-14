@@ -64,24 +64,16 @@ window.__ModuleLoader__.load({
       'view.list': '列表',
       'paper.count': '共 {total} 篇',
       'paper.empty': '文献库还是空的。点「添加论文」手动录入，或到论文监测面板把感兴趣的论文一键保存进来。',
+      'empty.title': '文献库还没有论文',
       'paper.searchEmpty': '没有匹配「{query}」的论文。',
-      'paper.id': 'ID',
-      'paper.title': '标题',
       'paper.authors': '作者',
       'paper.link': '链接',
       'paper.codeLink': '代码',
-      'paper.direction': '方向',
-      'paper.algorithmName': '算法',
-      'paper.taxonomyRef': '归档类别',
-      'paper.abstract': '摘要',
       'paper.keywords': '关键词',
       'paper.publicationDate': '发表日期',
-      'paper.notes': '备注',
       'paper.source': '来源',
-      'paper.archiveStatus': '归档状态',
       'paper.createdAt': '录入时间',
       'paper.updatedAt': '更新时间',
-      'paper.none': '无',
       'form.addTitle': '添加论文',
       'form.editTitle': '编辑论文',
       'form.title': '标题',
@@ -133,6 +125,8 @@ window.__ModuleLoader__.load({
       'detail.openPdf': '打开 PDF',
       'detail.uploadPdf': '上传 PDF',
       'detail.uploading': '上传中…',
+      'detail.section.abstract': '摘要',
+      'detail.section.notes': '备注',
       'notice.pdfSaved': 'PDF 已保存。',
       'error.auth': '需要登录后才能访问。',
       'a11y.tabs': '论文管理视图',
@@ -173,24 +167,16 @@ window.__ModuleLoader__.load({
       'view.list': 'List',
       'paper.count': '{total} papers',
       'paper.empty': 'The library is empty. Add a paper here, or save interesting ones from the paper watch panel.',
+      'empty.title': 'No papers yet',
       'paper.searchEmpty': 'No papers match "{query}".',
-      'paper.id': 'ID',
-      'paper.title': 'Title',
       'paper.authors': 'Authors',
       'paper.link': 'Link',
       'paper.codeLink': 'Code',
-      'paper.direction': 'Direction',
-      'paper.algorithmName': 'Algorithm',
-      'paper.taxonomyRef': 'Category',
-      'paper.abstract': 'Abstract',
       'paper.keywords': 'Keywords',
       'paper.publicationDate': 'Published',
-      'paper.notes': 'Notes',
       'paper.source': 'Source',
-      'paper.archiveStatus': 'Archive',
       'paper.createdAt': 'Added',
       'paper.updatedAt': 'Updated',
-      'paper.none': 'None',
       'form.addTitle': 'Add paper',
       'form.editTitle': 'Edit paper',
       'form.title': 'Title',
@@ -242,6 +228,8 @@ window.__ModuleLoader__.load({
       'detail.openPdf': 'Open PDF',
       'detail.uploadPdf': 'Upload PDF',
       'detail.uploading': 'Uploading…',
+      'detail.section.abstract': 'Abstract',
+      'detail.section.notes': 'Notes',
       'notice.pdfSaved': 'PDF saved.',
       'error.auth': 'Sign-in required.',
       'a11y.tabs': 'Paper management views',
@@ -255,78 +243,109 @@ window.__ModuleLoader__.load({
      */
     const CSS = `
 .pm-page { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); font-size: var(--dsh-content-font-size-secondary, 13px); line-height: 1.5; }
-.pm-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 10px; }
+.pm-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 10px; background: var(--dsw-alias-bg-layer-1); border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
 .pm-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .pm-title { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
-.pm-tabs { display: flex; gap: 2px; padding: 3px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
+.pm-tabs { display: flex; gap: 2px; padding: 3px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
 .pm-tab { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 8px; font: inherit; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-md); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
 @media (hover: hover) { .pm-tab:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
-.pm-tab[aria-selected='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); box-shadow: var(--dsw-elevation-soft, 0 1px 2px rgba(0, 0, 0, 0.08)); font-weight: 500; }
+.pm-tab[aria-selected='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-layer-1); box-shadow: var(--dsw-elevation-soft, 0 1px 2px rgba(0, 0, 0, 0.08)); font-weight: 500; }
 .pm-tab svg { width: 13px; height: 13px; flex: none; }
-.pm-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; line-height: 24px; padding: 0 11px; color: var(--dsw-alias-label-primary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); cursor: pointer; white-space: nowrap; transition: background-color 120ms ease; }
+.pm-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; line-height: 24px; padding: 0 11px; color: var(--dsw-alias-label-primary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); cursor: pointer; white-space: nowrap; transition: background-color 120ms ease, border-color 120ms ease; }
 @media (hover: hover) { .pm-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } }
 .pm-btn:disabled { opacity: .45; cursor: default; }
 .pm-btn-primary { color: var(--dsw-alias-label-on-color); background: var(--dsw-alias-button-primary-fill); border-color: transparent; font-weight: 500; }
 @media (hover: hover) { .pm-btn-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-button-primary-fill)); } }
-.pm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 14px 16px; scrollbar-gutter: stable; overscroll-behavior: contain; }
+.pm-icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-md); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+@media (hover: hover) { .pm-icon-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
+.pm-icon-btn:disabled { opacity: .45; cursor: default; }
+.pm-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 12px 14px 16px; scrollbar-gutter: stable; overscroll-behavior: contain; }
 .pm-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; margin-bottom: 10px; }
+.pm-spacer { flex: 1 1 auto; }
 .pm-field { display: flex; align-items: center; gap: 4px; flex: 1 1 140px; box-sizing: border-box; height: 32px; padding: 0 4px 0 9px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); transition: border-color 120ms ease; }
 .pm-field:focus-within { border-color: var(--dsw-alias-state-business-primary); }
 .pm-input { flex: 1 1 auto; min-width: 0; padding: 0; color: var(--dsw-alias-label-primary); font: inherit; background: transparent; border: none; outline: none; }
 .pm-input::placeholder { color: var(--dsw-alias-label-dimmed); }
 .pm-select { box-sizing: border-box; height: 32px; padding: 0 6px; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; background: transparent; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
 .pm-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); }
-.pm-seg-btn { padding: 2px 9px; font: inherit; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-sm); cursor: pointer; }
+.pm-seg-btn { padding: 2px 9px; font: inherit; font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-sm); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
+@media (hover: hover) { .pm-seg-btn:hover { color: var(--dsw-alias-label-primary); } }
 .pm-seg-btn[aria-pressed='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); font-weight: 500; }
 .pm-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0 8px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
 .pm-list-head strong { color: var(--dsw-alias-label-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.pm-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
 .pm-stack { display: flex; flex-direction: column; gap: 8px; }
-.pm-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); transition: background-color 120ms ease, border-color 120ms ease; }
-@media (hover: hover) { .pm-card:hover { background: var(--dsw-alias-card-fill-hover); border-color: var(--dsw-alias-border-l2); } }
-.pm-card-title { color: var(--dsw-alias-label-primary); font-weight: 500; overflow-wrap: anywhere; cursor: pointer; background: none; border: none; padding: 0; font: inherit; font-size: 13px; line-height: 1.45; text-align: left; }
+.pm-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); cursor: pointer; transition: background-color 120ms ease, border-color 120ms ease, box-shadow 120ms ease; }
+@media (hover: hover) { .pm-card:hover { background: var(--dsw-alias-card-fill-hover); border-color: var(--dsw-alias-border-l2); box-shadow: var(--dsw-elevation-soft, 0 1px 3px rgba(0, 0, 0, 0.08)); } }
+.pm-card-chips { display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pm-card-title { color: var(--dsw-alias-label-primary); font-weight: 500; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; cursor: pointer; background: none; border: none; padding: 0; font: inherit; font-size: 13px; line-height: 1.5; text-align: left; }
 @media (hover: hover) { .pm-card-title:hover { color: var(--dsw-alias-link); } }
-.pm-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
-.pm-chip { padding: 0 7px; line-height: 17px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xl); white-space: nowrap; }
-.pm-chip-track { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-.pm-chip-muted { color: var(--dsw-alias-label-tertiary); }
-.pm-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; padding-top: 6px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.pm-card-meta { display: block; min-width: 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-card-foot { display: flex; align-items: center; gap: 6px; margin-top: auto; padding-top: 8px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.pm-card-foot-actions { display: inline-flex; gap: 2px; margin-left: auto; opacity: .72; transition: opacity 120ms ease; }
+@media (hover: hover) { .pm-card:hover .pm-card-foot-actions, .pm-card-foot-actions:focus-within { opacity: 1; } }
+.pm-list-card { flex-direction: row; align-items: center; gap: 10px; padding: 9px 12px; cursor: pointer; }
+.pm-list-main { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.pm-list-title { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pm-list-side { display: flex; align-items: center; gap: 4px; flex: none; max-width: 40%; }
+.pm-list-side .pm-chip { max-width: 150px; }
+.pm-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.pm-chip { max-width: 100%; padding: 0 7px; line-height: 18px; font-size: 11px; color: var(--dsw-alias-label-secondary); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-chip-track { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
+.pm-chip-muted { color: var(--dsw-alias-label-tertiary); border-color: var(--dsw-alias-border-l1); }
 .pm-link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; font: inherit; font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-secondary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); cursor: pointer; text-decoration: none; transition: background-color 120ms ease, color 120ms ease; }
 @media (hover: hover) { .pm-link-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
 .pm-link-btn:disabled { opacity: .45; cursor: default; }
-.pm-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 40px 12px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.pm-empty-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 500; }
-.pm-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
-.pm-detail { display: flex; flex-direction: column; gap: 4px; padding: 12px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
-.pm-detail-title { font-size: 14px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
-.pm-row { display: flex; gap: 8px; padding: 3px 0; font-size: 12px; line-height: 1.55; border-bottom: 0.5px solid var(--dsw-alias-border-l1); }
-.pm-row:last-of-type { border-bottom: none; }
+.pm-empty { display: flex; flex-direction: column; align-items: center; gap: 8px; margin: 56px 12px; text-align: center; }
+.pm-empty-icon { width: 44px; height: 44px; color: var(--dsw-alias-label-dimmed); opacity: .85; }
+.pm-empty-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 600; }
+.pm-empty-text { max-width: 280px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
+.pm-pager { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 14px; color: var(--dsw-alias-label-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pm-detail { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
+.pm-detail-title { font-size: 15px; line-height: 1.5; font-weight: 600; overflow-wrap: anywhere; }
+.pm-detail-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.pm-detail-section { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
+.pm-section-label { color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.pm-abstract { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.65; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-row { display: flex; gap: 8px; padding: 3px 0; font-size: 12px; line-height: 1.55; }
 .pm-row-label { flex: 0 0 76px; color: var(--dsw-alias-label-tertiary); }
 .pm-row-value { flex: 1 1 auto; min-width: 0; color: var(--dsw-alias-label-primary); overflow-wrap: anywhere; white-space: pre-wrap; }
 .pm-row-value a { color: var(--dsw-alias-link); }
-.pm-form { display: flex; flex-direction: column; gap: 9px; padding: 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
-.pm-form-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; }
+.pm-form { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
+.pm-form-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
 .pm-form-row { display: flex; flex-direction: column; gap: 4px; }
 .pm-label { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
 .pm-hint { color: var(--dsw-alias-label-dimmed); font-size: 11px; line-height: 16px; }
-.pm-form input, .pm-form select, .pm-form textarea { box-sizing: border-box; width: 100%; padding: 5px 8px; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
+.pm-form input, .pm-form select, .pm-form textarea { box-sizing: border-box; width: 100%; padding: 5px 8px; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); outline: none; transition: border-color 120ms ease; }
+.pm-form input:focus, .pm-form select:focus, .pm-form textarea:focus { border-color: var(--dsw-alias-state-business-primary); }
 .pm-form textarea { resize: vertical; min-height: 60px; }
 .pm-form input::placeholder, .pm-form textarea::placeholder { color: var(--dsw-alias-label-dimmed); }
 .pm-form-actions { display: flex; align-items: center; gap: 8px; }
+.pm-dup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-left: 2px solid var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-lg); }
+.pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
+.pm-dup-existing { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
+.pm-dup-actions { display: flex; justify-content: flex-end; gap: 8px; }
 .pm-dict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 @media (max-width: 420px) { .pm-dict-grid { grid-template-columns: 1fr; } }
-.pm-dict-col { display: flex; flex-direction: column; gap: 7px; padding: 12px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
+.pm-dict-col { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
+.pm-input-box { box-sizing: border-box; width: 100%; height: 30px; padding: 0 9px; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); outline: none; transition: border-color 120ms ease; }
+.pm-input-box:focus { border-color: var(--dsw-alias-state-business-primary); }
+.pm-input-box::placeholder { color: var(--dsw-alias-label-dimmed); }
+.pm-dict-list { display: flex; flex-direction: column; gap: 1px; }
+.pm-dict-item { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
 .pm-dict-name { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
-.pm-dict-item { display: flex; align-items: center; gap: 6px; }
-.pm-tax-group { margin-bottom: 12px; }
-.pm-tax-dir { font-size: 12px; font-weight: 600; margin-bottom: 5px; }
+.pm-tax-group { margin-bottom: 14px; }
+.pm-tax-dir { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
+.pm-tax-count { color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .pm-tax-items { display: flex; flex-wrap: wrap; gap: 5px; }
-.pm-tax-chip { padding: 2px 9px; font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xl); }
+.pm-tax-chip { padding: 2px 9px; font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; transition: color 120ms ease, border-color 120ms ease; }
+@media (hover: hover) { .pm-tax-chip:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3); } }
 .pm-notice { box-sizing: border-box; padding: 6px 9px; font-size: 12px; line-height: 18px; border-radius: var(--dsw-radius-md); border: 0.5px solid transparent; }
 .pm-notice-note { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l1); }
 .pm-notice-error { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-interactive-bg-hover-danger); border-color: var(--dsw-alias-state-error-secondary); }
 .pm-status { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
 .pm-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
+.pm-kv-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pm-kv-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
 `
 
@@ -470,10 +489,17 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M4.6 5.4h4.4M4.6 7.6h4.4M4.6 9.8h2.6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linecap': 'round' }))
     }
 
-    /** The A/B track archive chip for one paper. */
-    function ArchiveChip({ t, doc }) {
-      const label = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
-      return h('span', { className: 'pm-chip pm-chip-muted' }, label)
+    /** The large glyph behind the empty-library state. */
+    function IconEmptyLibrary({ className }) {
+      return h('svg', { className, viewBox: '0 0 24 24', width: 44, height: 44, 'aria-hidden': true, focusable: 'false' },
+        h('path', {
+          d: 'M4.5 7.2a1.2 1.2 0 0 1 1.2-1.2h4l1.6 1.7h7a1.2 1.2 0 0 1 1.2 1.2v8.9a1.2 1.2 0 0 1-1.2 1.2H5.7a1.2 1.2 0 0 1-1.2-1.2V7.2Z',
+          fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linejoin': 'round',
+        }),
+        h('path', {
+          d: 'M9.2 13.6h5.6M11 15.8h2',
+          fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linecap': 'round',
+        }))
     }
 
     /**
@@ -579,36 +605,63 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'pm-btn', disabled: pending, onClick: onCancel }, t('action.back'))))
     }
 
-    /** One paper card in the grid or list. */
-    function PaperCard({ t, doc, onOpen, onDelete }) {
+    /**
+     * One paper card. The grid form leads with its category chips and closes
+     * with an archive-status footer; the list form (compact) is one row. The
+     * whole card opens the detail; the icon buttons stop the propagation so
+     * they never double-fire the open.
+     */
+    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false }) {
       const chips = []
       if (doc.direction !== '') chips.push(h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction))
-      if (doc.algorithmName !== '') chips.push(h('span', { key: 'alg', className: 'pm-chip' }, doc.algorithmName))
-      if (doc.taxonomyRef !== '') chips.push(h('span', { key: 'tax', className: 'pm-chip pm-chip-track' }, doc.taxonomyRef))
-      chips.push(h('span', { key: 'src', className: 'pm-chip pm-chip-muted' }, t(`source.${doc.source}`)))
-      return h('div', { className: 'pm-card' },
-        h('button', { type: 'button', className: 'pm-card-title', onClick: onOpen }, doc.title),
-        doc.authors.length > 0 ? h('div', { className: 'pm-chip-row' }, doc.authors.join('、')) : null,
-        h('div', { className: 'pm-chip-row' }, chips, h(ArchiveChip, { t, doc })),
-        h('div', { className: 'pm-actions' },
-          h('button', { type: 'button', className: 'pm-link-btn', onClick: onOpen }, t('action.edit') === '' ? '' : formatDate(doc.updatedAt)),
-          h('button', { type: 'button', className: 'pm-link-btn', onClick: onDelete },
-            h(IconTrash), t('action.delete'))))
+      if (doc.algorithmName !== '') chips.push(h('span', { key: 'alg', className: 'pm-chip', title: doc.algorithmName }, doc.algorithmName))
+      if (doc.taxonomyRef !== '') chips.push(h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef))
+      const metaBits = []
+      if (doc.authors.length > 0) metaBits.push(doc.authors.join('、'))
+      if (doc.publicationDate !== '') metaBits.push(doc.publicationDate)
+      metaBits.push(t(`source.${doc.source}`))
+      const archiveLabel = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
+      const stop = (fn) => (event) => { event.stopPropagation(); fn() }
+      const actions = h('div', { className: 'pm-card-foot-actions' },
+        h('button', { type: 'button', className: 'pm-icon-btn', title: t('action.edit'), 'aria-label': t('action.edit'), onClick: stop(onEdit) }, h(IconEdit)),
+        h('button', { type: 'button', className: 'pm-icon-btn', title: t('action.delete'), 'aria-label': t('action.delete'), onClick: stop(onDelete) }, h(IconTrash)))
+      if (compact) {
+        return h('div', { className: 'pm-card pm-list-card', onClick: onOpen },
+          h('div', { className: 'pm-list-main' },
+            h('button', { type: 'button', className: 'pm-card-title pm-list-title', onClick: stop(onOpen) }, doc.title),
+            h('div', { className: 'pm-card-meta' }, metaBits.join(' · '))),
+          chips.length > 0 ? h('div', { className: 'pm-list-side' }, chips.slice(0, 2)) : null,
+          actions)
+      }
+      return h('div', { className: 'pm-card', onClick: onOpen },
+        chips.length > 0 ? h('div', { className: 'pm-card-chips' }, chips) : null,
+        h('button', { type: 'button', className: 'pm-card-title', onClick: stop(onOpen) }, doc.title),
+        h('div', { className: 'pm-card-meta' }, metaBits.join(' · ')),
+        h('div', { className: 'pm-card-foot' },
+          h('span', { className: 'pm-chip pm-chip-muted' }, archiveLabel),
+          actions))
     }
 
     /**
      * The library view: search and filters, the grid/list switch, the page
-     * window, and the add entry point.
+     * window, the add entry point, and the illustrated empty state.
      */
-    function LibraryView({ t, library, filters, setFilters, onAdd, onOpen, onDelete }) {
+    function LibraryView({ t, library, filters, setFilters, onAdd, onOpen, onEdit, onDelete }) {
       const data = library.phase === 'ready' ? library.data : null
       const total = data?.total ?? 0
       const page = filters.page
       const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
       const cards = data === null ? [] : data.papers
-      const emptyText = filters.q.trim() !== ''
-        ? fill(t('paper.searchEmpty'), { query: filters.q.trim() })
-        : t('paper.empty')
+      const searching = filters.q.trim() !== ''
+      const emptyView = h('div', { className: 'pm-empty' },
+        h(IconEmptyLibrary, { className: 'pm-empty-icon' }),
+        h('div', { className: 'pm-empty-title' }, searching
+          ? fill(t('paper.searchEmpty'), { query: filters.q.trim() })
+          : t('empty.title')),
+        searching ? null : h('div', { className: 'pm-empty-text' }, t('paper.empty')),
+        searching ? null : h('button', {
+          type: 'button', className: 'pm-btn pm-btn-primary', onClick: onAdd,
+        }, h(IconAdd), t('action.add')))
       return h('div', null,
         h('div', { className: 'pm-toolbar' },
           h('div', { className: 'pm-field' },
@@ -629,6 +682,7 @@ window.__ModuleLoader__.load({
               'aria-pressed': filters.mode === mode,
               onClick: () => setFilters({ ...filters, mode }),
             }, t(`view.${mode}`)))),
+          h('div', { className: 'pm-spacer' }),
           h('button', { type: 'button', className: 'pm-btn pm-btn-primary', onClick: onAdd },
             h(IconAdd), t('action.add'))),
         library.phase === 'loading'
@@ -640,11 +694,12 @@ window.__ModuleLoader__.load({
                 h('span', null, fill(t('paper.count'), { total })),
                 h('span', null, `${page + 1} / ${pageCount}`)),
               cards.length === 0
-                ? h('div', { className: 'pm-empty' }, h('div', { className: 'pm-empty-title' }, emptyText))
+                ? emptyView
                 : h('div', { className: filters.mode === 'grid' ? 'pm-grid' : 'pm-stack' },
                   cards.map((doc) => h(PaperCard, {
-                    key: doc.id, t, doc,
+                    key: doc.id, t, doc, compact: filters.mode === 'list',
                     onOpen: () => onOpen(doc),
+                    onEdit: () => onEdit(doc),
                     onDelete: () => onDelete(doc),
                   }))),
               total > PAGE_SIZE
@@ -661,22 +716,41 @@ window.__ModuleLoader__.load({
                 : null))
     }
 
-    /** One detail row; an empty value renders as the "none" placeholder. */
-    function DetailRow({ t, label, children }) {
+    /** One row of the detail fact list. */
+    function DetailRow({ label, children }) {
       return h('div', { className: 'pm-row' },
         h('div', { className: 'pm-row-label' }, label),
-        h('div', { className: 'pm-row-value' }, children ?? h('span', null, t('paper.none'))))
+        h('div', { className: 'pm-row-value' }, children))
     }
 
     /**
-     * The read-only detail view of one paper. The PDF actions sit beside the
-     * edit ones: open streams the stored file into a new tab, upload picks a
-     * local file and posts the raw bytes.
+     * The read-only detail view of one paper: the title and classification
+     * chips, then grouped sections — the fact rows, the abstract, keywords,
+     * and notes. Empty sections collapse instead of rendering placeholders.
+     * The PDF actions sit beside the edit ones: open streams the stored file
+     * into a new tab, upload picks a local file and posts the raw bytes.
      */
     function DetailView({ t, doc, busy, onEdit, onDelete, onBack, onOpenPdf, onUploadPdf }) {
       const linkOf = (value) => /^https?:\/\//.test(value)
         ? h('a', { href: value, target: '_blank', rel: 'noreferrer' }, value)
         : value
+      const archiveLabel = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
+      const chips = [
+        ...(doc.direction !== '' ? [h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction)] : []),
+        ...(doc.algorithmName !== '' ? [h('span', { key: 'alg', className: 'pm-chip', title: doc.algorithmName }, doc.algorithmName)] : []),
+        ...(doc.taxonomyRef !== '' ? [h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef)] : []),
+        h('span', { key: 'arch', className: 'pm-chip pm-chip-muted' }, archiveLabel),
+      ]
+      const infoRows = [
+        { key: 'authors', label: t('paper.authors'), value: doc.authors.length > 0 ? doc.authors.join('、') : null },
+        { key: 'link', label: t('paper.link'), value: doc.link === '' ? null : linkOf(doc.link) },
+        { key: 'codeLink', label: t('paper.codeLink'), value: doc.codeLink === '' ? null : linkOf(doc.codeLink) },
+        { key: 'publicationDate', label: t('paper.publicationDate'), value: doc.publicationDate },
+        { key: 'source', label: t('paper.source'), value: `${t(`source.${doc.source}`)}${doc.sourceRef === '' ? '' : ` (${doc.sourceRef})`}` },
+        { key: 'createdAt', label: t('paper.createdAt'), value: formatDate(doc.createdAt) },
+        { key: 'updatedAt', label: t('paper.updatedAt'), value: formatDate(doc.updatedAt) },
+      ].filter((row) => row.value !== null && row.value !== '')
+        .map((row) => h(DetailRow, { key: row.key, label: row.label }, row.value))
       return h('div', null,
         h('div', { className: 'pm-toolbar' },
           h('button', { type: 'button', className: 'pm-btn', onClick: onBack }, h(IconBack), t('action.back')),
@@ -697,20 +771,24 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'pm-link-btn', onClick: onDelete }, h(IconTrash), t('action.delete'))),
         h('div', { className: 'pm-detail' },
           h('div', { className: 'pm-detail-title' }, doc.title),
-          h(DetailRow, { t, label: t('paper.direction') }, doc.direction),
-          h(DetailRow, { t, label: t('paper.algorithmName') }, doc.algorithmName),
-          h(DetailRow, { t, label: t('paper.taxonomyRef') }, doc.taxonomyRef),
-          h(DetailRow, { t, label: t('paper.authors') }, doc.authors.join('、')),
-          h(DetailRow, { t, label: t('paper.link') }, doc.link === '' ? null : linkOf(doc.link)),
-          h(DetailRow, { t, label: t('paper.codeLink') }, doc.codeLink === '' ? null : linkOf(doc.codeLink)),
-          h(DetailRow, { t, label: t('paper.publicationDate') }, doc.publicationDate),
-          h(DetailRow, { t, label: t('paper.keywords') }, doc.keywords.join('、')),
-          h(DetailRow, { t, label: t('paper.source') }, `${t(`source.${doc.source}`)}${doc.sourceRef === '' ? '' : ` (${doc.sourceRef})`}`),
-          h(DetailRow, { t, label: t('paper.archiveStatus') }, t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)),
-          h(DetailRow, { t, label: t('paper.abstract') }, doc.abstract),
-          h(DetailRow, { t, label: t('paper.notes') }, doc.notes),
-          h(DetailRow, { t, label: t('paper.createdAt') }, formatDate(doc.createdAt)),
-          h(DetailRow, { t, label: t('paper.updatedAt') }, formatDate(doc.updatedAt))))
+          h('div', { className: 'pm-detail-chips' }, chips),
+          h('div', { className: 'pm-detail-section' }, infoRows),
+          doc.abstract !== ''
+            ? h('div', { className: 'pm-detail-section' },
+              h('div', { className: 'pm-section-label' }, t('detail.section.abstract')),
+              h('div', { className: 'pm-abstract' }, doc.abstract))
+            : null,
+          doc.keywords.length > 0
+            ? h('div', { className: 'pm-detail-section' },
+              h('div', { className: 'pm-section-label' }, t('paper.keywords')),
+              h('div', { className: 'pm-detail-chips' },
+                doc.keywords.map((keyword) => h('span', { key: keyword, className: 'pm-chip' }, keyword))))
+            : null,
+          doc.notes !== ''
+            ? h('div', { className: 'pm-detail-section' },
+              h('div', { className: 'pm-section-label' }, t('detail.section.notes')),
+              h('div', { className: 'pm-abstract' }, doc.notes))
+            : null))
     }
 
     /** One A-track dictionary column with its add field. */
@@ -724,19 +802,18 @@ window.__ModuleLoader__.load({
       }
       return h('div', { className: 'pm-dict-col' },
         h('div', { className: 'pm-form-title' }, label),
-        h('div', { className: 'pm-form-row' },
-          h('input', {
-            type: 'text', className: 'pm-input pm-form-row', value: draft,
-            placeholder: t('dicts.addPlaceholder'),
-            onChange: (event) => setDraft(event.target.value),
-            onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); submit() } },
-          })),
+        h('input', {
+          type: 'text', className: 'pm-input-box', value: draft,
+          placeholder: t('dicts.addPlaceholder'),
+          onChange: (event) => setDraft(event.target.value),
+          onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); submit() } },
+        }),
         entries.length === 0
           ? h('div', { className: 'pm-status' }, t('dicts.empty'))
-          : h('div', null, entries.map((entry) => h('div', { key: `${entry.kind}:${entry.name}`, className: 'pm-dict-item' },
+          : h('div', { className: 'pm-dict-list' }, entries.map((entry) => h('div', { key: `${entry.kind}:${entry.name}`, className: 'pm-dict-item' },
             h('span', { className: 'pm-dict-name' }, entry.name),
             h('button', {
-              type: 'button', className: 'pm-link-btn', disabled,
+              type: 'button', className: 'pm-icon-btn', title: t('action.delete'), 'aria-label': t('action.delete'), disabled,
               onClick: () => onRemove(entry),
             }, h(IconTrash))))),
         h('div', { className: 'pm-status' }, fill(t('dicts.count'), { count: entries.length })))
@@ -766,17 +843,19 @@ window.__ModuleLoader__.load({
       if (taxonomy === null) return h('div', { className: 'pm-status' }, t('status.loading'))
       return h('div', null,
         h('div', { className: 'pm-status', style: { marginBottom: '10px' } }, t('taxonomy.lead')),
-        h('div', { className: 'pm-status', style: { marginBottom: '10px' } },
-          fill(t('taxonomy.count'), { count: taxonomy.categories.length })),
-        taxonomy.directions.map((direction) => h('div', { key: direction.id, className: 'pm-tax-group' },
-          h('div', { className: 'pm-tax-dir' }, `${direction.zh}（${direction.en}）`),
-          h('div', { className: 'pm-tax-items' },
-            taxonomy.categories
-              .filter((category) => category.path.startsWith(`${direction.id}/`))
-              .map((category) => h('span', {
+        taxonomy.directions.map((direction) => {
+          const items = taxonomy.categories
+            .filter((category) => category.path.startsWith(`${direction.id}/`))
+          return h('div', { key: direction.id, className: 'pm-tax-group' },
+            h('div', { className: 'pm-tax-dir' },
+              `${direction.zh}（${direction.en}）`,
+              h('span', { className: 'pm-tax-count' }, fill(t('taxonomy.count'), { count: items.length }))),
+            h('div', { className: 'pm-tax-items' },
+              items.map((category) => h('span', {
                 key: category.path, className: 'pm-tax-chip',
                 title: `${category.path} ${category.en}`,
-              }, `${category.zh}`))))))
+              }, `${category.zh}`))))
+        }))
     }
 
     /** The PDF-root settings view. */
@@ -796,10 +875,11 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pm-hint' }, t('settings.pdfRootHint'))),
           data !== null
             ? h('div', { className: 'pm-form-row' },
-              h('span', { className: 'pm-label' }, `${t('settings.current')}: `),
-              h('span', { className: 'pm-kv-path' }, data.pdfRoot),
-              h('span', { className: 'pm-chip pm-chip-muted', style: { marginLeft: '6px' } },
-                t(`settings.pdfRootSource.${data.pdfRootSource}`)))
+              h('div', { className: 'pm-kv-line' },
+                h('span', { className: 'pm-label' }, `${t('settings.current')}: `),
+                h('span', { className: 'pm-kv-path' }, data.pdfRoot),
+                h('span', { className: 'pm-chip pm-chip-muted' },
+                  t(`settings.pdfRootSource.${data.pdfRootSource}`))))
             : null,
           notice !== null
             ? h('div', {
@@ -944,6 +1024,14 @@ window.__ModuleLoader__.load({
         setDupPrompt(null)
         setFormError(null)
         setView({ name: 'detail', doc })
+      }, [])
+
+      /** Open the edit form straight from a library card or the detail view. */
+      const openDocEdit = React.useCallback((doc) => {
+        setNotice(null)
+        setDupPrompt(null)
+        setFormError(null)
+        setView({ name: 'edit', doc })
       }, [])
 
       const openEdit = React.useCallback(() => {
@@ -1150,6 +1238,7 @@ window.__ModuleLoader__.load({
               t, library, filters, setFilters,
               onAdd: () => { setDupPrompt(null); setFormError(null); setView({ name: 'add' }) },
               onOpen: openDetail,
+              onEdit: openDocEdit,
               onDelete: removePaper,
             })
             : view.name === 'detail'
@@ -1167,18 +1256,19 @@ window.__ModuleLoader__.load({
                 : view.name === 'add'
                   ? h('div', null,
                     dupPrompt !== null
-                      ? h('div', { className: 'pm-notice pm-notice-note', role: 'status', style: { marginBottom: '10px' } },
-                        `${t('dup.title')}：${dupPrompt.field === 'sourceRef' ? t('dup.bySourceRef') : t('dup.byTitle')} — ${t('dup.existing')}《${dupPrompt.existing.title}》`,
-                        h('button', {
-                          type: 'button', className: 'pm-btn', style: { marginLeft: '8px' },
-                          disabled: busy,
-                          onClick: () => setDupPrompt(null),
-                        }, t('action.back')),
-                        h('button', {
-                          type: 'button', className: 'pm-btn pm-btn-primary', style: { marginLeft: '8px' },
-                          disabled: busy,
-                          onClick: () => submitAdd(dupPrompt.input, true),
-                        }, t('action.stillAdd')))
+                      ? h('div', { className: 'pm-dup', role: 'status' },
+                        h('div', { className: 'pm-dup-title' }, t('dup.title')),
+                        h('div', { className: 'pm-dup-existing' },
+                          `${dupPrompt.field === 'sourceRef' ? t('dup.bySourceRef') : t('dup.byTitle')} — ${t('dup.existing')}《${dupPrompt.existing.title}》`),
+                        h('div', { className: 'pm-dup-actions' },
+                          h('button', {
+                            type: 'button', className: 'pm-btn', disabled: busy,
+                            onClick: () => setDupPrompt(null),
+                          }, t('action.back')),
+                          h('button', {
+                            type: 'button', className: 'pm-btn pm-btn-primary', disabled: busy,
+                            onClick: () => submitAdd(dupPrompt.input, true),
+                          }, t('action.stillAdd'))))
                       : null,
                     h(PaperForm, {
                       t, dictNames, taxonomy, initial: null, pending: busy, error: formError,
