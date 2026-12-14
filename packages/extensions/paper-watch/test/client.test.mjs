@@ -390,6 +390,8 @@ if (!taskText.includes('提出了一种可扩展的高斯过程代理模型。')
 if (!taskText.includes(t('pending.stepReproduce'))) throw new Error('task lost the reproduce step')
 if (!taskText.includes(t('pending.stepDevelop'))) throw new Error('task lost the develop step')
 if (!taskText.includes(t('pending.stepArchive'))) throw new Error('task lost the archive step')
+if (!taskText.includes(t('pending.stepHeaders'))) throw new Error('task lost the headers step')
+if (!taskText.includes(t('pending.stepReview'))) throw new Error('task lost the review step')
 if (conversationSends[0].id !== 'session-1') throw new Error('pending send did not address the current session')
 console.log('pending entry sends a reproduce-and-archive task with the sub-category path')
 conversationSends.length = 0

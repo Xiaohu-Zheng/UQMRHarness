@@ -104,7 +104,9 @@ window.__ModuleLoader__.load({
       'pending.fieldVerdict': '归档结论',
       'pending.stepReproduce': '第一步：使用 algorithm-reproducibility-test 技能，按论文中的算例数据集复现算法，对比复现结果与论文（或原代码）的结果是否一致。',
       'pending.stepDevelop': '第二步：使用 uqmlib-developer 技能，把复现算法整理为 uqmrlib 标准结构——算法实现、测试文件、使用示例、算法说明文档。',
-      'pending.stepArchive': '第三步：使用 uqmlib-code-archiver 技能，按上面的归档子类别路径，把代码归档进当前工作区打开的 uqmrlib 项目。',
+      'pending.stepHeaders': '第三步：使用 uqmrlib-auto-header-docs 技能，为新增的 Python 文件添加或更新版权头注释。',
+      'pending.stepReview': '第四步：使用 uqmlib-codereview 技能，按 uqmrlib 开发规范审查算法实现、测试文件、使用示例与算法说明文档，并修正发现的问题。',
+      'pending.stepArchive': '第五步：使用 uqmlib-code-archiver 技能，按上面的归档子类别路径，把代码归档进当前工作区打开的 uqmrlib 项目。',
       'pending.sent': '复现归档任务已发送到当前会话',
       'search.empty': '在 {count} 篇论文里没有匹配「{query}」的结果。',
       'search.resultCount': '匹配 {total} 篇',
@@ -221,7 +223,9 @@ window.__ModuleLoader__.load({
       'pending.fieldVerdict': 'Archive verdict',
       'pending.stepReproduce': 'Step 1 — use the algorithm-reproducibility-test skill: reproduce the algorithm on the paper datasets and check whether the reproduced results match the paper (or the original code).',
       'pending.stepDevelop': 'Step 2 — use the uqmlib-developer skill: shape the reproduction into the uqmrlib standard layout — implementation, tests, usage example, and algorithm documentation.',
-      'pending.stepArchive': 'Step 3 — use the uqmlib-code-archiver skill: file the code into the uqmrlib project open as the current workspace, under the archive sub-category path above.',
+      'pending.stepHeaders': 'Step 3 — use the uqmrlib-auto-header-docs skill: add or update the copyright header comment on every new Python file.',
+      'pending.stepReview': 'Step 4 — use the uqmrlib-codereview skill: review the implementation, tests, usage example, and algorithm documentation against the uqmrlib standards, and fix what it flags.',
+      'pending.stepArchive': 'Step 5 — use the uqmlib-code-archiver skill: file the code into the uqmrlib project open as the current workspace, under the archive sub-category path above.',
       'pending.sent': 'Reproduce-and-archive task sent to the current conversation',
       'search.empty': 'No paper matches "{query}" among {count}.',
       'search.resultCount': '{total} match',
@@ -1123,7 +1127,7 @@ window.__ModuleLoader__.load({
         if (typeof entry.category === 'string' && entry.category.length > 0) lines.push(`${t('pending.fieldCategory')}：${entry.category}`)
         const reasons = Array.isArray(entry.verdict?.reasons) ? entry.verdict.reasons : []
         if (reasons.length > 0) lines.push(`${t('pending.fieldVerdict')}：${reasons.join(' ')}`)
-        lines.push(t('pending.stepReproduce'), t('pending.stepDevelop'), t('pending.stepArchive'))
+        lines.push(t('pending.stepReproduce'), t('pending.stepDevelop'), t('pending.stepHeaders'), t('pending.stepReview'), t('pending.stepArchive'))
         const current = props.sessions.list.getSnapshot().current
         const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
         const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
