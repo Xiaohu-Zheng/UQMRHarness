@@ -24,6 +24,12 @@ packages:
 # builds must resolve those matching names to this workspace's pinned sources.
 linkWorkspacePackages: true
 
+# `pnpm run` must not auto-repair dependency state: the deps-status check's
+# fix path runs `pnpm install --production`, which strips devDependencies the
+# scripts themselves need (tsdown, tsx, lefthook) and leaves the tree broken.
+# Repair a stale node_modules with an explicit full `pnpm install` instead.
+verifyDepsBeforeRun: false
+
 overrides:
   '@deepseek-ai/cosmokit': 'link:vendor/cosmokit'
   '@deepseek-ai/schemastery': 'link:vendor/schemastery'
