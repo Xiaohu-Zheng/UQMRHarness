@@ -7,6 +7,7 @@
  * Run: node test/sweep.test.mjs
  */
 import { apply } from '../index.js'
+import { planFileNameFor } from '../lib/pending-archive.js'
 import { promises as fs } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
@@ -538,6 +539,80 @@ const htmlRead = withFlag.sources.pmlr.volumes.find((volume) => volume.abstracts
 console.log('volumes flagged abstractsMissing:', withFlag.sources.pmlr.volumes.filter((v) => v.abstractsMissing === true).length)
 // In this harness every volume came from citeproc, so none should be flagged.
 if (htmlRead !== undefined) throw new Error('a citeproc-read volume was flagged as missing abstracts')
+
+console.log('\n=== 12g. the plan and approve routes drive the two-phase flow ===')
+// The plan routes are the two-phase archiving seam: the workspace comes from the
+// client's session snapshot, the server derives the file name from the stored
+// entry, saving clears a stale approval, and only a stamped entry may execute.
+const workspace = path.join(root, 'workspace')
+await fs.mkdir(workspace, { recursive: true })
+// Re-add the analysed paper; the SSE probes above removed it.
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('POST',
+  { key: analysedPaper.key, category: 'uncertainty_analysis/uncertainty_propagation' }))
+
+const planUrl = (cwd) => `/paper-watch/archive/plan?cwd=${encodeURIComponent(cwd)}&key=${encodeURIComponent(analysedPaper.key)}`
+const queueForName = JSON.parse((await readBody(routes.get('exact:/paper-watch/archive/pending'), { method: 'GET', headers: {} })).body)
+const entryForName = queueForName.entries.find((entry) => entry.key === analysedPaper.key)
+if (entryForName === undefined) throw new Error('the re-added entry is missing from the queue')
+const expectedName = planFileNameFor(entryForName)
+const emptyWorkspace = await readBody(routes.get('exact:/paper-watch/archive/plan'),
+  { method: 'GET', url: planUrl(''), headers: {} })
+console.log('plan GET without a workspace:', emptyWorkspace.status, '|', JSON.parse(emptyWorkspace.body).error)
+if (emptyWorkspace.status !== 400) throw new Error(`a workspace-less plan read answered ${emptyWorkspace.status}`)
+
+const beforeWrite = await readBody(routes.get('exact:/paper-watch/archive/plan'),
+  { method: 'GET', url: planUrl(workspace), headers: {} })
+const initialPlan = JSON.parse(beforeWrite.body)
+console.log('plan GET before the agent wrote:', beforeWrite.status, '| exists', initialPlan.exists, '| file', initialPlan.fileName)
+if (beforeWrite.status !== 200 || initialPlan.exists !== false) throw new Error(`a fresh plan read answered ${beforeWrite.body}`)
+if (initialPlan.fileName !== expectedName) {
+  throw new Error(`the derived plan file name is ${initialPlan.fileName}, expected ${expectedName}`)
+}
+
+const planText = '# 复现归档方案\n\n按论文算例复现并归档。\n'
+const saveResponse = await readBody(routes.get('exact:/paper-watch/archive/plan'), jsonRequest('POST',
+  { cwd: workspace, key: analysedPaper.key, content: planText }))
+const saved = JSON.parse(saveResponse.body)
+console.log('plan POST:', saveResponse.status, '| file', saved.fileName, '| approved', saved.approved)
+if (saveResponse.status !== 200) throw new Error(`plan POST answered ${saveResponse.status}: ${saveResponse.body}`)
+if (saved.fileName !== expectedName) throw new Error(`plan POST derived ${saved.fileName}, expected ${expectedName}`)
+const written = await fs.readFile(path.join(workspace, 'ArchReproPlan', saved.fileName), 'utf8')
+if (written !== planText) throw new Error('the saved plan text did not reach ArchReproPlan/')
+
+const approveResponse = await readBody(routes.get('exact:/paper-watch/archive/pending/approve'), jsonRequest('POST',
+  { key: analysedPaper.key, approved: true }))
+const approved = JSON.parse(approveResponse.body)
+console.log('approve POST:', approveResponse.status, '| stamped', approved.planApprovedAt !== null)
+if (approveResponse.status !== 200 || approved.planApprovedAt === null) throw new Error(`approve answered ${approveResponse.body}`)
+const stampedQueue = JSON.parse((await readBody(routes.get('exact:/paper-watch/archive/pending'), { method: 'GET', headers: {} })).body)
+if (stampedQueue.entries.find((entry) => entry.key === analysedPaper.key)?.planApprovedAt === null) {
+  throw new Error('the approval stamp did not reach the stored entry')
+}
+
+const editResponse = await readBody(routes.get('exact:/paper-watch/archive/plan'), jsonRequest('POST',
+  { cwd: workspace, key: analysedPaper.key, content: `${planText}\n## 修订\n\n补充数据集来源。\n` }))
+const edited = JSON.parse(editResponse.body)
+console.log('plan re-POST:', editResponse.status, '| approved', edited.approved)
+if (editResponse.status !== 200 || edited.approved !== false) throw new Error(`a plan edit answered ${editResponse.body}`)
+const clearedQueue = JSON.parse((await readBody(routes.get('exact:/paper-watch/archive/pending'), { method: 'GET', headers: {} })).body)
+if (clearedQueue.entries.find((entry) => entry.key === analysedPaper.key)?.planApprovedAt !== null) {
+  throw new Error('a plan edit did not clear the approval stamp')
+}
+
+const readBack = JSON.parse((await readBody(routes.get('exact:/paper-watch/archive/plan'),
+  { method: 'GET', url: planUrl(workspace), headers: {} })).body)
+console.log('plan GET round-trip:', readBack.exists, '| bytes', (readBack.content ?? '').length)
+if (readBack.exists !== true || readBack.content !== `${planText}\n## 修订\n\n补充数据集来源。\n`) {
+  throw new Error('the plan read-back lost the edited text')
+}
+
+const unknownApprove = await readBody(routes.get('exact:/paper-watch/archive/pending/approve'), jsonRequest('POST',
+  { key: 'no/such/key', approved: true }))
+console.log('approve of an unknown key:', unknownApprove.status)
+if (unknownApprove.status !== 404) throw new Error(`an unknown key was approved (status ${unknownApprove.status})`)
+
+// Leave the queue as the archive tests above left it.
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('DELETE', { key: analysedPaper.key }))
 
 console.log('\n=== 13. storage: index split from the snapshot ===')
 const stateBytes = (await fs.stat(statePath)).size

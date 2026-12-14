@@ -61,6 +61,7 @@ const panels = []
 const dictionaries = {}
 const conversationSends = []
 let sessionsCurrent = 'session-1'
+const sessionsCwd = 'E:/work/uqmrlib'
 const context = {
   effect(factory) { const dispose = factory(); cleanups.push(dispose); return () => { dispose?.() } },
   locale: {
@@ -81,7 +82,12 @@ const context = {
     register(entry) { panels.push(entry); return () => {} },
   },
   sessions: {
-    list: { getSnapshot: () => ({ current: sessionsCurrent }) },
+    list: {
+      getSnapshot: () => ({
+        current: sessionsCurrent,
+        byId: sessionsCurrent === undefined ? {} : { [sessionsCurrent]: { cwd: sessionsCwd } },
+      }),
+    },
     scope(id) {
       return {
         get(name) {
@@ -114,7 +120,7 @@ const renderBody = () => {
 if (typeof renderBody() !== 'object' || renderBody() === null) throw new Error('missing body element')
 
 const t = context.locale.bind('paperWatch')
-for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent']) {
+for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent', 'pending.planButton', 'pending.viewPlan', 'pending.executeButton', 'pending.planMissing']) {
   if (t(key).startsWith('«')) throw new Error(`missing dictionary key ${key}`)
 }
 console.log('dictionary namespaces:', Object.keys(dictionaries).join(','))
@@ -180,7 +186,7 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, pending, agentBusy. */
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
   view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pdfBusy = {}, pending = { phase: 'idle' }, agentBusy = null,
@@ -375,26 +381,97 @@ if (!pendingText.includes('multiscale_modeling/surrogate_modeling')) throw new E
 if (!pendingText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('pending entry lost its reason')
 if (!pendingText.includes(t('archive.export'))) throw new Error('export control missing')
 if (!pendingText.includes(t('archive.remove'))) throw new Error('remove control missing')
-if (!pendingText.includes(t('action.send'))) throw new Error('pending send control missing')
+if (!pendingText.includes(t('pending.planButton'))) throw new Error('plan control missing')
+if (!pendingText.includes(t('pending.viewPlan'))) throw new Error('view-plan control missing')
+if (!pendingText.includes(t('pending.approve'))) throw new Error('approve control missing for an unapproved entry')
+if (pendingText.includes(t('pending.executeButton'))) throw new Error('execute control rendered without an approval')
 console.log('archive tab renders pending entries with their category and reasons')
 
-// 11b. the pending entry sends a reproduce-and-archive task into the conversation
-const pendingSend = findButton(pendingTree, t('action.send'))
-if (pendingSend === undefined) throw new Error('pending send button missing')
-pendingSend.props.onClick()
-if (conversationSends.length !== 1) throw new Error(`pending send click did not reach the conversation (${conversationSends.length})`)
-const taskText = conversationSends[0].text
-if (!taskText.includes('Empirical Gaussian Processes')) throw new Error('task lost the title')
-if (!taskText.includes('multiscale_modeling/surrogate_modeling')) throw new Error('task lost the sub-category path')
-if (!taskText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('task lost the verdict reasons')
-if (!taskText.includes(t('pending.stepReproduce'))) throw new Error('task lost the reproduce step')
-if (!taskText.includes(t('pending.stepDevelop'))) throw new Error('task lost the develop step')
-if (!taskText.includes(t('pending.stepArchive'))) throw new Error('task lost the archive step')
-if (!taskText.includes(t('pending.stepHeaders'))) throw new Error('task lost the headers step')
-if (!taskText.includes(t('pending.stepReview'))) throw new Error('task lost the review step')
-if (conversationSends[0].id !== 'session-1') throw new Error('pending send did not address the current session')
-console.log('pending entry sends a reproduce-and-archive task with the sub-category path')
-conversationSends.length = 0
+// 11b. the plan button sends the plan-first task with the ArchReproPlan path
+const planTaskFetch = globalThis.fetch
+globalThis.fetch = async () => ({
+  ok: true,
+  json: async () => ({ exists: false, fileName: 'pmlr-v306-lin26b - Empirical Gaussian Processes - ICML 2025.md', content: null, approvedAt: null }),
+})
+try {
+  const pendingSend = findButton(pendingTree, t('pending.planButton'))
+  if (pendingSend === undefined) throw new Error('pending plan button missing')
+  pendingSend.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  if (conversationSends.length !== 1) throw new Error(`plan click did not reach the conversation (${conversationSends.length})`)
+  const taskText = conversationSends[0].text
+  if (!taskText.includes(t('pending.lead'))) throw new Error('plan task lost the lead')
+  if (!taskText.includes('Empirical Gaussian Processes')) throw new Error('plan task lost the title')
+  if (!taskText.includes('multiscale_modeling/surrogate_modeling')) throw new Error('plan task lost the sub-category path')
+  if (!taskText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('plan task lost the verdict reasons')
+  if (!taskText.includes('ArchReproPlan/pmlr-v306-lin26b - Empirical Gaussian Processes - ICML 2025.md')) throw new Error('plan task lost the plan file path')
+  if (taskText.includes(t('pending.stepArchive'))) throw new Error('plan task must not carry the five-step flow')
+  if (conversationSends[0].id !== 'session-1') throw new Error('plan send did not address the current session')
+  console.log('the plan button sends the plan-first task with the ArchReproPlan path')
+  conversationSends.length = 0
+} finally {
+  globalThis.fetch = planTaskFetch
+}
+
+// 11c. the approval stamp swaps approve for execute, the view press reads the
+// plan route with the session workspace, and the approve press posts the flag
+const approvedEntry = {
+  key: 'pmlr\u0000v306/lin26b',
+  title: 'Empirical Gaussian Processes',
+  authors: 'Lin, J. A. et al.',
+  url: 'https://proceedings.mlr.press/v306/lin26b.html',
+  pdf: 'https://example.org/lin26b.pdf',
+  container: 'ICML 2025',
+  publishedAt: '2025-07-01',
+  category: 'multiscale_modeling/surrogate_modeling',
+  note: null,
+  verdict: {
+    method: 'model', worthArchiving: true, confidence: 0.86,
+    primary: 'multiscale_modeling/surrogate_modeling', secondary: [],
+    reasons: ['提出了一种可扩展的高斯过程代理模型。'], keywords: ['gaussian process'],
+  },
+}
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'pending',
+  pending: { phase: 'ready', data: { count: 1, entries: [{ ...approvedEntry, planApprovedAt: '2026-12-14T08:00:00.000Z' }] } },
+})
+const approvedText = JSON.stringify(expand(renderBody()))
+if (!approvedText.includes(t('pending.approved'))) throw new Error('approved stamp missing')
+if (!approvedText.includes(t('pending.executeButton'))) throw new Error('execute control missing for an approved entry')
+if (approvedText.includes(t('pending.approve'))) throw new Error('approve control rendered for an approved entry')
+
+const planRequests = []
+const approveFlowFetch = globalThis.fetch
+globalThis.fetch = async (url, init) => {
+  planRequests.push({ url: String(url), method: init?.method ?? 'GET', body: typeof init?.body === 'string' ? init.body : null })
+  return { ok: true, json: async () => ({ exists: false, fileName: 'f.md', content: null, approvedAt: null }) }
+}
+try {
+  seed({
+    state: { phase: 'ready', data: READY },
+    view: 'pending',
+    pending: { phase: 'ready', data: { count: 1, entries: [{ ...approvedEntry, planApprovedAt: null }] } },
+  })
+  const approveTree = expand(renderBody())
+  const viewButton = findButton(approveTree, t('pending.viewPlan'))
+  if (viewButton === undefined) throw new Error('view-plan button missing')
+  viewButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  const planRead = planRequests.find((request) => request.url.includes('archive/plan'))
+  if (planRead === undefined) throw new Error('view plan missed the plan route')
+  if (!planRead.url.includes(encodeURIComponent(sessionsCwd))) throw new Error('plan read lost the workspace cwd')
+  const approveButton = findButton(approveTree, t('pending.approve'))
+  if (approveButton === undefined) throw new Error('approve control missing')
+  approveButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  const approveCall = planRequests.find((request) => request.url.includes('archive/pending/approve'))
+  if (approveCall === undefined) throw new Error('approve press missed the approve route')
+  if (!approveCall.body.includes('"approved":true')) throw new Error(`approve body lost the flag (${approveCall.body})`)
+  console.log('approval drives the execute control and posts to the approve route')
+} finally {
+  globalThis.fetch = approveFlowFetch
+}
 
 // 12. an empty archive states what to do instead of showing a blank list
 seed({ state: { phase: 'ready', data: READY }, view: 'pending', pending: { phase: 'ready', data: { count: 0, entries: [] } } })

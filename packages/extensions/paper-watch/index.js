@@ -25,8 +25,9 @@ import { indexPath, loadIndex, loadState, paperKey, stateFile } from './lib/stor
 import { analysePaper, normaliseVerdict } from './lib/archive-analysis.js'
 import { DIRECTIONS, CATEGORIES, findCategory, directionOf } from './lib/archive-taxonomy.js'
 import {
-  addPending, loadPending, markExported, removePending, renderPendingMarkdown,
+  addPending, loadPending, markExported, planFileNameFor, removePending, renderPendingMarkdown, setPlanApproved,
 } from './lib/pending-archive.js'
+import { PLAN_MAX_BYTES, PlanError, readPlanFile, resolvePlanFile, writePlanFile } from './lib/plan.js'
 
 /** The index file's path, for the tool's status report. */
 const indexPathLabel = (file) => indexPath(file)
@@ -43,6 +44,8 @@ const ROUTE_SOURCES = '/paper-watch/sources'
 const ROUTE_ARCHIVE = '/paper-watch/archive'
 const ROUTE_ARCHIVE_ANALYSE = '/paper-watch/archive/analyse'
 const ROUTE_ARCHIVE_PENDING = '/paper-watch/archive/pending'
+const ROUTE_ARCHIVE_APPROVE = '/paper-watch/archive/pending/approve'
+const ROUTE_ARCHIVE_PLAN = '/paper-watch/archive/plan'
 const ROUTE_ARCHIVE_EXPORT = '/paper-watch/archive/export'
 const ROUTE_ARCHIVE_TAXONOMY = '/paper-watch/archive/taxonomy'
 const ROUTE_EVENTS = '/paper-watch/events'
@@ -1109,6 +1112,104 @@ export function apply(ctx, config) {
         sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })
       }
     }, 'paper-watch: archive pending route')
+
+    // The ArchReproPlan file of one pending entry. GET returns the plan text
+    // (or `exists: false` before the agent wrote one); POST saves the user's
+    // edited text and clears a stale approval. The file name is derived from
+    // the stored entry, and the workspace comes from the client's session
+    // snapshot, so the route only ever touches that entry's plan inside the
+    // workspace it names.
+    registerRoute('exact', ROUTE_ARCHIVE_PLAN, async (req, res) => {
+      try {
+        const url = new URL(req.url ?? '/', 'http://localhost')
+        let cwd = url.searchParams.get('cwd') ?? ''
+        let key = url.searchParams.get('key') ?? ''
+        let content = null
+        if (req.method === 'POST') {
+          const body = await readJsonBody(req)
+          if (body.error !== undefined) {
+            sendJson(res, 400, { error: body.error })
+            return
+          }
+          const value = body.value !== null && typeof body.value === 'object' ? body.value : {}
+          cwd = typeof value.cwd === 'string' ? value.cwd : cwd
+          key = typeof value.key === 'string' ? value.key : key
+          content = typeof value.content === 'string' ? value.content : null
+          if (content === null) {
+            sendJson(res, 400, { error: 'content is required' })
+            return
+          }
+          if (Buffer.byteLength(content, 'utf8') > PLAN_MAX_BYTES) {
+            sendJson(res, 413, { error: 'plan-too-large' })
+            return
+          }
+        } else if (req.method !== 'GET' && req.method !== 'HEAD') {
+          sendJson(res, 405, { error: 'method-not-allowed' })
+          return
+        }
+        if (key.length === 0) {
+          sendJson(res, 400, { error: 'key is required' })
+          return
+        }
+        const { entries } = await loadPending(file)
+        const entry = entries.find((candidate) => candidate.key === key)
+        if (entry === undefined) {
+          sendJson(res, 404, { error: 'entry-not-pending' })
+          return
+        }
+        const fileName = planFileNameFor(entry)
+        const planPath = await resolvePlanFile(cwd, fileName)
+        if (req.method === 'POST') {
+          await writePlanFile(planPath, content)
+          // The approval covered the reviewed text; an edited plan must be
+          // approved again before the five-step task may run.
+          await setPlanApproved(file, key, false)
+          broadcast({ kind: 'pending' })
+          sendJson(res, 200, { ok: true, fileName, approved: false })
+          return
+        }
+        const { exists, content: planContent } = await readPlanFile(planPath)
+        sendJson(res, 200, { exists, fileName, content: planContent, approvedAt: entry.planApprovedAt })
+      } catch (error) {
+        if (error instanceof PlanError) {
+          sendJson(res, 400, { error: error.code })
+          return
+        }
+        sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })
+      }
+    }, 'paper-watch: archive plan route')
+
+    // Stamp or clear one entry's plan approval; the execute task button in the
+    // panel is only offered while the stamp is present.
+    registerRoute('exact', ROUTE_ARCHIVE_APPROVE, async (req, res) => {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { error: 'method-not-allowed' })
+        return
+      }
+      try {
+        const body = await readJsonBody(req)
+        if (body.error !== undefined) {
+          sendJson(res, 400, { error: body.error })
+          return
+        }
+        const value = body.value !== null && typeof body.value === 'object' ? body.value : {}
+        const key = typeof value.key === 'string' ? value.key : ''
+        if (key.length === 0) {
+          sendJson(res, 400, { error: 'key is required' })
+          return
+        }
+        const { entries, changed } = await setPlanApproved(file, key, value.approved === true)
+        if (changed === false) {
+          sendJson(res, 404, { error: 'entry-not-pending' })
+          return
+        }
+        broadcast({ kind: 'pending' })
+        const entry = entries.find((candidate) => candidate.key === key)
+        sendJson(res, 200, { ok: true, planApprovedAt: entry?.planApprovedAt ?? null })
+      } catch (error) {
+        sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })
+      }
+    }, 'paper-watch: archive plan approval route')
 
     // Render the queue as the Markdown the library's docs use.
     registerRoute('exact', ROUTE_ARCHIVE_EXPORT, async (req, res) => {

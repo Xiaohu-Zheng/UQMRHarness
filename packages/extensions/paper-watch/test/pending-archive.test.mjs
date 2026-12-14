@@ -7,7 +7,7 @@ import { promises as fs } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {
-  PENDING_LIMIT, addPending, loadPending, markExported, pendingFile, removePending, renderPendingMarkdown,
+  PENDING_LIMIT, addPending, loadPending, markExported, pendingFile, planFileNameFor, removePending, renderPendingMarkdown, setPlanApproved,
 } from '../lib/pending-archive.js'
 
 let passed = 0
@@ -199,6 +199,46 @@ await test(`the cap drops the oldest unexported entry beyond ${PENDING_LIMIT}`, 
   // The newest entry survives and the oldest unexported one is gone.
   assert.ok(entries.some((entry) => entry.key === 'one-more'))
   assert.ok(!entries.some((entry) => entry.key === 'bulk-0'))
+})
+
+await test('the plan file name joins key, title, and venue with illegal characters folded', () => {
+  const name = planFileNameFor({
+    key: 'pmlr\u0000v306/lin26b',
+    title: 'Empirical: Gaussian "Processes"?',
+    container: 'ICML 2025',
+  })
+  assert.equal(name, 'pmlr-v306-lin26b - Empirical- Gaussian -Processes- - ICML 2025.md')
+  // A blank title or venue simply drops out of the name.
+  assert.equal(planFileNameFor({ key: 'k', title: '', container: '' }), 'k.md')
+  // A very long name is cut at the ceiling without a trailing dash run.
+  const long = planFileNameFor({ key: 'k', title: 'x'.repeat(300), container: '' })
+  assert.ok(long.length <= 185, `name too long: ${long.length}`)
+  assert.ok(!long.endsWith('-'))
+})
+
+await test('setPlanApproved stamps and clears the approval', async () => {
+  await fs.rm(pendingFile(statePath), { force: true })
+  await addPending(statePath, paper('pmlr\u0000v307/approve-a', 'Approve A'), verdict('uncertainty_analysis/polynomial_chaos'))
+  const { changed, entries } = await setPlanApproved(statePath, 'pmlr\u0000v307/approve-a', true, '2026-12-14T08:00:00.000Z')
+  assert.equal(changed, true)
+  assert.equal(entries[0].planApprovedAt, '2026-12-14T08:00:00.000Z')
+  // The stamp round-trips through the file.
+  const reread = await loadPending(statePath)
+  assert.equal(reread.entries[0].planApprovedAt, '2026-12-14T08:00:00.000Z')
+  const cleared = await setPlanApproved(statePath, 'pmlr\u0000v307/approve-a', false)
+  assert.equal(cleared.entries[0].planApprovedAt, null)
+  // An unknown key changes nothing.
+  const miss = await setPlanApproved(statePath, 'no-such-key', true)
+  assert.equal(miss.changed, false)
+})
+
+await test('a re-recorded judgement resets the plan approval', async () => {
+  await fs.rm(pendingFile(statePath), { force: true })
+  await addPending(statePath, paper('pmlr\u0000v307/rerecord-b', 'Re-record B'), verdict('uncertainty_analysis/polynomial_chaos'))
+  await setPlanApproved(statePath, 'pmlr\u0000v307/rerecord-b', true)
+  const { entry } = await addPending(statePath, paper('pmlr\u0000v307/rerecord-b', 'Re-record B'),
+    verdict('uncertainty_analysis/polynomial_chaos'), { keepExisting: false })
+  assert.equal(entry.planApprovedAt, null)
 })
 
 await fs.rm(root, { recursive: true, force: true })

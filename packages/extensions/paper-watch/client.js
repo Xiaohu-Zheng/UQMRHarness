@@ -99,15 +99,33 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': '作者',
       'send.fieldAbstract': '摘要',
       'send.fieldLink': '链接',
-      'pending.lead': '请复现这篇论文中的算法，并按下面的归档子类别，把代码归档进当前工作区打开的 uqmrlib 项目。',
+      'pending.lead': '请为这篇论文制定复现归档方案。第一步（不可跳过）：全面查看并分析论文 PDF 原文，弄清算法原理、算例数据集与实验设置。第二步：制作详细的 Markdown 复现归档方案，内容包括算法分析、复现步骤、数据集获取或模拟方式、复现结果与论文（或原代码）结果的对比标准、目标归档子类别、计划产出的文件清单。第三步：把方案保存到当前工作区根目录 ArchReproPlan 文件夹（不存在则创建）下的指定方案文件。方案经审定后才会执行五步归档流程，本任务只产出方案文件，不要开始复现或归档。',
       'pending.fieldCategory': '归档子类别',
       'pending.fieldVerdict': '归档结论',
+      'pending.planFile': '方案文件',
+      'pending.planButton': '制定方案',
+      'pending.viewPlan': '查看方案',
+      'pending.planTitle': '复现归档方案',
+      'pending.planMissing': '方案尚未生成。先点「制定方案」把任务发到对话，智能体分析 PDF 后会写入方案文件，再点「查看方案」读取。',
+      'pending.planSave': '保存方案',
+      'pending.planSaved': '方案已保存。内容有改动，之前的审定已撤销，需重新审定。',
+      'pending.planClose': '收起',
+      'pending.planEditLead': '请读取并修改当前工作区根目录 ArchReproPlan 文件夹下的指定方案文件，改完概述修改内容。我会在后续消息里说明具体修改要求。',
+      'pending.planEditButton': '发给对话修改',
+      'pending.planEditSent': '方案修改任务已发送到当前会话',
+      'pending.approve': '审定通过',
+      'pending.approved': '已审定',
+      'pending.approveDone': '方案已审定，可以发送执行。',
+      'pending.executeLead': '复现归档方案已审定。请严格按方案文件执行以下五步归档流程：',
+      'pending.executeButton': '发送执行',
+      'pending.executeSent': '执行任务已发送到当前会话',
+      'pending.noWorkspace': '未找到当前会话的工作区路径，无法定位 ArchReproPlan 文件夹。',
       'pending.stepReproduce': '第一步：使用 algorithm-reproducibility-test 技能，按论文中的算例数据集复现算法，对比复现结果与论文（或原代码）的结果是否一致。',
       'pending.stepDevelop': '第二步：使用 uqmlib-developer 技能，把复现算法整理为 uqmrlib 标准结构——算法实现、测试文件、使用示例、算法说明文档。',
       'pending.stepHeaders': '第三步：使用 uqmrlib-auto-header-docs 技能，为新增的 Python 文件添加或更新版权头注释。',
       'pending.stepReview': '第四步：使用 uqmlib-codereview 技能，按 uqmrlib 开发规范审查算法实现、测试文件、使用示例与算法说明文档，并修正发现的问题。',
       'pending.stepArchive': '第五步：使用 uqmlib-code-archiver 技能，按上面的归档子类别路径，把代码归档进当前工作区打开的 uqmrlib 项目。',
-      'pending.sent': '复现归档任务已发送到当前会话',
+      'pending.sent': '方案制定任务已发送到当前会话',
       'search.empty': '在 {count} 篇论文里没有匹配「{query}」的结果。',
       'search.resultCount': '匹配 {total} 篇',
       'search.shown': '显示 {shown} 篇',
@@ -218,15 +236,33 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': 'Authors',
       'send.fieldAbstract': 'Abstract',
       'send.fieldLink': 'Link',
-      'pending.lead': 'Reproduce the algorithm in this paper and file the code into the uqmrlib project open as the current workspace, under the archive sub-category below.',
+      'pending.lead': 'Draft a reproduction-and-archive plan for this paper. Step 1 (must not be skipped): read and analyse the paper PDF in full — the algorithm, its evaluation datasets, and the experimental setup. Step 2: write a detailed Markdown plan covering the algorithm analysis, the reproduction steps, how to obtain or simulate the datasets, the comparison standard against the paper (or the original code) results, the target archive sub-category, and the files to produce. Step 3: save the plan as the named file under the ArchReproPlan folder at the workspace root (create the folder when absent). The five-step archive flow runs only after the plan is approved; this task only produces the plan file, so do not start reproducing or archiving.',
       'pending.fieldCategory': 'Archive sub-category',
       'pending.fieldVerdict': 'Archive verdict',
+      'pending.planFile': 'Plan file',
+      'pending.planButton': 'Draft plan',
+      'pending.viewPlan': 'View plan',
+      'pending.planTitle': 'Reproduction and archive plan',
+      'pending.planMissing': 'No plan yet. Press "Draft plan" to send the task into the conversation; the agent writes the plan file after analysing the PDF, then press "View plan" to read it.',
+      'pending.planSave': 'Save plan',
+      'pending.planSaved': 'Plan saved. The content changed, so a previous approval was cleared — approve again before executing.',
+      'pending.planClose': 'Collapse',
+      'pending.planEditLead': 'Read and revise the named plan file under the ArchReproPlan folder at the workspace root, then summarise what you changed. I will state the concrete revision requests in follow-up messages.',
+      'pending.planEditButton': 'Send to chat for edits',
+      'pending.planEditSent': 'Plan revision task sent to the current conversation',
+      'pending.approve': 'Approve plan',
+      'pending.approved': 'Approved',
+      'pending.approveDone': 'Plan approved — ready to send the execution task.',
+      'pending.executeLead': 'The reproduction-and-archive plan is approved. Follow the plan file strictly through these five steps:',
+      'pending.executeButton': 'Send execution',
+      'pending.executeSent': 'Execution task sent to the current conversation',
+      'pending.noWorkspace': 'No workspace path on the current session — cannot locate the ArchReproPlan folder.',
       'pending.stepReproduce': 'Step 1 — use the algorithm-reproducibility-test skill: reproduce the algorithm on the paper datasets and check whether the reproduced results match the paper (or the original code).',
       'pending.stepDevelop': 'Step 2 — use the uqmlib-developer skill: shape the reproduction into the uqmrlib standard layout — implementation, tests, usage example, and algorithm documentation.',
       'pending.stepHeaders': 'Step 3 — use the uqmrlib-auto-header-docs skill: add or update the copyright header comment on every new Python file.',
       'pending.stepReview': 'Step 4 — use the uqmrlib-codereview skill: review the implementation, tests, usage example, and algorithm documentation against the uqmrlib standards, and fix what it flags.',
       'pending.stepArchive': 'Step 5 — use the uqmlib-code-archiver skill: file the code into the uqmrlib project open as the current workspace, under the archive sub-category path above.',
-      'pending.sent': 'Reproduce-and-archive task sent to the current conversation',
+      'pending.sent': 'Plan task sent to the current conversation',
       'search.empty': 'No paper matches "{query}" among {count}.',
       'search.resultCount': '{total} match',
       'search.shown': 'showing {shown}',
@@ -577,6 +613,42 @@ window.__ModuleLoader__.load({
       method: 'DELETE',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ key }),
+    })
+
+    /**
+     * Read one pending entry's ArchReproPlan file.
+     * @param cwd - the current session's workspace root.
+     * @param key - the pending entry key.
+     * @returns `{ exists, fileName, content, approvedAt }`.
+     */
+    const readPlan = (cwd, key) => {
+      const params = new URLSearchParams({ cwd, key })
+      return requestJson(`${routeUrl('archive/plan')}?${params.toString()}`)
+    }
+
+    /**
+     * Save the user's edited plan text; the Host clears a stale approval.
+     * @param cwd - the current session's workspace root.
+     * @param key - the pending entry key.
+     * @param content - the plan Markdown.
+     * @returns `{ ok, fileName, approved }`.
+     */
+    const savePlan = (cwd, key, content) => requestJson(routeUrl('archive/plan'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cwd, key, content }),
+    })
+
+    /**
+     * Stamp or clear one entry's plan approval.
+     * @param key - the pending entry key.
+     * @param approved - true to stamp, false to clear.
+     * @returns `{ ok, planApprovedAt }`.
+     */
+    const approvePlan = (key, approved) => requestJson(routeUrl('archive/pending/approve'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key, approved }),
     })
 
     /** Read the queue rendered as Markdown. */
@@ -1105,19 +1177,62 @@ window.__ModuleLoader__.load({
         }
       }, [t, pdfBusy])
 
+      /** The current session's conversation and workspace root, or the reason one is unavailable. */
+      const openPendingChat = () => {
+        const snapshot = props.sessions.list.getSnapshot()
+        const current = snapshot.current
+        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
+        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
+        if (conversation === undefined || conversation === null) return { ok: false, message: t('send.noSession') }
+        const byId = snapshot.byId
+        const rawCwd = typeof current === 'string' && byId !== null && typeof byId === 'object'
+          ? byId[current]?.cwd
+          : undefined
+        return {
+          ok: true,
+          conversation,
+          cwd: typeof rawCwd === 'string' && rawCwd.length > 0 ? rawCwd : null,
+        }
+      }
+
+      /** The plan file name the Host derives for one entry, or null when the answer lacks one. */
+      const planFileOf = async (entry, cwd) => {
+        const plan = await readPlan(cwd, entry.key)
+        return typeof plan.fileName === 'string' && plan.fileName.length > 0 ? plan.fileName : null
+      }
+
       /**
-       * Send one pending entry as a reproduce-and-archive task.
-       *
-       * The prompt carries the judged sub-category path and the UQMRskills
-       * workflow, so the conversation can file the reproduction without the
-       * reader re-explaining the decision. Returns the outcome for the
-       * pending tab's inline notice.
+       * Resolve the conversation, workspace, and plan file name, then send the
+       * lines the task builder returns. Every pending-entry task carries the
+       * ArchReproPlan path: the plan-first task writes it, the revision and
+       * execution tasks read it.
        * @param entry - the pending-archive entry.
-       * @returns `{ ok, message }`.
+       * @param buildLines - `(fileName) => string[]` for the task text.
+       * @param sentMessage - copy for a successful send.
+       * @returns `{ ok, message }` for the pending tab's inline notice.
        */
-      const sendPendingEntry = React.useCallback(async (entry) => {
-        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
-        const lines = [t('pending.lead'), `${t('send.fieldTitle')}：${entry.title}`]
+      const sendPendingTask = async (entry, buildLines, sentMessage) => {
+        const chat = openPendingChat()
+        if (chat.ok === false) return chat
+        if (chat.cwd === null) return { ok: false, message: t('pending.noWorkspace') }
+        let fileName
+        try {
+          fileName = await planFileOf(entry, chat.cwd)
+        } catch (error) {
+          return { ok: false, message: `${t('send.failed')}：${String(error?.message ?? error)}` }
+        }
+        if (fileName === null) return { ok: false, message: t('send.failed') }
+        try {
+          await chat.conversation.send(buildLines(fileName).join('\n'))
+          return { ok: true, message: sentMessage }
+        } catch (error) {
+          return { ok: false, message: `${t('send.failed')}：${String(error?.message ?? error)}` }
+        }
+      }
+
+      /** The paper facts every plan task repeats: title, authors, abstract, link, category, verdict. */
+      const paperFacts = (entry) => {
+        const lines = [`${t('send.fieldTitle')}：${entry.title}`]
         if (typeof entry.authors === 'string' && entry.authors.length > 0) lines.push(`${t('send.fieldAuthors')}：${entry.authors}`)
         if (typeof entry.abstract === 'string' && entry.abstract.length > 0) lines.push(`${t('send.fieldAbstract')}：${entry.abstract}`)
         const link = typeof entry.pdf === 'string' && entry.pdf.length > 0
@@ -1127,17 +1242,59 @@ window.__ModuleLoader__.load({
         if (typeof entry.category === 'string' && entry.category.length > 0) lines.push(`${t('pending.fieldCategory')}：${entry.category}`)
         const reasons = Array.isArray(entry.verdict?.reasons) ? entry.verdict.reasons : []
         if (reasons.length > 0) lines.push(`${t('pending.fieldVerdict')}：${reasons.join(' ')}`)
-        lines.push(t('pending.stepReproduce'), t('pending.stepDevelop'), t('pending.stepHeaders'), t('pending.stepReview'), t('pending.stepArchive'))
-        const current = props.sessions.list.getSnapshot().current
-        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
-        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
-        if (conversation === undefined || conversation === null) return { ok: false, message: t('send.noSession') }
-        try {
-          await conversation.send(lines.join('\n'))
-          return { ok: true, message: t('pending.sent') }
-        } catch (error) {
-          return { ok: false, message: `${t('send.failed')}：${String(error?.message ?? error)}` }
-        }
+        return lines
+      }
+
+      /**
+       * Send one pending entry as the plan-first task: read and analyse the
+       * paper PDF in full, then write the Markdown plan into the workspace's
+       * ArchReproPlan folder. The five-step flow is a separate task that the
+       * panel only offers after the user approves the plan file.
+       * @param entry - the pending-archive entry.
+       * @returns `{ ok, message }`.
+       */
+      const sendPendingEntry = React.useCallback(async (entry) => {
+        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
+        return sendPendingTask(entry, (fileName) => [
+          t('pending.lead'),
+          ...paperFacts(entry),
+          `${t('pending.planFile')}：ArchReproPlan/${fileName}`,
+        ], t('pending.sent'))
+      }, [t, props.sessions])
+
+      /**
+       * Send the plan-revision task: the agent reads and revises the plan
+       * file in the workspace; the user states the concrete requests in the
+       * follow-up messages.
+       * @param entry - the pending-archive entry.
+       * @returns `{ ok, message }`.
+       */
+      const sendPlanEditTask = React.useCallback(async (entry) => {
+        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
+        return sendPendingTask(entry, (fileName) => [
+          t('pending.planEditLead'),
+          `${t('send.fieldTitle')}：${entry.title}`,
+          `${t('pending.planFile')}：ArchReproPlan/${fileName}`,
+        ], t('pending.planEditSent'))
+      }, [t, props.sessions])
+
+      /**
+       * Send the approved plan's five-step execution task. The panel offers
+       * this only while the entry carries a plan approval.
+       * @param entry - the pending-archive entry.
+       * @returns `{ ok, message }`.
+       */
+      const sendExecuteTask = React.useCallback(async (entry) => {
+        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
+        return sendPendingTask(entry, (fileName) => [
+          t('pending.executeLead'),
+          `${t('send.fieldTitle')}：${entry.title}`,
+          ...(typeof entry.category === 'string' && entry.category.length > 0
+            ? [`${t('pending.fieldCategory')}：${entry.category}`]
+            : []),
+          `${t('pending.planFile')}：ArchReproPlan/${fileName}`,
+          t('pending.stepReproduce'), t('pending.stepDevelop'), t('pending.stepHeaders'), t('pending.stepReview'), t('pending.stepArchive'),
+        ], t('pending.executeSent'))
       }, [t, props.sessions])
 
       // The two branches below return before the render body, and only after
@@ -1361,6 +1518,9 @@ window.__ModuleLoader__.load({
             },
             onExport: exportPending,
             onSend: sendPendingEntry,
+            onExecute: sendExecuteTask,
+            onEditPlan: sendPlanEditTask,
+            sessions: props.sessions,
           })
           : view === 'search'
             ? search === null
@@ -1486,11 +1646,15 @@ window.__ModuleLoader__.load({
      * @param props - copy, the queue, and the remove/export handlers.
      * @returns the view element.
      */
-    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend }) {
+    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions }) {
       const [busy, setBusy] = React.useState('')
       const [pdfBusy, setPdfBusy] = React.useState('')
       const [sendBusy, setSendBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
+      // The inline plan view: one entry's ArchReproPlan text being read or edited.
+      const [planView, setPlanView] = React.useState(null)
+      // The entry key whose plan file is being read, saved, or approved.
+      const [planBusy, setPlanBusy] = React.useState('')
 
       const openEntryPdf = async (entry) => {
         if (pdfBusy === entry.key) return
@@ -1502,19 +1666,90 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /**
-       * Send one entry to the conversation and surface the outcome here.
-       * @param entry - the pending-archive entry.
-       */
-      const sendEntry = async (entry) => {
+      /** Run one conversation-task prop and surface its outcome as the inline notice. */
+      const runTask = async (task, entry) => {
         if (sendBusy !== '') return
         setSendBusy(entry.key)
         setNotice(null)
         try {
-          const result = await onSend(entry)
+          const result = await task(entry)
           setNotice({ tone: result.ok ? 'note' : 'error', text: result.message })
         } finally {
           setSendBusy('')
+        }
+      }
+
+      /** The current session's workspace root, or null when it carries no cwd. */
+      const workspaceCwd = () => {
+        if (sessions === undefined) return null
+        const snapshot = sessions.list.getSnapshot()
+        const current = snapshot.current
+        const byId = snapshot.byId
+        if (typeof current !== 'string' || byId === null || typeof byId !== 'object') return null
+        const cwd = byId[current]?.cwd
+        return typeof cwd === 'string' && cwd.length > 0 ? cwd : null
+      }
+
+      /** Read one entry's plan file and open the inline editor. */
+      const openPlan = async (entry) => {
+        if (planBusy !== '') return
+        const cwd = workspaceCwd()
+        if (cwd === null) {
+          setNotice({ tone: 'error', text: t('pending.noWorkspace') })
+          return
+        }
+        setPlanBusy(entry.key)
+        setNotice(null)
+        try {
+          const plan = await readPlan(cwd, entry.key)
+          setPlanView({
+            entry,
+            fileName: typeof plan.fileName === 'string' ? plan.fileName : '',
+            content: typeof plan.content === 'string' ? plan.content : '',
+            exists: plan.exists === true,
+          })
+        } catch (error) {
+          setNotice({ tone: 'error', text: `${t('status.error')}: ${String(error?.message ?? error)}` })
+        } finally {
+          setPlanBusy('')
+        }
+      }
+
+      /** Save the edited plan text back; the Host clears a stale approval. */
+      const writePlanBack = async () => {
+        const view = planView
+        if (view === null || planBusy !== '') return
+        const cwd = workspaceCwd()
+        if (cwd === null) {
+          setNotice({ tone: 'error', text: t('pending.noWorkspace') })
+          return
+        }
+        setPlanBusy(view.entry.key)
+        try {
+          await savePlan(cwd, view.entry.key, view.content)
+          // The saved text no longer equals the approved text, so the re-approval
+          // must be explicit before the execution task may run.
+          setNotice({ tone: 'note', text: t('pending.planSaved') })
+          void onReload()
+        } catch (error) {
+          setNotice({ tone: 'error', text: `${t('status.error')}: ${String(error?.message ?? error)}` })
+        } finally {
+          setPlanBusy('')
+        }
+      }
+
+      /** Stamp one entry's plan approval; execution stays hidden until it exists. */
+      const grantApproval = async (entry) => {
+        if (planBusy !== '') return
+        setPlanBusy(entry.key)
+        try {
+          await approvePlan(entry.key, true)
+          setNotice({ tone: 'note', text: t('pending.approveDone') })
+          void onReload()
+        } catch (error) {
+          setNotice({ tone: 'error', text: `${t('status.error')}: ${String(error?.message ?? error)}` })
+        } finally {
+          setPlanBusy('')
         }
       }
 
@@ -1570,7 +1805,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-chip-row' },
               entry.category === null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: entry.category }, entry.category),
               entry.publishedAt === null ? null : h('span', null, entry.publishedAt),
-              h('span', null, `${t('archive.confidence')} ${entry.verdict.confidence.toFixed(2)}`)),
+              h('span', null, `${t('archive.confidence')} ${entry.verdict.confidence.toFixed(2)}`),
+              entry.planApprovedAt == null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: entry.planApprovedAt }, t('pending.approved'))),
             entry.url === null
               ? h('span', { className: 'pw-title-text' }, entry.title)
               : h('a', { className: 'pw-title-link', href: entry.url, target: '_blank', rel: 'noreferrer' }, entry.title),
@@ -1595,12 +1831,43 @@ window.__ModuleLoader__.load({
                   type: 'button',
                   className: 'pw-link-btn',
                   disabled: sendBusy !== '',
-                  onClick: () => { void sendEntry(entry) },
-                  title: t('action.send'),
+                  onClick: () => { void runTask(onSend, entry) },
+                  title: t('pending.planButton'),
                 }, sendBusy === entry.key
                   ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                   : h(IconChat),
-                t('action.send')),
+                t('pending.planButton')),
+              h('button', {
+                type: 'button',
+                className: 'pw-link-btn',
+                disabled: planBusy !== '',
+                title: t('pending.viewPlan'),
+                onClick: () => { void openPlan(entry) },
+              }, planBusy === entry.key
+                ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                : t('pending.viewPlan')),
+              onExecute === undefined
+                ? null
+                : entry.planApprovedAt == null
+                  ? h('button', {
+                    type: 'button',
+                    className: 'pw-link-btn',
+                    disabled: planBusy !== '',
+                    title: t('pending.approve'),
+                    onClick: () => { void grantApproval(entry) },
+                  }, planBusy === entry.key
+                    ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                    : t('pending.approve'))
+                  : h('button', {
+                    type: 'button',
+                    className: 'pw-link-btn',
+                    disabled: sendBusy !== '',
+                    title: t('pending.executeButton'),
+                    onClick: () => { void runTask(onExecute, entry) },
+                  }, sendBusy === entry.key
+                    ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                    : h(IconChat),
+                  t('pending.executeButton')),
               h('button', {
                 type: 'button',
                 className: 'pw-link-btn',
@@ -1609,7 +1876,29 @@ window.__ModuleLoader__.load({
                   setBusy(entry.key)
                   void Promise.resolve(onRemove(entry.key)).finally(() => setBusy(''))
                 },
-              }, t('archive.remove')))))))
+              }, t('archive.remove')),
+            planView !== null && planView.entry.key === entry.key
+              ? h('div', { className: 'pw-plan' },
+                h('div', { className: 'pw-actions' },
+                  h('span', { className: 'pw-plan-file', title: `ArchReproPlan/${planView.fileName}` }, `ArchReproPlan/${planView.fileName}`),
+                  h('button', { type: 'button', className: 'pw-link-btn', onClick: () => setPlanView(null) }, t('pending.planClose'))),
+                planView.exists === false
+                  ? h('div', { className: 'pw-empty' }, t('pending.planMissing'))
+                  : h('textarea', {
+                    className: 'pw-input pw-plan-editor',
+                    value: planView.content,
+                    rows: 14,
+                    'aria-label': t('pending.planTitle'),
+                    onChange: (event) => setPlanView({ ...planView, content: event.target.value }),
+                  }),
+                planView.exists === false
+                  ? null
+                  : h('div', { className: 'pw-actions' },
+                    h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: planBusy !== '', onClick: () => { void writePlanBack() } }, t('pending.planSave')),
+                    onEditPlan === undefined
+                      ? null
+                      : h('button', { type: 'button', className: 'pw-link-btn', disabled: sendBusy !== '', onClick: () => { void runTask(onEditPlan, entry) } }, t('pending.planEditButton'))))
+              : null)))))
     }
 
     /**
