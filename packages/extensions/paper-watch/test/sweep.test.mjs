@@ -381,6 +381,42 @@ console.log('pending DELETE:', dropResponse.status, '| ok', droppedEntry.ok, '| 
 if (droppedEntry.ok !== true) throw new Error('the entry was not removed')
 if (droppedEntry.count !== queue.count - 1) throw new Error('the queue did not shrink by one')
 
+console.log('\n=== 12e. the events stream pushes panel notices ===')
+// The stream is the live channel between the agent and an open panel: the
+// handshake must answer as SSE, a queue mutation must reach the subscriber,
+// and a disconnected stream must stop receiving frames.
+const sseWrites = []
+const sseResponse = {
+  status: 0,
+  headers: {},
+  writeHead(status, headers) { this.status = status; this.headers = headers },
+  write(chunk) { sseWrites.push(chunk) },
+}
+const sseHandlers = {}
+const sseRequest = { on(event, handler) { sseHandlers[event] = handler } }
+routes.get('exact:/paper-watch/events')(sseRequest, sseResponse)
+console.log('events handshake:', sseResponse.status, '|', sseResponse.headers['content-type'],
+  '| retry frame', JSON.stringify(sseWrites[0]))
+if (sseResponse.status !== 200) throw new Error('the events route did not answer')
+if (sseResponse.headers['content-type'].includes('text/event-stream') === false) {
+  throw new Error(`the events route answered ${sseResponse.headers['content-type']}, not an SSE stream`)
+}
+sseWrites.length = 0
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('POST',
+  { key: analysedPaper.key, category: 'uncertainty_analysis/uncertainty_propagation' }))
+console.log('pending broadcast frame:', JSON.stringify(sseWrites[0]))
+if (sseWrites.some((chunk) => chunk.startsWith('data: ') && chunk.includes('"kind":"pending"')) === false) {
+  throw new Error(`the queue mutation pushed no pending notice: ${JSON.stringify(sseWrites)}`)
+}
+sseHandlers.close?.()
+sseWrites.length = 0
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('POST',
+  { key: analysedPaper.key, category: 'uncertainty_analysis/uncertainty_propagation' }))
+console.log('frames after disconnect:', sseWrites.length)
+if (sseWrites.length !== 0) throw new Error(`a closed stream still received frames: ${JSON.stringify(sseWrites)}`)
+// Leave the queue as the archive tests above left it.
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('DELETE', { key: analysedPaper.key }))
+
 const addedResponse = await readBody(sourcesRoute, request({
   sources: [
     ...listed.raw,

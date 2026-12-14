@@ -1044,6 +1044,9 @@ export function apply(ctx, config) {
             return
           }
           const { removed, entries } = await removePending(file, key)
+          // The panel's own tab refetches after its POST, but a second open panel
+          // only learns of the change through this notice.
+          if (removed) broadcast({ kind: 'pending' })
           sendJson(res, 200, { ok: removed, count: entries.length })
           return
         }
@@ -1100,6 +1103,7 @@ export function apply(ctx, config) {
           // repeat press must not rewrite it.
           keepExisting: true,
         })
+        broadcast({ kind: 'pending' })
         sendJson(res, 200, { ok: true, added, kept: kept === true, entry, count: entries.length })
       } catch (error) {
         sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })
