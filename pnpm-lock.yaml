@@ -1441,6 +1441,9 @@ importers:
       '@deepseek-ai/dsh-message-feedback':
         specifier: workspace:^
         version: link:../../feedback/message-feedback
+      '@deepseek-ai/dsh-paper-watch':
+        specifier: workspace:^
+        version: link:../../extensions/paper-watch
       '@deepseek-ai/dsh-session-log-export':
         specifier: workspace:^
         version: link:../../session-query/session-log-export
@@ -4091,6 +4094,8 @@ importers:
       '@deepseek-ai/dsh-typert-protocol':
         specifier: workspace:^
         version: link:../../typert/protocol
+
+  packages/extensions/paper-watch: {}
 
   packages/extensions/tool-cordis:
     devDependencies:
