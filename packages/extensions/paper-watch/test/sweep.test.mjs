@@ -417,6 +417,51 @@ if (sseWrites.length !== 0) throw new Error(`a closed stream still received fram
 // Leave the queue as the archive tests above left it.
 await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('DELETE', { key: analysedPaper.key }))
 
+console.log('\n=== 12f. the events stream over real HTTP ===')
+// The fake-response probe proves the handler contract; this probe proves the
+// wire: the SSE headers and frames must travel chunked HTTP to a real client,
+// and a closed body must end the stream the way a closing panel tab would.
+const realServer = http.createServer((req, res) => {
+  const handler = routes.get(`exact:${req.url.split('?')[0]}`)
+  if (handler === undefined) {
+    res.writeHead(404, { 'content-type': 'application/json' })
+    res.end('{}')
+    return
+  }
+  void handler(req, res)
+})
+await new Promise((resolve) => realServer.listen(0, '127.0.0.1', resolve))
+const realOrigin = `http://127.0.0.1:${realServer.address().port}`
+const streamResponse = await fetch(`${realOrigin}/paper-watch/events`)
+if (streamResponse.headers.get('content-type').includes('text/event-stream') === false) {
+  throw new Error(`the real-HTTP stream answered ${streamResponse.headers.get('content-type')}`)
+}
+const reader = streamResponse.body.getReader()
+const decoder = new TextDecoder()
+const readChunk = () => Promise.race([
+  reader.read().then((chunk) => (chunk.done ? '' : decoder.decode(chunk.value))),
+  new Promise((_resolve, reject) => setTimeout(() => reject(new Error('no SSE bytes within 3s')), 3000)),
+])
+const retryFrame = await readChunk()
+console.log('real-HTTP first frame:', JSON.stringify(retryFrame))
+if (retryFrame.includes('retry: 3000') === false) throw new Error(`the stream opened with ${JSON.stringify(retryFrame)}`)
+await fetch(`${realOrigin}/paper-watch/archive/pending`, {
+  method: 'POST',
+  headers: { 'content-type': 'application/json' },
+  body: JSON.stringify({ key: analysedPaper.key, category: 'uncertainty_analysis/uncertainty_propagation' }),
+})
+let noticeFrame = ''
+while (noticeFrame.includes('"kind":"pending"') === false) {
+  noticeFrame += await readChunk()
+}
+console.log('real-HTTP notice frame:', JSON.stringify(noticeFrame))
+await reader.cancel()
+// Keep-alive connections from the probe's fetches must not hold close() open.
+realServer.closeAllConnections()
+await new Promise((resolve) => realServer.close(resolve))
+// Leave the queue as the archive tests above left it.
+await readBody(routes.get('exact:/paper-watch/archive/pending'), jsonRequest('DELETE', { key: analysedPaper.key }))
+
 const addedResponse = await readBody(sourcesRoute, request({
   sources: [
     ...listed.raw,
