@@ -99,6 +99,13 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': '作者',
       'send.fieldAbstract': '摘要',
       'send.fieldLink': '链接',
+      'pending.lead': '请复现这篇论文中的算法，并按下面的归档子类别，把代码归档进当前工作区打开的 uqmrlib 项目。',
+      'pending.fieldCategory': '归档子类别',
+      'pending.fieldVerdict': '归档结论',
+      'pending.stepReproduce': '第一步：使用 algorithm-reproducibility-test 技能，按论文中的算例数据集复现算法，对比复现结果与论文（或原代码）的结果是否一致。',
+      'pending.stepDevelop': '第二步：使用 uqmlib-developer 技能，把复现算法整理为 uqmrlib 标准结构——算法实现、测试文件、使用示例、算法说明文档。',
+      'pending.stepArchive': '第三步：使用 uqmlib-code-archiver 技能，按上面的归档子类别路径，把代码归档进当前工作区打开的 uqmrlib 项目。',
+      'pending.sent': '复现归档任务已发送到当前会话',
       'search.empty': '在 {count} 篇论文里没有匹配「{query}」的结果。',
       'search.resultCount': '匹配 {total} 篇',
       'search.shown': '显示 {shown} 篇',
@@ -209,6 +216,13 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': 'Authors',
       'send.fieldAbstract': 'Abstract',
       'send.fieldLink': 'Link',
+      'pending.lead': 'Reproduce the algorithm in this paper and file the code into the uqmrlib project open as the current workspace, under the archive sub-category below.',
+      'pending.fieldCategory': 'Archive sub-category',
+      'pending.fieldVerdict': 'Archive verdict',
+      'pending.stepReproduce': 'Step 1 — use the algorithm-reproducibility-test skill: reproduce the algorithm on the paper datasets and check whether the reproduced results match the paper (or the original code).',
+      'pending.stepDevelop': 'Step 2 — use the uqmlib-developer skill: shape the reproduction into the uqmrlib standard layout — implementation, tests, usage example, and algorithm documentation.',
+      'pending.stepArchive': 'Step 3 — use the uqmlib-code-archiver skill: file the code into the uqmrlib project open as the current workspace, under the archive sub-category path above.',
+      'pending.sent': 'Reproduce-and-archive task sent to the current conversation',
       'search.empty': 'No paper matches "{query}" among {count}.',
       'search.resultCount': '{total} match',
       'search.shown': 'showing {shown}',
@@ -1087,6 +1101,41 @@ window.__ModuleLoader__.load({
         }
       }, [t, pdfBusy])
 
+      /**
+       * Send one pending entry as a reproduce-and-archive task.
+       *
+       * The prompt carries the judged sub-category path and the UQMRskills
+       * workflow, so the conversation can file the reproduction without the
+       * reader re-explaining the decision. Returns the outcome for the
+       * pending tab's inline notice.
+       * @param entry - the pending-archive entry.
+       * @returns `{ ok, message }`.
+       */
+      const sendPendingEntry = React.useCallback(async (entry) => {
+        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
+        const lines = [t('pending.lead'), `${t('send.fieldTitle')}：${entry.title}`]
+        if (typeof entry.authors === 'string' && entry.authors.length > 0) lines.push(`${t('send.fieldAuthors')}：${entry.authors}`)
+        if (typeof entry.abstract === 'string' && entry.abstract.length > 0) lines.push(`${t('send.fieldAbstract')}：${entry.abstract}`)
+        const link = typeof entry.pdf === 'string' && entry.pdf.length > 0
+          ? entry.pdf
+          : (typeof entry.url === 'string' && entry.url.length > 0 ? entry.url : null)
+        if (link !== null) lines.push(`${t('send.fieldLink')}：${link}`)
+        if (typeof entry.category === 'string' && entry.category.length > 0) lines.push(`${t('pending.fieldCategory')}：${entry.category}`)
+        const reasons = Array.isArray(entry.verdict?.reasons) ? entry.verdict.reasons : []
+        if (reasons.length > 0) lines.push(`${t('pending.fieldVerdict')}：${reasons.join(' ')}`)
+        lines.push(t('pending.stepReproduce'), t('pending.stepDevelop'), t('pending.stepArchive'))
+        const current = props.sessions.list.getSnapshot().current
+        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
+        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
+        if (conversation === undefined || conversation === null) return { ok: false, message: t('send.noSession') }
+        try {
+          await conversation.send(lines.join('\n'))
+          return { ok: true, message: t('pending.sent') }
+        } catch (error) {
+          return { ok: false, message: `${t('send.failed')}：${String(error?.message ?? error)}` }
+        }
+      }, [t, props.sessions])
+
       // The two branches below return before the render body, and only after
       // every hook above has run: a return placed before the trailing hooks made
       // the ready render hang more hooks than the loading render did, which
@@ -1307,6 +1356,7 @@ window.__ModuleLoader__.load({
               }
             },
             onExport: exportPending,
+            onSend: sendPendingEntry,
           })
           : view === 'search'
             ? search === null
@@ -1432,9 +1482,10 @@ window.__ModuleLoader__.load({
      * @param props - copy, the queue, and the remove/export handlers.
      * @returns the view element.
      */
-    function PendingArchive({ t, pending, onReload, onRemove, onExport }) {
+    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend }) {
       const [busy, setBusy] = React.useState('')
       const [pdfBusy, setPdfBusy] = React.useState('')
+      const [sendBusy, setSendBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
 
       const openEntryPdf = async (entry) => {
@@ -1444,6 +1495,22 @@ window.__ModuleLoader__.load({
           await openPdfWithMirror(entry.pdf, t, (text) => setNotice({ tone: 'note', text }))
         } finally {
           setPdfBusy('')
+        }
+      }
+
+      /**
+       * Send one entry to the conversation and surface the outcome here.
+       * @param entry - the pending-archive entry.
+       */
+      const sendEntry = async (entry) => {
+        if (sendBusy !== '') return
+        setSendBusy(entry.key)
+        setNotice(null)
+        try {
+          const result = await onSend(entry)
+          setNotice({ tone: result.ok ? 'note' : 'error', text: result.message })
+        } finally {
+          setSendBusy('')
         }
       }
 
@@ -1518,6 +1585,18 @@ window.__ModuleLoader__.load({
                 ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                 : h(IconDownload),
                 t('action.pdf')),
+              onSend === undefined
+                ? null
+                : h('button', {
+                  type: 'button',
+                  className: 'pw-link-btn',
+                  disabled: sendBusy !== '',
+                  onClick: () => { void sendEntry(entry) },
+                  title: t('action.send'),
+                }, sendBusy === entry.key
+                  ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                  : h(IconChat),
+                t('action.send')),
               h('button', {
                 type: 'button',
                 className: 'pw-link-btn',

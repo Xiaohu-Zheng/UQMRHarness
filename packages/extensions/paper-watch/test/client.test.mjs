@@ -114,7 +114,7 @@ const renderBody = () => {
 if (typeof renderBody() !== 'object' || renderBody() === null) throw new Error('missing body element')
 
 const t = context.locale.bind('paperWatch')
-for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable']) {
+for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent']) {
   if (t(key).startsWith('«')) throw new Error(`missing dictionary key ${key}`)
 }
 console.log('dictionary namespaces:', Object.keys(dictionaries).join(','))
@@ -368,13 +368,31 @@ seed({
     },
   },
 })
-const pendingText = JSON.stringify(expand(renderBody()))
+const pendingTree = expand(renderBody())
+const pendingText = JSON.stringify(pendingTree)
 if (!pendingText.includes('Empirical Gaussian Processes')) throw new Error('pending list did not render the entry')
 if (!pendingText.includes('multiscale_modeling/surrogate_modeling')) throw new Error('pending entry lost its category')
 if (!pendingText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('pending entry lost its reason')
 if (!pendingText.includes(t('archive.export'))) throw new Error('export control missing')
 if (!pendingText.includes(t('archive.remove'))) throw new Error('remove control missing')
+if (!pendingText.includes(t('action.send'))) throw new Error('pending send control missing')
 console.log('archive tab renders pending entries with their category and reasons')
+
+// 11b. the pending entry sends a reproduce-and-archive task into the conversation
+const pendingSend = findButton(pendingTree, t('action.send'))
+if (pendingSend === undefined) throw new Error('pending send button missing')
+pendingSend.props.onClick()
+if (conversationSends.length !== 1) throw new Error(`pending send click did not reach the conversation (${conversationSends.length})`)
+const taskText = conversationSends[0].text
+if (!taskText.includes('Empirical Gaussian Processes')) throw new Error('task lost the title')
+if (!taskText.includes('multiscale_modeling/surrogate_modeling')) throw new Error('task lost the sub-category path')
+if (!taskText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('task lost the verdict reasons')
+if (!taskText.includes(t('pending.stepReproduce'))) throw new Error('task lost the reproduce step')
+if (!taskText.includes(t('pending.stepDevelop'))) throw new Error('task lost the develop step')
+if (!taskText.includes(t('pending.stepArchive'))) throw new Error('task lost the archive step')
+if (conversationSends[0].id !== 'session-1') throw new Error('pending send did not address the current session')
+console.log('pending entry sends a reproduce-and-archive task with the sub-category path')
+conversationSends.length = 0
 
 // 12. an empty archive states what to do instead of showing a blank list
 seed({ state: { phase: 'ready', data: READY }, view: 'pending', pending: { phase: 'ready', data: { count: 0, entries: [] } } })
