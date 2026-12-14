@@ -42,7 +42,7 @@ export const DETAILS_DEFAULT = 360
 /** Dock drag clamp floor. */
 export const DOCK_MIN = 320
 /** Dock drag clamp ceiling. */
-export const DOCK_MAX = 520
+export const DOCK_MAX = 960
 /** Dock width before any user drag. */
 export const DOCK_DEFAULT = 440
 

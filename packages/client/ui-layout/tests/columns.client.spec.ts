@@ -29,7 +29,9 @@ describe('computeColumns', () => {
   })
 
   it('preferences beyond the clamp range are clamped before solving', () => {
-    const cols = computeColumns(1920, open(9999), open(1), open(9999))
+    // 2500 keeps every clamped preference inside step 1 (420+300+960+640 = 2320),
+    // so the assertion observes the clamps alone, not a later concession step.
+    const cols = computeColumns(2500, open(9999), open(1), open(9999))
     expect(cols.sidebar).toBe(420)
     expect(cols.details).toBe(300)
     expect(cols.dock).toBe(DOCK_MAX)
