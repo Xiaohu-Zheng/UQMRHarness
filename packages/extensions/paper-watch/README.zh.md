@@ -1,0 +1,183 @@
+# 论文监测与检索
+
+[English](README.md) | 中文
+
+监视配置的研究站点上新发表的论文，并回答覆盖其全部索引的关键词检索。PMLR
+为内置来源；更多站点按来源逐个配置。
+
+## 它做什么
+
+后台扫描每天运行一次（可配置）。对每个来源，它读取当前条目列表，与本地快照
+比较，记录新增内容，并把每个条目加入**检索索引**。一个未变化的文档只花一次
+`304`，所以未变化站点的每日扫描很便宜。
+
+一个来源的首次扫描只记录基线：没有基线，所有已发表的论文都会被当成新增。
+
+## 覆盖范围
+
+默认来源覆盖 **PMLR 出版的每一卷** —— 约 349 卷、4 万篇论文，包括无编号的
+再版系列（`r0`…`r16`）—— 而不只是最新几卷。`recentVolumes: -1` 是随附默认
+值；一个更小的数字独立地窗口化每个系列。
+
+一卷从其机器可读的 `assets/bib/citeproc.yaml` 读取，其中携带标题、作者、页
+码、摘要和两种链接。最大的论文集元数据文件超过十兆字节，慢速链路上单个请求
+可能超出每请求时限；该卷随即回退到其 HTML 页面，后者列出每篇论文但没有摘要。
+这样的卷被记为 `abstractsMissing`，每次扫描后由**后台回填**以更长的时限重试，
+按卷持久化，直到每篇论文都有摘要。论文始终按标题和作者索引并可检索；回填只
+是把它们扩展到摘要关键词。
+
+读取失败的卷在下次扫描重试，成功后其论文**安静地**入索引 —— 修复的卷不会被
+报告为一波新论文。
+
+## 把论文归档进算法库
+
+这里面向的库是私有仓库 `Xiaohu-Zheng/UQMRLab`：一个 Python 包（`uqmrlib/`），
+含五个研究方向，其下共 **29 个子类别**。一篇论文在其方法学贡献 fitting 其中
+某个子类别时可归档。
+
+面板的**归档**标签页与 `paper_archive` 工具通过同一个共享实现回答同一个问题：
+
+| 操作 | 行为 |
+|---|---|
+| `analyse` | 判断一篇论文并返回结论：是否值得归档、置信度、子类别路径、相关类别及理由。 |
+| `add` | 把论文加入本地待归档队列。结论为否且未显式给出 `category` 时拒绝。 |
+| `list` | 返回队列。 |
+| `remove` | 移除一个条目。 |
+| `export` | 按子类别分组把队列渲染为 Markdown。 |
+| `taxonomy` | 列出库的真实类别，并报告当前使用的分析路径。 |
+
+分析以两种模式之一运行，并总是说明用的是哪种：
+
+- **模型分析**把论文的标题与摘要加上库的真实类别表交给配置的模型，期望一个
+  JSON 结论。回答是不可信输入：类别表之外的路径、0..1 之外的置信度、或未指名
+  真实类别的肯定结论都会被丢弃而不是存储。
+- **关键词打分**匹配类别表自身的词条，标题命中权重高于摘要命中，按去重计数而
+  不是出现次数。它在未配置模型路由、`archive.mode` 为 `offline`、或模型调用失
+  败时运行 —— 回退会被报告，绝不静默替换。
+
+**这里没有任何东西写入库仓库。** 待归档队列是快照旁的一个本地文件
+（`pending-archive.json`），按判断时的样子保存每篇论文及其结论，所以即使索引
+修剪它，决定依然留存。把条目移入 `uqmrlib` 始终是一个刻意的手动步骤：导出
+Markdown 并放置。
+
+两个模型服务（`llm`、`agentDefaultModel`）由组合装配挂载，而不是本 bundle，
+所以它们用 `ctx.get` 惰性解析。声明式 `inject` 会让整个插件在两者出现前一直
+不激活，这也会静默停用监测本身。
+
+## 在哪里使用
+
+- **右侧栏面板。** 打开右侧栏并选择 **论文监测 / Paper watch**（引导条目：
+  **论文监测与检索**）。面板有一个固定头 —— 来源数、已索引论文数、上次与下次
+  扫描、扫描按钮、来源按钮 —— 以及其下一个滚动主体。
+  - **检索**：输入关键词并按回车。主体切换到关键词结果；清空输入框回到更新
+    列表。
+  - **PDF**：论文有 PDF 的每张卡片在 `摘要` 旁提供一个 `PDF` 按钮，`摘要`
+    按钮就地展开摘要。没有 PDF 的来源（feed 条目、抓取的链接）则没有该按钮。
+  - **来源**（滑块按钮）：列出监视的站点，移除一个，或添加一个。表单接受一个
+    类型（`feed`、`listing` 或 `pmlr`）、一个 URL，以及 —— 对 `listing` ——
+    决定哪些锚点是论文的链接模式。保存把列表存储在插件快照旁并立即重扫；
+    **重置**丢弃已存列表，回到配置的来源。
+- **`paper_updates` 工具。** `list` 返回已记录的更新，`check` 立即扫描，
+  `status` 报告每个已配置来源。
+- **`paper_search` 工具。** `query`（关键词）、可选 `source`、`since`、`limit`
+  和 `abstracts`。结果携带标注的 `abs:` 与 `PDF:` 链接。
+
+检索语义：大小写不敏感；**每个**内容词都必须出现在标题、作者或摘要中。常见
+英文虚词（`from`、`the`、`with` 等）在查询保留至少一个实词时被丢弃，所以
+"reinforcement learning from human feedback" 这样的自然语言短语检索其主题而
+不是在 `from` 上失败。标题中的词排名高于作者中的词，后者高于摘要中的词；整
+短语的标题命中获胜。空查询列出最新索引的论文。
+
+## 配置来源
+
+插件无需配置即监视 PMLR。站点可按两种方式管理：
+
+- **从面板** —— 滑块按钮打开 **监测来源**，增删站点立即生效。该列表存储为
+  `<DSH_HOME>/plugin-data/dsh-paper-watch/sources.json`，所以无需改 profile，
+  也从不重启插件。**重置**删除它。
+- **从配置** —— 插件行里的 `sources` 列表，在没有面板管理列表时作为默认。它
+  整体替换内置 PMLR 来源，所以若仍需要 PMLR，请包含一个 `pmlr` 条目。
+
+```yaml
+- id: pmlr-watch
+  name: '@deepseek-ai/dsh-paper-watch'
+  config:
+    intervalMinutes: 1440      # sweep interval, at least 60
+    indexLimit: 5000           # indexed papers retained for search
+    maxEvents: 400             # update records retained
+    initialDelaySeconds: 20    # first sweep after the Host starts
+    sources:
+      # Built-in proceedings layout: index page lists volumes, each volume's
+      # citeproc.yaml supplies titles, authors, abstracts, and links.
+      - id: pmlr
+        kind: pmlr
+        url: https://proceedings.mlr.press
+        recentVolumes: -1      # -1 = every volume (default); a number windows each series
+        volumes: ['v267']      # extra volumes watched outside the window
+        keywords: []           # [] = report every new paper
+
+      # Any RSS 2.0 or Atom feed.
+      - id: my-feed
+        kind: feed
+        url: https://example.org/feed.xml
+        keywords: [fairness, robustness]   # only these are reported as updates
+        maxItems: 100
+
+      # Any page whose items are links; hrefPattern decides which anchors count.
+      - id: my-conf
+        kind: listing
+        url: https://example.org/accepted-papers/
+        hrefPattern: '/papers/[^/]+\.html$'
+        titlePattern: '^(?!Sponsor)'       # optional filter on anchor text
+        maxItems: 200
+```
+
+每个来源都接受 `title`、`keywords` 和共享的扫描设置。`keywords` 只过滤哪些新
+条目成为**更新**；检索索引始终覆盖来源发布的一切，所以关键词列表从不在检索
+中隐藏一篇论文。
+
+配置错误被记录且出错条目被跳过；其余来源继续运行。
+
+条目的身份是 `source + container + id`。PMLR 论文 id 只在其卷内唯一 ——
+`v350` 和 `v340` 都会发表一个 `banerjee26a` —— 所以索引用其卷限定每一个。升级
+时丢弃在该限定之前写的快照，下次扫描重建基线。
+
+## 限制
+
+- **PMLR 覆盖是完整的；其他来源不是。** `pmlr` 来源索引站点列出的每一卷。
+  `feed` 或 `listing` 来源只索引该文档当前发布的内容：滚出 feed 的条目在下次
+  扫描时从索引中移除（其已记录的更新保留）。
+- **摘要可能滞后于论文。** 元数据下载超出请求时限的卷从其 HTML 页面读取，后者
+  没有摘要。其论文立即按标题和作者入索引并可检索，后台回填在后续扫描中补上
+  摘要。
+- **检测新增，不检测修改。** 已入索引论文上变化的标题或摘要不会被报告为更新。
+- **大卷读取慢。** PMLR 卷的元数据从几千字节到超过十兆字节；一次扫描并发读四
+  卷，每请求时限 120 秒，超时被报告为部分失败并在下次扫描重试。
+- **面板需要已认证的页面。** 其路由通过与 `/api` 相同的浏览器信任栅栏，所以
+  只有 Web GUI 页面（浏览器或桌面窗口）能读取它们。
+- **PDF 在新标签页打开，带镜像回退。** PMLR 2026 世代各卷从
+  raw.githubusercontent.com 提供 PDF，部分网络无法直达。`PDF` 按钮先探测官方
+  地址；它不应答时，按钮改经 jsDelivr CDN 镜像打开同一文件，并在面板中说明。
+  两条路都不应答时，面板报告并保持原地。
+- **快照位置。**
+  `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`，或设置了的 `statePath`。
+  删除它会让下次扫描重建所有基线。
+
+## 开发
+
+两半都有无需浏览器或运行中 Host 的测试：
+
+```sh
+node test/parse.test.mjs      # document parsers (HTML, citeproc YAML, RSS/Atom, listings)
+node test/search.test.mjs     # keyword parsing, ranking, and filters
+node test/selection.test.mjs  # PMLR volume selection across both series
+node test/abstracts.test.mjs  # abstract backfill merge
+node test/archive-analysis.test.mjs  # archive taxonomy, verdicts, model-answer parsing
+node test/pending-archive.test.mjs   # the pending queue and its Markdown export
+node test/sweep.test.mjs      # live PMLR + local fixture feed/listing, tools, routes
+node test/client.test.mjs     # client registration, copy, and every panel state
+```
+
+`test/sweep.test.mjs` 从一次性本地 HTTP 服务提供一个 fixture RSS feed 与链接
+列表页，加入一个真实 PMLR 来源，运行一次基线扫描，检索索引，在每种来源上模拟
+一篇新论文，并演练两个工具、三个面板路由和遗留的 `/pmlr-watch/*` 别名。

@@ -1039,6 +1039,58 @@ window.__ModuleLoader__.load({
         }
       }, [loadPending])
 
+      /**
+       * Send one paper into the current conversation as a queued prompt.
+       *
+       * The sessions service arrives through props, so the click resolves the
+       * active session at click time, not at mount time.
+       * @param paper - the card record.
+       * @param key - the card key.
+       */
+      const sendToConversation = React.useCallback(async (paper, key) => {
+        if (sending[key] === true || props.sessions === undefined) return
+        const lines = [t('send.promptLead'), `${t('send.fieldTitle')}：${paper.title}`]
+        if (typeof paper.authors === 'string' && paper.authors.length > 0) lines.push(`${t('send.fieldAuthors')}：${paper.authors}`)
+        if (typeof paper.abstract === 'string' && paper.abstract.length > 0) lines.push(`${t('send.fieldAbstract')}：${paper.abstract}`)
+        const link = typeof paper.pdf === 'string' && paper.pdf.length > 0
+          ? paper.pdf
+          : (typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null)
+        if (link !== null) lines.push(`${t('send.fieldLink')}：${link}`)
+        const current = props.sessions.list.getSnapshot().current
+        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
+        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
+        if (conversation === undefined || conversation === null) {
+          setNotice(t('send.noSession'))
+          return
+        }
+        setSending((previous) => ({ ...previous, [key]: true }))
+        try {
+          await conversation.send(lines.join('\n'))
+          if (alive.current) setNotice(t('send.done'))
+        } catch (error) {
+          if (alive.current) setNotice(`${t('send.failed')}：${String(error?.message ?? error)}`)
+        } finally {
+          if (alive.current) setSending((previous) => ({ ...previous, [key]: false }))
+        }
+      }, [t, sending])
+
+      // The PDF control every card can reach: probe the official address, and
+      // fall back to the CDN mirror when this network cannot reach it.
+      const openPdf = React.useCallback(async (paper, key) => {
+        const url = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
+        if (url === null || pdfBusy[key] === true) return
+        setPdfBusy((previous) => ({ ...previous, [key]: true }))
+        try {
+          await openPdfWithMirror(url, t, (text) => { if (alive.current) setNotice(text) })
+        } finally {
+          if (alive.current) setPdfBusy((previous) => ({ ...previous, [key]: false }))
+        }
+      }, [t, pdfBusy])
+
+      // The two branches below return before the render body, and only after
+      // every hook above has run: a return placed before the trailing hooks made
+      // the ready render hang more hooks than the loading render did, which
+      // React rejects as "rendered more hooks than during the previous render".
       if (state.phase === 'loading') {
         // Skeleton blocks read as "content is coming" instead of a bare sentence.
         return h('div', { className: 'pw-page' },
@@ -1227,54 +1279,6 @@ window.__ModuleLoader__.load({
         onAnalyse: (key) => { void analysePaperNow(key) },
         onAddArchive: (key, category, verdict, note, canonicalKey) => { void addPaperToArchive(key, category, verdict, note, canonicalKey) },
       }
-
-      /**
-       * Send one paper into the current conversation as a queued prompt.
-       *
-       * The sessions service arrives through props, so the click resolves the
-       * active session at click time, not at mount time.
-       * @param paper - the card record.
-       * @param key - the card key.
-       */
-      const sendToConversation = React.useCallback(async (paper, key) => {
-        if (sending[key] === true || props.sessions === undefined) return
-        const lines = [t('send.promptLead'), `${t('send.fieldTitle')}：${paper.title}`]
-        if (typeof paper.authors === 'string' && paper.authors.length > 0) lines.push(`${t('send.fieldAuthors')}：${paper.authors}`)
-        if (typeof paper.abstract === 'string' && paper.abstract.length > 0) lines.push(`${t('send.fieldAbstract')}：${paper.abstract}`)
-        const link = typeof paper.pdf === 'string' && paper.pdf.length > 0
-          ? paper.pdf
-          : (typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null)
-        if (link !== null) lines.push(`${t('send.fieldLink')}：${link}`)
-        const current = props.sessions.list.getSnapshot().current
-        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
-        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
-        if (conversation === undefined || conversation === null) {
-          setNotice(t('send.noSession'))
-          return
-        }
-        setSending((previous) => ({ ...previous, [key]: true }))
-        try {
-          await conversation.send(lines.join('\n'))
-          if (alive.current) setNotice(t('send.done'))
-        } catch (error) {
-          if (alive.current) setNotice(`${t('send.failed')}：${String(error?.message ?? error)}`)
-        } finally {
-          if (alive.current) setSending((previous) => ({ ...previous, [key]: false }))
-        }
-      }, [t, sending])
-
-      // The PDF control every card can reach: probe the official address, and
-      // fall back to the CDN mirror when this network cannot reach it.
-      const openPdf = React.useCallback(async (paper, key) => {
-        const url = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
-        if (url === null || pdfBusy[key] === true) return
-        setPdfBusy((previous) => ({ ...previous, [key]: true }))
-        try {
-          await openPdfWithMirror(url, t, (text) => { if (alive.current) setNotice(text) })
-        } finally {
-          if (alive.current) setPdfBusy((previous) => ({ ...previous, [key]: false }))
-        }
-      }, [t, pdfBusy])
 
       // The chat control every card can reach: one click queues the paper as a
       // prompt in the session the composer is showing.

@@ -1,5 +1,7 @@
 # Paper watch and search
 
+English | [中文](README.zh.md)
+
 Watches configured research sites for newly published papers, and answers keyword
 searches over everything it has indexed. PMLR is built in; additional sites are
 configured per source.
@@ -180,9 +182,12 @@ is discarded on upgrade and the next sweep re-establishes the baseline.
 - **The panel needs an authenticated page.** Its routes pass the same
   browser-trust fence as `/api`, so only the Web GUI page (browser or Desktop
   window) can read them.
-- **A PDF opens rather than force-downloading.** PMLR serves PDFs from another host,
-  where a `download` attribute is ignored; the `PDF` button opens the file for the
-  browser to display or save.
+- **A PDF opens in a new tab, with a mirror fallback.** PMLR's 2026-generation
+  volumes serve PDFs from raw.githubusercontent.com, which some networks cannot
+  reach. The `PDF` button probes the official address first; when it does not
+  answer, the button opens the same file through the jsDelivr CDN mirror and says
+  so in the panel. When neither route answers, the panel reports it and stays
+  put.
 - **Snapshot location.**
   `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`, or `statePath` when set.
   Deleting it makes the next sweep re-establish every baseline.
