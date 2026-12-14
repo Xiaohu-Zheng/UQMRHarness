@@ -2,49 +2,27 @@
 
 English | [中文](README.zh.md)
 
-Watches configured research sites for newly published papers, and answers keyword
-searches over everything it has indexed. PMLR is built in; additional sites are
-configured per source.
+Watches configured research sites for newly published papers, and answers keyword searches over everything it has indexed. PMLR is built in; additional sites are configured per source.
 
 ## What it does
 
-A background sweep runs once a day (configurable). For each source it reads the
-current item list, compares it with a local snapshot, records what is new, and adds
-every item to a **search index**. An unchanged document costs one `304`, so a daily
-sweep of an unchanged site is cheap.
+A background sweep runs once a day (configurable). For each source it reads the current item list, compares it with a local snapshot, records what is new, and adds every item to a **search index**. An unchanged document costs one `304`, so a daily sweep of an unchanged site is cheap.
 
-The first sweep of a source only records its baseline: without one, everything
-already published would be reported as new.
+The first sweep of a source only records its baseline: without one, everything already published would be reported as new.
 
 ## Coverage
 
-The default source covers **every volume PMLR publishes** — about 349 volumes and
-40,000 papers, including the unnumbered reissue series (`r0`…`r16`) — not only the
-newest ones. `recentVolumes: -1` is the shipped default; a narrower number windows
-each series independently.
+The default source covers **every volume PMLR publishes** — about 349 volumes and 40,000 papers, including the unnumbered reissue series (`r0`…`r16`) — not only the newest ones. `recentVolumes: -1` is the shipped default; a narrower number windows each series independently.
 
-A volume is read from its machine-readable `assets/bib/citeproc.yaml`, which carries
-titles, authors, pages, abstracts, and both links. The largest proceedings metadata
-files exceed ten megabytes, so on a slow link one may outlast the per-request
-deadline; that volume then falls back to its HTML page, which lists every paper but
-no abstracts. Such a volume is recorded as `abstractsMissing` and a **background
-backfill** retries it with a long deadline after each sweep, persisting per volume,
-until every paper has its abstract. Papers are always indexed and searchable by
-title and authors; the backfill only widens them to abstract keywords.
+A volume is read from its machine-readable `assets/bib/citeproc.yaml`, which carries titles, authors, pages, abstracts, and both links. The largest proceedings metadata files exceed ten megabytes, so on a slow link one may outlast the per-request deadline; that volume then falls back to its HTML page, which lists every paper but no abstracts. Such a volume is recorded as `abstractsMissing` and a **background backfill** retries it with a long deadline after each sweep, persisting per volume, until every paper has its abstract. Papers are always indexed and searchable by title and authors; the backfill only widens them to abstract keywords.
 
-A volume whose read failed is retried on the next sweep, and its papers are indexed
-**quietly** when it succeeds — a repaired volume is not reported as a burst of new
-papers.
+A volume whose read failed is retried on the next sweep, and its papers are indexed **quietly** when it succeeds — a repaired volume is not reported as a burst of new papers.
 
 ## Archiving papers into the algorithm library
 
-The library this targets is the private `Xiaohu-Zheng/UQMRLab` repository: a Python
-package (`uqmrlib/`) with five research directions and **29 sub-categories** beneath
-them. A paper is archivable when its methodological contribution fits one of those
-sub-categories.
+The library this targets is the private `Xiaohu-Zheng/UQMRLab` repository: a Python package (`uqmrlib/`) with five research directions and **29 sub-categories** beneath them. A paper is archivable when its methodological contribution fits one of those sub-categories.
 
-The panel's **Archive** tab, and the `paper_archive` tool, answer the same question
-through one shared implementation:
+The panel's **Archive** tab, and the `paper_archive` tool, answer the same question through one shared implementation:
 
 | Action | What it does |
 |---|---|
@@ -57,78 +35,32 @@ through one shared implementation:
 
 Analysis runs in one of two modes, and always says which:
 
-- **Model analysis** asks the configured model, passing the paper's title and
-  abstract plus the library's real taxonomy, and expects a JSON verdict. The answer
-  is untrusted input: a path outside the taxonomy, a confidence outside 0..1, or a
-  positive verdict naming no real category is discarded rather than stored.
-- **Keyword scoring** matches the taxonomy's own terms, weighing a title hit above
-  an abstract hit and counting distinct keywords rather than occurrences. It runs
-  when no model route is configured, when `archive.mode` is `offline`, or when a
-  model call fails — and the fallback is reported, never silently substituted.
+- **Model analysis** asks the configured model, passing the paper's title and abstract plus the library's real taxonomy, and expects a JSON verdict. The answer is untrusted input: a path outside the taxonomy, a confidence outside 0..1, or a positive verdict naming no real category is discarded rather than stored.
+- **Keyword scoring** matches the taxonomy's own terms, weighing a title hit above an abstract hit and counting distinct keywords rather than occurrences. It runs when no model route is configured, when `archive.mode` is `offline`, or when a model call fails — and the fallback is reported, never silently substituted.
 
-**Nothing here writes to the library repository.** The pending archive is a local
-file beside the snapshot (`pending-archive.json`), holding each paper as judged plus
-the verdict, so a decision survives the index pruning it. Moving an entry into
-`uqmrlib` stays a deliberate, manual step: export the Markdown and place it.
+**Nothing here writes to the library repository.** The pending archive is a local file beside the snapshot (`pending-archive.json`), holding each paper as judged plus the verdict, so a decision survives the index pruning it. Moving an entry into `uqmrlib` stays a deliberate, manual step: export the Markdown and place it.
 
-**Archiving runs in two phases.** The **Plan** button in the pending area sends the
-phase-one task into the current session: the agent must first read and analyze the
-paper's PDF in full (this step is never skipped), then write a detailed Markdown
-reproduction-and-archive plan into `ArchReproPlan/` at the root of the workspace the
-sidebar has open (creating the folder when missing). The file name joins the paper
-key, title, and venue abbreviation, sanitized and derived server-side from the
-stored entry. **View plan** opens that file inside the panel for direct editing, or
-for handing it back to the agent; **Approve** records the approval and swaps the
-button for **Send execution** — only then does the five-step archive flow run
-against the plan (reproduction test → algorithm development → copyright-header
-docs → code review → code archiving). Any plan edit clears the approval; approve
-again before executing again.
+**Archiving runs in two phases.** The **Plan** button in the pending area sends the phase-one task into the current session: the agent must first read and analyze the paper's PDF in full (this step is never skipped), then write a detailed Markdown reproduction-and-archive plan into `ArchReproPlan/` at the root of the workspace the sidebar has open (creating the folder when missing). The file name joins the paper key, title, and venue abbreviation, sanitized and derived server-side from the stored entry. **View plan** opens that file inside the panel for direct editing, or for handing it back to the agent; **Approve** records the approval and swaps the button for **Send execution** — only then does the five-step archive flow run against the plan (reproduction test → algorithm development → copyright-header docs → code review → code archiving). Any plan edit clears the approval; approve again before executing again.
 
-The two model services (`llm`, `agentDefaultModel`) are mounted by the composition,
-not by this bundle, so they are resolved lazily with `ctx.get`. A declared `inject`
-would keep the whole plugin inactive until both appeared, which would silently
-disable the watch as well.
+The two model services (`llm`, `agentDefaultModel`) are mounted by the composition, not by this bundle, so they are resolved lazily with `ctx.get`. A declared `inject` would keep the whole plugin inactive until both appeared, which would silently disable the watch as well.
 
 ## Where to use it
 
-- **Right-Sidebar panel.** Open the right Sidebar and pick **论文监测 / Paper
-  watch** (guide entry: **论文监测与检索**). The panel has a fixed header — source
-  count, indexed-paper count, last and next scan, a scan button, and a sources
-  button — and one scrolling body beneath it.
-  - **Search**: type keywords and press Enter. The body switches to keyword results;
-    clearing the field returns to the update list.
-  - **PDF**: every card whose paper has a PDF offers a `PDF` button beside
-    `Abstract`, which expands the abstract in place. Sources without a PDF (a feed
-    item, a scraped link) simply omit the button.
-  - **Sources** (the sliders button): list the monitored sites, remove one, or add
-    one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for
-    `listing` — the link pattern that decides which anchors are papers. Saving
-    stores the list beside the plugin's snapshot and re-scans immediately; **Reset**
-    drops the stored list and returns to the configured sources.
-- **`paper_updates` tool.** `list` returns recorded updates, `check` sweeps now,
-  `status` reports every configured source.
-- **`paper_search` tool.** `query` (keywords), optional `source`, `since`, `limit`,
-  and `abstracts`. Results carry labelled `abs:` and `PDF:` links.
+- **Right-Sidebar panel.** Open the right Sidebar and pick **论文监测 / Paper watch** (guide entry: **论文监测与检索**). The panel has a fixed header — source count, indexed-paper count, last and next scan, a scan button, and a sources button — and one scrolling body beneath it.
+  - **Search**: type keywords and press Enter. The body switches to keyword results; clearing the field returns to the update list.
+  - **PDF**: every card whose paper has a PDF offers a `PDF` button beside `Abstract`, which expands the abstract in place. Sources without a PDF (a feed item, a scraped link) simply omit the button.
+  - **Sources** (the sliders button): list the monitored sites, remove one, or add one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for `listing` — the link pattern that decides which anchors are papers. Saving stores the list beside the plugin's snapshot and re-scans immediately; **Reset** drops the stored list and returns to the configured sources.
+- **`paper_updates` tool.** `list` returns recorded updates, `check` sweeps now, `status` reports every configured source.
+- **`paper_search` tool.** `query` (keywords), optional `source`, `since`, `limit`, and `abstracts`. Results carry labelled `abs:` and `PDF:` links.
 
-Search semantics: case-insensitive; **every** content word must appear in the
-title, authors, or abstract. Common English function words (`from`, `the`, `with`,
-…) are dropped when the query keeps at least one real word, so a natural-language
-phrase such as "reinforcement learning from human feedback" searches for its topic
-instead of failing on `from`. A word in the title ranks above one in the authors,
-which ranks above one in the abstract; a whole-phrase title match wins. An empty
-query lists the newest indexed papers.
+Search semantics: case-insensitive; **every** content word must appear in the title, authors, or abstract. Common English function words (`from`, `the`, `with`, …) are dropped when the query keeps at least one real word, so a natural-language phrase such as "reinforcement learning from human feedback" searches for its topic instead of failing on `from`. A word in the title ranks above one in the authors, which ranks above one in the abstract; a whole-phrase title match wins. An empty query lists the newest indexed papers.
 
 ## Configuring sources
 
 The plugin watches PMLR with no configuration. Sites can be managed two ways:
 
-- **From the panel** — the sliders button opens **监测来源**, where adding and
-  removing sites takes effect immediately. That list is stored as
-  `<DSH_HOME>/plugin-data/dsh-paper-watch/sources.json`, so it needs no profile
-  edit and never restarts the plugin. **Reset** deletes it.
-- **From configuration** — a `sources` list in the plugin's row, which serves as
-  the default whenever no panel-managed list exists. It replaces the built-in PMLR
-  source entirely, so include a `pmlr` entry if you still want PMLR.
+- **From the panel** — the sliders button opens **监测来源**, where adding and removing sites takes effect immediately. That list is stored as `<DSH_HOME>/plugin-data/dsh-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
+- **From configuration** — a `sources` list in the plugin's row, which serves as the default whenever no panel-managed list exists. It replaces the built-in PMLR source entirely, so include a `pmlr` entry if you still want PMLR.
 
 ```yaml
 - id: pmlr-watch
@@ -164,46 +96,11 @@ The plugin watches PMLR with no configuration. Sites can be managed two ways:
         maxItems: 200
 ```
 
-Every source accepts `title`, `keywords`, and the shared sweep settings. `keywords`
-only filters which new items become **updates**; the search index always covers
-everything a source published, so a keyword list never hides a paper from search.
+Every source accepts `title`, `keywords`, and the shared sweep settings. `keywords` only filters which new items become **updates**; the search index always covers everything a source published, so a keyword list never hides a paper from search.
 
-Configuration errors are logged and the offending entry is skipped; the remaining
-sources still run.
+Configuration errors are logged and the offending entry is skipped; the remaining sources still run.
 
-An item's identity is `source + container + id`. PMLR paper ids are unique only
-inside their volume — `v350` and `v340` both publish a `banerjee26a` — so the index
-qualifies each one with its volume. A snapshot written before that qualification
-is discarded on upgrade and the next sweep re-establishes the baseline.
-
-## Limits
-
-- **PMLR coverage is complete; other sources are not.** A `pmlr` source indexes
-  every volume the site lists. A `feed` or `listing` source indexes only what that
-  document currently publishes: an item that scrolls out of a feed is dropped from
-  the index on the next sweep (its recorded updates remain).
-- **Abstracts may lag behind papers.** A volume whose metadata download exceeds the
-  request deadline is read from its HTML page, which has no abstracts. Its papers
-  are indexed and searchable by title and authors immediately, and the background
-  backfill adds abstracts over the following sweeps.
-- **Detects additions, not edits.** A changed title or abstract on an already
-  indexed paper is not reported as an update.
-- **Large volumes are slow to read.** A PMLR volume's metadata runs from a few
-  kilobytes to over ten megabytes; a sweep reads four at a time with a 120 s
-  per-request deadline, and a timeout is reported as a partial failure and retried
-  next sweep.
-- **The panel needs an authenticated page.** Its routes pass the same
-  browser-trust fence as `/api`, so only the Web GUI page (browser or Desktop
-  window) can read them.
-- **A PDF opens in a new tab, with a mirror fallback.** PMLR's 2026-generation
-  volumes serve PDFs from raw.githubusercontent.com, which some networks cannot
-  reach. The `PDF` button probes the official address first; when it does not
-  answer, the button opens the same file through the jsDelivr CDN mirror and says
-  so in the panel. When neither route answers, the panel reports it and stays
-  put.
-- **Snapshot location.**
-  `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`, or `statePath` when set.
-  Deleting it makes the next sweep re-establish every baseline.
+An item's identity is `source + container + id`. PMLR paper ids are unique only inside their volume — `v350` and `v340` both publish a `banerjee26a` — so the index qualifies each one with its volume. A snapshot written before that qualification is discarded on upgrade and the next sweep re-establishes the baseline.
 
 ## Development
 
@@ -220,7 +117,30 @@ node test/sweep.test.mjs      # live PMLR + local fixture feed/listing, tools, r
 node test/client.test.mjs     # client registration, copy, and every panel state
 ```
 
-`test/sweep.test.mjs` serves a fixture RSS feed and link listing from a throwaway
-local HTTP server, adds a real PMLR source, runs a baseline sweep, searches the
-index, simulates one new paper on each kind of source, and exercises both tools,
-the three panel routes, and the legacy `/pmlr-watch/*` aliases.
+`test/sweep.test.mjs` serves a fixture RSS feed and link listing from a throwaway local HTTP server, adds a real PMLR source, runs a baseline sweep, searches the index, simulates one new paper on each kind of source, and exercises both tools, the three panel routes, and the legacy `/pmlr-watch/*` aliases.
+
+## Model Experience
+
+### Paper archive verdict request
+
+#### What the model sees
+
+Each judged paper gets one standalone request through `ctx.llm.stream`: a fixed Chinese system prompt that casts the model as the library's archive reviewer, embeds the real 29-sub-category taxonomy table, and demands a bare JSON verdict (`worthArchiving`, `confidence`, `primary`, `secondary`, `reasons`, `keywords`); the single user message carries the paper's title, authors, venue, and abstract, one labelled line each.
+
+#### Token effect
+
+The taxonomy table is a fixed cost per request; the verbatim abstract dominates input size. The reply is capped at `maxTokens: 1600` because Chinese reasons plus reasoning can exceed a tighter ceiling, and a truncated answer has no closing brace to recover from.
+
+#### KV Cache effect
+
+Every verdict is an independent temperature-0 request sharing only the fixed system prompt; verdict requests never join a session transcript, so there is no incremental prefix to invalidate.
+
+## Known Limitations and Deferred Work
+
+- **PMLR coverage is complete; other sources are not.** A `pmlr` source indexes every volume the site lists. A `feed` or `listing` source indexes only what that document currently publishes: an item that scrolls out of a feed is dropped from the index on the next sweep (its recorded updates remain).
+- **Abstracts may lag behind papers.** A volume whose metadata download exceeds the request deadline is read from its HTML page, which has no abstracts. Its papers are indexed and searchable by title and authors immediately, and the background backfill adds abstracts over the following sweeps.
+- **Detects additions, not edits.** A changed title or abstract on an already indexed paper is not reported as an update.
+- **Large volumes are slow to read.** A PMLR volume's metadata runs from a few kilobytes to over ten megabytes; a sweep reads four at a time with a 120 s per-request deadline, and a timeout is reported as a partial failure and retried next sweep.
+- **The panel needs an authenticated page.** Its routes pass the same browser-trust fence as `/api`, so only the Web GUI page (browser or Desktop window) can read them.
+- **A PDF opens in a new tab, with a mirror fallback.** PMLR's 2026-generation volumes serve PDFs from raw.githubusercontent.com, which some networks cannot reach. The `PDF` button probes the official address first; when it does not answer, the button opens the same file through the jsDelivr CDN mirror and says so in the panel. When neither route answers, the panel reports it and stays put.
+- **Snapshot location.** `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`, or `statePath` when set. Deleting it makes the next sweep re-establish every baseline.

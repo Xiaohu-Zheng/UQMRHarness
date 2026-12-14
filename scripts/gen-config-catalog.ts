@@ -7,7 +7,7 @@
  * the committed artifact.
  */
 
-import { globSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, globSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, resolve, sep } from 'node:path'
 import ts from 'typescript'
 import { LINK_MAP } from './gen-cordis-catalog.ts'
@@ -59,7 +59,7 @@ export interface CatalogEntry {
   pkg: string
   /** Repo-relative package dir, e.g. `packages/core/agent-loop`. */
   dir: string
-  /** Repo-relative entry file, `<dir>/src/index.ts`. */
+  /** Repo-relative entry file: `src/index.ts`, or the manifest-named entry of a JS package. */
   entry: string
   kind: Kind
   /** Service keys the plugin `inject`s (empty when none declared). */
@@ -582,10 +582,16 @@ export function collectConfigCatalog(scanRoot: string = root): CatalogEntry[] {
   // Pre-pass: package name → dir, so schema-path lookups can follow
   // workspace-package imports while individual packages are still being walked.
   const pkgDirByName = new Map<string, string>()
-  const manifests: { dir: string; pkg: string }[] = []
+  const manifests: { dir: string; pkg: string; entryHint: string | null }[] = []
   for (const manifestRel of globSync('packages/*/*/package.json', { cwd: scanRoot }).map(path => path.split(sep).join('/')).sort()) {
     const dir = manifestRel.slice(0, -'/package.json'.length)
-    const manifest = JSON.parse(readFileSync(resolve(scanRoot, manifestRel), 'utf8')) as { name?: string; os?: string[]; cpu?: string[] }
+    const manifest = JSON.parse(readFileSync(resolve(scanRoot, manifestRel), 'utf8')) as {
+      name?: string
+      os?: string[]
+      cpu?: string[]
+      main?: string
+      exports?: Record<string, unknown>
+    }
     const pkg = manifest.name
     if (!pkg) {
       violations.push(`${manifestRel} has no "name".`)
@@ -596,20 +602,35 @@ export function collectConfigCatalog(scanRoot: string = root): CatalogEntry[] {
       // JavaScript at all — nothing to classify, no Config to catalog.
       continue
     }
+    // The manifest's own entry point ('.' export or main) names where a JS
+    // package loads from; TypeScript packages overwhelmingly keep src/index.ts.
+    const dot = manifest.exports?.['.']
+    const dotTarget = typeof dot === 'string'
+      ? dot
+      : dot !== null && typeof dot === 'object' && typeof (dot as { default?: unknown }).default === 'string'
+        ? (dot as { default: string }).default
+        : undefined
+    const main = typeof manifest.main === 'string' ? manifest.main : dotTarget
     pkgDirByName.set(pkg, dir)
-    manifests.push({ dir, pkg })
+    manifests.push({ dir, pkg, entryHint: main !== undefined ? main.replace(/^\.\//, '') : null })
   }
   const world: World = { scanRoot, cache, pkgDirByName }
 
-  for (const { dir, pkg } of manifests) {
-    const entryRel = `${dir}/src/index.ts`
+  for (const { dir, pkg, entryHint } of manifests) {
+    const candidates = entryHint === null || entryHint === 'src/index.ts'
+      ? [`${dir}/src/index.ts`]
+      : [`${dir}/src/index.ts`, `${dir}/${entryHint}`]
+    const entryRel = candidates.find(candidate => existsSync(resolve(scanRoot, candidate)))
+    if (entryRel === undefined) {
+      violations.push(`${pkg}: no entry file found (tried ${candidates.join(', ')}).`)
+      continue
+    }
     let ctx: FileCtx
     try {
       ctx = loadFile(resolve(scanRoot, entryRel), entryRel, cache)
     } catch {
-      // A package without src/index.ts cannot be classified — that is the
-      // violation itself; nothing else in this loop body can run without it.
-      violations.push(`${pkg}: entry ${entryRel} is missing or unreadable.`)
+      // The entry exists but cannot be read or parsed — the violation itself.
+      violations.push(`${pkg}: entry ${entryRel} is unreadable.`)
       continue
     }
 
@@ -634,10 +655,12 @@ export function collectConfigCatalog(scanRoot: string = root): CatalogEntry[] {
       }
     } else if (dflt) {
       configParam = dflt.parameters[1]
-      kind = configParam ? 'config' : 'no-config'
+      kind = configParam?.type ? 'config' : 'no-config'
     } else if (apply) {
       configParam = apply.parameters[1]
-      kind = configParam ? 'config' : 'no-config'
+      // A JS entry declares no parameter types; an untyped config parameter
+      // classifies as no-config because the paste pipeline needs a named type.
+      kind = configParam?.type ? 'config' : 'no-config'
     } else {
       kind = 'library'
     }

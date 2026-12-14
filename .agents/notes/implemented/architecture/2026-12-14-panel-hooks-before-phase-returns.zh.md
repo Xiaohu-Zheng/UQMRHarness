@@ -12,6 +12,12 @@ Status: implemented
 
 面板主体组件中的每个 hook 都在任何条件 return 之前执行。骨架分流位于最后一个 `useCallback` 之后、首次读取已加载数据之前；return 处的注释写明该约束，防止下一个回调重新引入崩溃。
 
+## 考虑过的替代方案
+
+**把骨架拆为外层门卫组件。** 外层包装组件持有 loading/error 分流，数据就绪后才渲染主体组件，让被 hook 的组件不含任何提前 return。每个面板主体都要为此多付一层组件与 prop 转发，而收益只是挪动两个 return，所以约束仍以注释形式留在分流处。
+
+**用 eslint-plugin-react-hooks 捕获违规。** 其 `rules-of-hooks` 会标记 return 之后调用的 hook，正是本次崩溃。仓库未启用 react-hooks lint；为单一崩溃点引入该依赖，重于一条写在评审者可见处的约束。
+
 ## 后果
 
 - 给面板主体加 hook 时放在阶段分流之上，而不是当前最后一个 hook 之后。

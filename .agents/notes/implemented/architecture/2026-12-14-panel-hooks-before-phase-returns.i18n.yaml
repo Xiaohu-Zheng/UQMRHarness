@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-14-panel-hooks-before-phase-returns.md
-2026-12-14-panel-hooks-before-phase-returns.md: 16974fee760ca821e6c74592949038bb4bd64bee
-2026-12-14-panel-hooks-before-phase-returns.zh.md: 7bb52e41276e3ad3ca72bfc80545fbae7a4d602c
+2026-12-14-panel-hooks-before-phase-returns.md: 997d9250ac2e54f048944c7b07b0ee0010aa003c
+2026-12-14-panel-hooks-before-phase-returns.zh.md: d28023db114de735e742d4e35bcab8648f130945

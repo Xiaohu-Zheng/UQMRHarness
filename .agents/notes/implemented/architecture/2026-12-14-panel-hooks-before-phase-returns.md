@@ -12,6 +12,12 @@ The paper-watch panel (packages/extensions/paper-watch) crashed on open with Rea
 
 Every hook in a panel body component runs before any conditional return. The skeleton returns sit after the last `useCallback` and before the first read of loaded data; a comment at the returns states the constraint so the next callback does not re-introduce the crash.
 
+## Alternatives considered
+
+**Split the skeleton into an outer gate component.** An outer wrapper would own the loading/error returns and render the body component only once data is ready, keeping every return out of the hooked component. Every panel body would then pay an extra component layer plus prop forwarding for what moving the two returns achieves, so the constraint instead stays as a comment at the returns.
+
+**Capture the violation with eslint-plugin-react-hooks.** Its `rules-of-hooks` flags a hook called after a return — exactly this crash. The repo enables no react-hooks lint, and adding that dependency to guard one crash site outweighs a constraint written where the reviewer sees it.
+
 ## Consequences
 
 - Adding a hook to a panel body means placing it above the phase returns, not below the current last hook.
