@@ -290,6 +290,15 @@
     - id: ui-trajectory
       name: '@deepseek-ai/dsh-client-ui-trajectory'
 
+    # Built-in research paper watch: the dock panel plus the
+    # paper_updates/paper_search/archive model tools over one shared store
+    # (default: sweep all PMLR volumes daily; sites are panel-manageable).
+    - id: pmlr-watch
+      name: '@deepseek-ai/dsh-paper-watch'
+      config:
+        intervalMinutes: 1440
+        recentVolumes: -1
+
 # ── the agent plane moves behind agent presets ─────────────────────────────
 #
 # Every row below composes what ONE agent contributes to the host registries:

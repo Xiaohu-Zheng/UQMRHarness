@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Paper watch and search",
+    "description": "Watches chosen sites for new papers and answers keyword searches over everything it has indexed. By default it watches proceedings.mlr.press: it compares the newest 12 volumes once a day, keeps a local snapshot, and lists new papers in a right-Sidebar panel, whose search box runs a keyword search over the whole index (every query word must appear in the title, authors, or abstract). In a conversation, paper_updates reports updates or scans now, and paper_search looks papers up. Add RSS/Atom feeds or link-listing pages to the plugin's sources to monitor sites beyond PMLR. The first scan only records a baseline, so nothing is reported as new until the next change appears; the panel needs a session open in the Web interface."
+  }
+}

@@ -1,0 +1,6 @@
+# Bilingual-pair consistency record (docs/i18n/README.md): the git blob hash of each
+# side as of the last confirmed-consistent state. Both languages carry equal authority;
+# after editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-14-built-in-paper-watch-extension.md
+2026-12-14-built-in-paper-watch-extension.md: 6a20c083d869be19da14e62de2ebd835a00271ce
+2026-12-14-built-in-paper-watch-extension.zh.md: 962a2d1ea7d2ba8cdf10b3f48c0bde04a8ab079c

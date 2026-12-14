@@ -1,0 +1,404 @@
+﻿/**
+ * Runtime smoke test for the browser half without a browser.
+ *
+ * It evaluates client.js against a stand-in `window.__ModuleLoader__` and a
+ * minimal React shim, then checks that `apply` registers the tab type and its
+ * body, and that the body renders every view (loading, error, updates, search
+ * results, source management) without throwing.
+ */
+import { readFileSync } from 'node:fs'
+
+const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
+
+let registered
+globalThis.window = {
+  __ModuleLoader__: {
+    load(entry) { registered = entry },
+  },
+}
+
+// Minimal React shim: element trees as plain objects, hooks as queued stubs.
+const hookQueue = []
+function createElement(type, props, ...children) {
+  // React treats `key` as its own prop and never passes it to a component. Stripping it
+  // here keeps this shim honest: a component reading `props.key` would see undefined in
+  // a browser, and the tests must reproduce that.
+  const { key: _reserved, ...rest } = props ?? {}
+  void _reserved
+  return { type, props: { ...rest, children: children.length === 1 ? children[0] : children } }
+}
+const React = {
+  createElement,
+  memo: (component) => component,
+  useState(initial) {
+    if (hookQueue.length > 0) return [hookQueue.shift(), () => {}]
+    return [typeof initial === 'function' ? initial() : initial, () => {}]
+  },
+  useEffect() {},
+  useRef(value) { return { current: value } },
+  useCallback(fn) { return fn },
+  useMemo(fn) { return fn() },
+}
+
+const requireShim = (name) => {
+  if (name === 'react') return React
+  throw new Error(`unexpected require(${name})`)
+}
+
+eval(source)
+if (registered === undefined) throw new Error('client.js did not call __ModuleLoader__.load')
+console.log('module id:', registered.id)
+if (registered.id !== '@deepseek-ai/dsh-paper-watch') throw new Error(`unexpected module id ${registered.id}`)
+
+const mod = registered.factory(requireShim)
+console.log('factory exports:', Object.keys(mod).join(', '))
+if (!Array.isArray(mod.inject)) throw new Error('missing inject')
+console.log('inject:', mod.inject.join(', '))
+
+const cleanups = []
+const panels = []
+const dictionaries = {}
+const context = {
+  effect(factory) { const dispose = factory(); cleanups.push(dispose); return () => { dispose?.() } },
+  locale: {
+    register(namespace, dicts) { dictionaries[namespace] = dicts; return () => {} },
+    // Mirrors the real service: the active dictionary, then English, then the key
+    // itself, with `{name}` placeholders substituted.
+    bind(namespace) {
+      return (key, params) => {
+        const own = dictionaries[namespace]?.zh ?? {}
+        const template = own[key] ?? dictionaries[namespace]?.en?.[key] ?? `«${key}»`
+        return params === undefined
+          ? template
+          : template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+      }
+    },
+  },
+  panels: {
+    register(entry) { panels.push(entry); return () => {} },
+  },
+}
+
+mod.apply(context)
+
+if (panels.length !== 1) throw new Error(`expected one panel, got ${panels.length}`)
+const panel = panels[0]
+console.log('panel:', JSON.stringify({ id: panel.id, nav: panel.nav, placement: panel.placement }))
+if (panel.id !== '@deepseek-ai/dsh-paper-watch') throw new Error('panel id mismatch')
+if (panel.nav !== true) throw new Error('panel must own a nav row')
+if (panel.placement !== 'dock') throw new Error('panel must render in the dock column')
+if (typeof panel.label !== 'function' || panel.label().length === 0) throw new Error('panel label missing')
+if (typeof panel.icon !== 'function') throw new Error('panel has no nav glyph')
+
+// The body closes over the bound translate; `renderBody` is unused because the
+// body registers no slot contributions. `content` returns a mounted element, so
+// unwrap one level: call the body component with its own props.
+const renderBody = () => {
+  const element = panel.content({ renderBody: () => null })
+  return element.type(element.props)
+}
+if (typeof renderBody() !== 'object' || renderBody() === null) throw new Error('missing body element')
+
+const t = context.locale.bind('paperWatch')
+for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf']) {
+  if (t(key).startsWith('«')) throw new Error(`missing dictionary key ${key}`)
+}
+console.log('dictionary namespaces:', Object.keys(dictionaries).join(','))
+console.log('sample copy:', t('type.title'), '/', t('action.check'), '/', t('action.pdf'))
+
+/**
+ * Materialize function components in an element tree, so assertions see the
+ * markup a wrapper like PaperCard renders rather than the component reference.
+ * @param tree - element tree from a render pass.
+ * @param depth - recursion guard.
+ * @returns the same tree with every function child expanded.
+ */
+function expand(tree, depth = 0) {
+  if (depth > 24) return tree
+  if (Array.isArray(tree)) return tree.map((child) => expand(child, depth + 1))
+  if (tree === null || typeof tree !== 'object') return tree
+  const props = { ...tree.props }
+  if (props.children !== undefined) props.children = expand(props.children, depth + 1)
+  if (typeof tree.type === 'function') return expand(tree.type(props), depth + 1)
+  return { type: tree.type, props }
+}
+
+const SOURCES = [
+  { id: 'pmlr', kind: 'pmlr', title: 'PMLR', keywords: [], baselineAt: '2026-12-01T00:00:00.000Z', lastCheckAt: '2026-12-01T03:00:00.000Z', lastError: null, items: 808 },
+  { id: 'feed', kind: 'feed', title: 'Example feed', keywords: [], baselineAt: '2026-12-01T00:00:00.000Z', lastCheckAt: '2026-12-01T03:00:00.000Z', lastError: null, items: 20 },
+]
+const PAPER = {
+  id: 'paper:pmlr:v350/sikder26a', kind: 'paper', at: '2026-12-01T03:00:00.000Z',
+  sourceId: 'pmlr', sourceTitle: 'PMLR', container: 'v350',
+  title: 'FairCert', authors: 'Md Fahim Sikder', pages: '8-23', publishedAt: '2026-09-30',
+  url: 'https://proceedings.mlr.press/v350/sikder26a.html',
+  pdf: 'https://raw.githubusercontent.com/mlresearch/v350/main/assets/sikder26a/sikder26a.pdf',
+  abstract: 'A short abstract about fairness.',
+}
+const READY = {
+  sources: SOURCES,
+  lastCheckAt: '2026-12-01T03:00:00.000Z',
+  nextCheckAt: '2026-12-02T03:00:00.000Z',
+  lastCheckOk: true, lastError: null,
+  lastSweep: { newPapers: 1, errors: [], sources: [] },
+  indexedPapers: 828, totalUpdates: 1,
+  events: [PAPER],
+}
+
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, pending. */
+function seed({
+  state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
+  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, pending = { phase: 'idle' },
+}) {
+  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, pending)
+}
+
+// 1. loading
+seed({ state: { phase: 'loading' } })
+const loadingText = JSON.stringify(renderBody())
+if (!loadingText.includes(t('status.loading'))) throw new Error('loading state did not render')
+console.log('loading state renders')
+
+// 2. unauthorized
+seed({ state: { phase: 'error', message: 'HTTP 401', status: 401 } })
+const authText = JSON.stringify(renderBody())
+if (!authText.includes(t('error.auth'))) throw new Error('auth error copy missing')
+console.log('auth failure explains the Host check')
+
+// 3. the watch tab: tabs, a labelled scan button, and the update list
+seed({ state: { phase: 'ready', data: READY } })
+const updatesText = JSON.stringify(expand(renderBody()))
+if (!updatesText.includes('FairCert')) throw new Error('update list did not render the paper')
+if (!updatesText.includes('https://proceedings.mlr.press/v350/sikder26a.html')) throw new Error('abs link missing')
+if (!updatesText.includes('sikder26a.pdf')) throw new Error('PDF link missing from the update card')
+if (!updatesText.includes(t('action.pdf'))) throw new Error('PDF label missing')
+if (!/pw-card/.test(updatesText)) throw new Error('card did not render')
+if (!/pw-body/.test(updatesText)) throw new Error('scrolling body missing')
+// Two tabs, and the scan action is a labelled button rather than a bare icon.
+if (!/pw-tabs/.test(updatesText)) throw new Error('tab bar missing')
+if (!updatesText.includes(t('tab.watch')) || !updatesText.includes(t('tab.search'))) throw new Error('tab labels missing')
+if (!updatesText.includes(t('action.check'))) throw new Error('scan button label missing')
+if (!/pw-btn-primary/.test(updatesText)) throw new Error('scan button is not a primary button')
+if (updatesText.includes('«')) throw new Error('unresolved dictionary key reached the panel')
+console.log('watch tab renders tabs, a labelled scan button, and the update list')
+
+// 3b. the search tab: keyword field, venue filter, and the scope line
+seed({ state: { phase: 'ready', data: READY }, view: 'search' })
+const searchTabText = JSON.stringify(expand(renderBody()))
+if (!searchTabText.includes(t('search.venuePlaceholder'))) throw new Error('venue filter missing')
+if (!searchTabText.includes(t('search.placeholder'))) throw new Error('keyword field missing')
+if (!searchTabText.includes('全部 828 篇')) throw new Error('search scope line missing the index size')
+if (!searchTabText.includes(t('search.idleTitle'))) throw new Error('search idle copy missing')
+console.log('search tab renders the keyword and venue fields with its scope line')
+
+// 4. pre-baseline empty state
+seed({
+  state: {
+    phase: 'ready',
+    data: {
+      sources: [{ id: 'pmlr', kind: 'pmlr', title: 'PMLR', keywords: [], baselineAt: null, lastCheckAt: null, lastError: null, items: 0 }],
+      lastCheckAt: null, nextCheckAt: null, lastSweep: null, indexedPapers: 0, totalUpdates: 0, events: [],
+    },
+  },
+})
+const beforeText = JSON.stringify(expand(renderBody()))
+if (!beforeText.includes(t('updates.emptyBeforeBaseline'))) throw new Error('pre-baseline empty copy missing')
+console.log('pre-baseline empty state names the first scan')
+
+// 5. search results with a PDF link and an abstract
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'search',
+  query: 'fairness',
+  search: {
+    phase: 'ready', query: 'fairness',
+    payload: {
+      total: 2, indexed: 828,
+      items: [{
+        key: 'pmlr\u0000v350/sikder26a', title: 'FairCert', authors: 'Md Fahim Sikder', pages: '8-23',
+        url: 'https://proceedings.mlr.press/v350/sikder26a.html',
+        pdf: 'https://raw.githubusercontent.com/mlresearch/v350/main/assets/sikder26a/sikder26a.pdf',
+        sourceId: 'pmlr', container: 'v350', publishedAt: '2026-09-30',
+        abstract: 'A short abstract about fairness.',
+      }],
+    },
+  },
+})
+const searched = JSON.stringify(expand(renderBody()))
+if (!searched.includes('sikder26a.pdf')) throw new Error('search result has no PDF control')
+if (!searched.includes(t('action.abstract'))) throw new Error('search result has no abstract toggle')
+if (!searched.includes('匹配 2 篇')) throw new Error('search result count missing')
+if (!searched.includes('显示 1 篇')) throw new Error('search shown-count missing')
+console.log('search results render with a PDF control, an abstract toggle, and a count')
+
+// 6. an expanded abstract shows its text
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'search',
+  query: 'fairness',
+  search: {
+    phase: 'ready', query: 'fairness',
+    payload: {
+      total: 1, indexed: 828,
+      items: [{
+        key: 'k1', title: 'FairCert', authors: '', pages: '',
+        url: 'https://example.org/a', pdf: null, sourceId: 'pmlr', container: '',
+        publishedAt: '2026-09-30', abstract: 'Visible abstract text.',
+      }],
+    },
+  },
+  expanded: { k1: true },
+})
+const expandedText = JSON.stringify(expand(renderBody()))
+if (!expandedText.includes('Visible abstract text.')) throw new Error('expanded abstract did not render')
+console.log('expanded abstract renders its text')
+
+// 7. source management view
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'sources',
+  sources: {
+    phase: 'ready',
+    data: {
+      managed: true,
+      sources: [
+        { id: 'pmlr', kind: 'pmlr', title: 'PMLR', url: 'https://proceedings.mlr.press/', keywords: [] },
+        { id: 'feed', kind: 'feed', title: 'Example feed', url: 'https://example.org/feed.xml', keywords: ['fairness'] },
+      ],
+      raw: [{ id: 'pmlr', kind: 'pmlr', url: 'https://proceedings.mlr.press/' }],
+    },
+  },
+})
+const sourcesText = JSON.stringify(expand(renderBody()))
+if (!sourcesText.includes(t('sources.title'))) throw new Error('source manager title missing')
+if (!sourcesText.includes('https://example.org/feed.xml')) throw new Error('source row missing its URL')
+if (!sourcesText.includes(t('action.add'))) throw new Error('add control missing')
+if (!sourcesText.includes(t('action.remove'))) throw new Error('remove control missing')
+if (!/pw-form/.test(sourcesText)) throw new Error('add form did not render')
+console.log('source management lists sources and renders the add form')
+
+// 8. no new papers, after a baseline
+seed({
+  state: {
+    phase: 'ready',
+    data: {
+      sources: SOURCES, lastCheckAt: '2026-12-01T03:00:00.000Z', nextCheckAt: '2026-12-02T03:00:00.000Z',
+      lastSweep: { newPapers: 0, errors: [], sources: [] }, indexedPapers: 828, totalUpdates: 0, events: [],
+    },
+  },
+})
+const emptyText = JSON.stringify(expand(renderBody()))
+if (!emptyText.includes(t('updates.empty'))) throw new Error('empty update copy missing')
+console.log('empty update state renders its copy')
+
+// 9. a partial failure is shown
+seed({
+  state: {
+    phase: 'ready',
+    data: {
+      sources: SOURCES, lastCheckAt: '2026-12-01T03:00:00.000Z', nextCheckAt: null,
+      lastSweep: { newPapers: 0, errors: ['pmlr/v337: timeout'], sources: [] },
+      indexedPapers: 828, totalUpdates: 0, events: [],
+    },
+  },
+})
+const partialText = JSON.stringify(expand(renderBody()))
+if (!partialText.includes('pmlr/v337: timeout')) throw new Error('partial failure not surfaced')
+console.log('partial failure is surfaced')
+
+// 11. the archive tab lists pending entries and offers an export
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'pending',
+  pending: {
+    phase: 'ready',
+    data: {
+      count: 1,
+      entries: [{
+        key: 'pmlr\u0000v306/lin26b',
+        title: 'Empirical Gaussian Processes',
+        authors: 'Lin, J. A. et al.',
+        url: 'https://proceedings.mlr.press/v306/lin26b.html',
+        pdf: 'https://example.org/lin26b.pdf',
+        container: 'ICML 2025',
+        publishedAt: '2025-07-01',
+        category: 'multiscale_modeling/surrogate_modeling',
+        note: null,
+        verdict: {
+          method: 'model', worthArchiving: true, confidence: 0.86,
+          primary: 'multiscale_modeling/surrogate_modeling', secondary: [],
+          reasons: ['提出了一种可扩展的高斯过程代理模型。'], keywords: ['gaussian process'],
+        },
+      }],
+    },
+  },
+})
+const pendingText = JSON.stringify(expand(renderBody()))
+if (!pendingText.includes('Empirical Gaussian Processes')) throw new Error('pending list did not render the entry')
+if (!pendingText.includes('multiscale_modeling/surrogate_modeling')) throw new Error('pending entry lost its category')
+if (!pendingText.includes('提出了一种可扩展的高斯过程代理模型。')) throw new Error('pending entry lost its reason')
+if (!pendingText.includes(t('archive.export'))) throw new Error('export control missing')
+if (!pendingText.includes(t('archive.remove'))) throw new Error('remove control missing')
+console.log('archive tab renders pending entries with their category and reasons')
+
+// 12. an empty archive states what to do instead of showing a blank list
+seed({ state: { phase: 'ready', data: READY }, view: 'pending', pending: { phase: 'ready', data: { count: 0, entries: [] } } })
+const emptyPendingText = JSON.stringify(expand(renderBody()))
+if (!emptyPendingText.includes(t('archive.empty'))) throw new Error('empty archive copy missing')
+console.log('empty archive explains how to add a paper')
+
+// 13. a positive verdict shows its reasons and the add button
+seed({
+  state: { phase: 'ready', data: READY },
+  archive: {
+    'paper:pmlr:v350/sikder26a': {
+      phase: 'ready',
+      note: null,
+      added: false,
+      data: {
+        key: 'pmlr\u0000v350/sikder26a',
+        title: 'FairCert',
+        route: { provider: 'deepseek-official', model: 'deepseek-v4-flash' },
+        verdict: {
+          method: 'model', worthArchiving: true, confidence: 0.9,
+          primary: 'uncertainty_analysis/uncertainty_calibration', secondary: [],
+          reasons: ['提出了面向公平性的认证校准方法。'], keywords: ['calibration'],
+        },
+      },
+    },
+  },
+})
+const worthText = JSON.stringify(expand(renderBody()))
+if (!worthText.includes(t('archive.worth'))) throw new Error('positive verdict label missing')
+if (!worthText.includes('提出了面向公平性的认证校准方法。')) throw new Error('verdict reasons missing')
+if (!worthText.includes(t('archive.add'))) throw new Error('add button missing for a positive verdict')
+if (!worthText.includes('uncertainty_analysis/uncertainty_calibration')) throw new Error('suggested category missing')
+console.log('a positive verdict shows reasons, category, and the add button')
+
+// 14. a negative verdict shows no add button
+seed({
+  state: { phase: 'ready', data: READY },
+  archive: {
+    'paper:pmlr:v350/sikder26a': {
+      phase: 'ready',
+      note: null,
+      added: false,
+      data: {
+        key: 'pmlr\u0000v350/sikder26a',
+        title: 'FairCert',
+        route: null,
+        verdict: {
+          method: 'offline', worthArchiving: false, confidence: 0.1,
+          primary: null, secondary: [], reasons: ['与算法库覆盖范围不符。'], keywords: [],
+        },
+      },
+    },
+  },
+})
+const passText = JSON.stringify(expand(renderBody()))
+if (!passText.includes(t('archive.notWorth'))) throw new Error('negative verdict label missing')
+if (passText.includes(t('archive.add'))) throw new Error('add button rendered for a negative verdict')
+console.log('a negative verdict withholds the add button')
+
+for (const dispose of cleanups) dispose?.()
+console.log('\nCLIENT HALF OK')

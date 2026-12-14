@@ -1,0 +1,138 @@
+/**
+ * Unit tests for keyword search: query parsing, scoring order, and the filters.
+ * Fixtures are inline so the suite runs offline.
+ */
+import assert from 'node:assert/strict'
+import { queryWords, scorePaper, searchPapers } from '../lib/search.js'
+
+let passed = 0
+function test(name, body) {
+  body()
+  passed += 1
+  console.log(`ok ${name}`)
+}
+
+const papers = {
+  'a\u0000one': {
+    key: 'a\u0000one', sourceId: 'a', id: 'one',
+    title: 'Learning Fairness in Ranking', authors: 'Ada Lovelace', pages: '1-10',
+    abstract: 'We study reinforcement learning with human feedback.', url: 'https://example.org/one',
+    pdf: null, publishedAt: '2026-11-02', container: 'Vol A', volume: 'v1', firstSeenAt: '2026-11-02T00:00:00.000Z',
+  },
+  'a\u0000two': {
+    key: 'a\u0000two', sourceId: 'a', id: 'two',
+    title: 'Robust Estimation', authors: 'Alan Turing', pages: '11-20',
+    abstract: 'We analyse fairness metrics under shift.', url: 'https://example.org/two',
+    pdf: null, publishedAt: '2026-10-01', container: 'Vol A', volume: 'v1', firstSeenAt: '2026-10-01T00:00:00.000Z',
+  },
+  'b\u0000three': {
+    key: 'b\u0000three', sourceId: 'b', id: 'three',
+    title: 'Kernel Methods for Divergence', authors: 'Grace Hopper', pages: '',
+    abstract: 'A study of kernels.', url: 'https://example.org/three',
+    pdf: null, publishedAt: '2026-11-05', container: '', volume: '', firstSeenAt: '2026-11-05T00:00:00.000Z',
+  },
+}
+
+test('queryWords lowercases and splits', () => {
+  const parsed = queryWords('Fairness, LLM!')
+  assert.deepEqual(parsed.all ?? parsed.words, ['fairness', 'llm'])
+})
+
+test('queryWords drops function words when content remains', () => {
+  const parsed = queryWords('reinforcement learning from human feedback')
+  assert.deepEqual(parsed.words, ['reinforcement', 'learning', 'from', 'human', 'feedback'])
+  assert.deepEqual(parsed.content, ['reinforcement', 'learning', 'human', 'feedback'])
+})
+
+test('queryWords keeps stopwords when the query is only stopwords', () => {
+  const parsed = queryWords('the of a')
+  assert.deepEqual(parsed.content, ['the', 'of', 'a'])
+})
+
+test('queryWords keeps hyphenated compounds together', () => {
+  const parsed = queryWords('in-context learning')
+  assert.deepEqual(parsed.content, ['in-context', 'learning'])
+})
+
+test('every word must match', () => {
+  const words = ['fairness', 'ranking']
+  assert.equal(scorePaper(papers['a\u0000one'], words, 'fairness ranking').matched, true)
+  // "fairness" is in the abstract of "two", but "ranking" is nowhere in it.
+  assert.equal(scorePaper(papers['a\u0000two'], words, 'fairness ranking').matched, false)
+})
+
+test('a title hit outranks an abstract hit', () => {
+  const titleHit = scorePaper(papers['a\u0000one'], ['fairness'], 'fairness')
+  const abstractHit = scorePaper(papers['a\u0000two'], ['fairness'], 'fairness')
+  assert.ok(titleHit.score > abstractHit.score, `${titleHit.score} should exceed ${abstractHit.score}`)
+})
+
+test('an author hit outranks an abstract hit', () => {
+  const authorHit = scorePaper(papers['a\u0000one'], ['lovelace'], 'lovelace')
+  const abstractHit = scorePaper(papers['a\u0000two'], ['fairness'], 'fairness')
+  assert.equal(authorHit.matched, true)
+  assert.ok(authorHit.score > abstractHit.score)
+})
+
+test('a whole-phrase title hit wins', () => {
+  const phrase = scorePaper(papers['a\u0000one'], ['learning', 'fairness'], 'learning fairness')
+  const split = scorePaper(papers['a\u0000one'], ['learning', 'fairness'], 'unrelated phrase')
+  assert.ok(phrase.score > split.score)
+})
+
+test('searchPapers ranks and limits', () => {
+  const result = searchPapers(papers, 'fairness', { limit: 1 })
+  assert.equal(result.total, 2)
+  assert.equal(result.items.length, 1)
+  assert.equal(result.items[0].title, 'Learning Fairness in Ranking')
+})
+
+test('searchPapers filters by source', () => {
+  assert.equal(searchPapers(papers, 'fairness', { sourceId: 'b' }).total, 0)
+  assert.equal(searchPapers(papers, 'divergence', { sourceId: 'b' }).total, 1)
+})
+
+test('searchPapers filters by since date, excluding undated papers', () => {
+  const result = searchPapers(papers, 'fairness', { since: '2026-11-01' })
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].publishedAt, '2026-11-02')
+})
+
+test('searchPapers with an empty query lists newest first', () => {
+  const result = searchPapers(papers, '', { limit: 5 })
+  assert.equal(result.total, 3)
+  assert.deepEqual(result.items.map((paper) => paper.publishedAt), ['2026-11-05', '2026-11-02', '2026-10-01'])
+})
+
+test('searchPapers returns nothing for an unmatched query', () => {
+  assert.equal(searchPapers(papers, 'zzzznotaword').total, 0)
+})
+
+test('searchPapers applies the phrase only to content words', () => {
+  // The abstract says "reinforcement learning with human feedback": dropping
+  // "from" must let this query match instead of failing on a missing word.
+  const result = searchPapers(papers, 'reinforcement learning from human feedback')
+  assert.equal(result.total, 1)
+  assert.equal(result.items[0].id, 'one')
+})
+
+test('searchPapers filters by container volume id', () => {
+  assert.equal(searchPapers(papers, '', { volume: 'v1' }).total, 2)
+  assert.equal(searchPapers(papers, '', { volume: 'v9' }).total, 0)
+  // The match is exact on the id, so a prefix does not select the volume.
+  assert.equal(searchPapers(papers, '', { volume: 'v' }).total, 0)
+})
+
+test('searchPapers filters by a venue substring', () => {
+  // "Vol A" labels the two source-a papers; source b has no container.
+  assert.equal(searchPapers(papers, '', { container: 'vol a' }).total, 2)
+  assert.equal(searchPapers(papers, '', { container: 'VOL' }).total, 2)
+  assert.equal(searchPapers(papers, '', { container: 'neurips' }).total, 0)
+})
+
+test('searchPapers combines a keyword with a container filter', () => {
+  assert.equal(searchPapers(papers, 'fairness', { container: 'vol a' }).total, 2)
+  assert.equal(searchPapers(papers, 'divergence', { container: 'vol a' }).total, 0)
+})
+
+console.log(`\n${passed} search tests passed`)
