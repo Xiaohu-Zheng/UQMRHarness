@@ -79,7 +79,7 @@ mod.apply(context)
 // Both dictionaries registered, with the panel-facing keys present.
 const ns = dictionaries.paperManagement
 if (ns === undefined) throw new Error('locale dictionaries not registered')
-for (const key of ['type.title', 'tab.library', 'tab.dicts', 'tab.taxonomy', 'tab.settings']) {
+for (const key of ['type.title', 'tab.library', 'tab.dicts', 'tab.taxonomy', 'tab.settings', 'detail.openPdf', 'detail.uploadPdf', 'settings.migrate', 'settings.migrated']) {
   if (typeof ns.zh[key] !== 'string' || ns.zh[key].length === 0) throw new Error(`missing zh key ${key}`)
   if (typeof ns.en[key] !== 'string' || ns.en[key].length === 0) throw new Error(`missing en key ${key}`)
 }

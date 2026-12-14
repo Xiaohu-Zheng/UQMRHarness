@@ -127,6 +127,13 @@ window.__ModuleLoader__.load({
       'settings.saved': '已保存，新的 PDF 根目录已生效。',
       'settings.resetDone': '已恢复默认 PDF 根目录。',
       'settings.current': '当前生效',
+      'settings.migrate': '从原位置搬移 PDF',
+      'settings.migrateHint': '把上一个根目录中仍被引用的 PDF 复制到当前生效根目录；原文件保留。',
+      'settings.migrated': '搬移完成：{moved} 个已复制，{skipped} 个已存在，{missing} 个缺失。',
+      'detail.openPdf': '打开 PDF',
+      'detail.uploadPdf': '上传 PDF',
+      'detail.uploading': '上传中…',
+      'notice.pdfSaved': 'PDF 已保存。',
       'error.auth': '需要登录后才能访问。',
       'a11y.tabs': '论文管理视图',
       'a11y.list': '论文列表',
@@ -229,6 +236,13 @@ window.__ModuleLoader__.load({
       'settings.saved': 'Saved. The new PDF root is in effect.',
       'settings.resetDone': 'Reset to the default PDF root.',
       'settings.current': 'In effect',
+      'settings.migrate': 'Migrate PDFs from the previous root',
+      'settings.migrateHint': 'Copy the PDFs still referenced from the previous root into the root now in effect; the old files are kept.',
+      'settings.migrated': 'Migration done: {moved} copied, {skipped} already present, {missing} missing.',
+      'detail.openPdf': 'Open PDF',
+      'detail.uploadPdf': 'Upload PDF',
+      'detail.uploading': 'Uploading…',
+      'notice.pdfSaved': 'PDF saved.',
       'error.auth': 'Sign-in required.',
       'a11y.tabs': 'Paper management views',
       'a11y.list': 'Papers',
@@ -398,6 +412,14 @@ window.__ModuleLoader__.load({
     function IconAdd() {
       return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': true },
         h('path', { d: 'M8 3v10M3 8h10', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }))
+    }
+
+    function IconUpload() {
+      return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': true },
+        h('path', {
+          d: 'M8 10V3.4M5.4 5.6 8 3l2.6 2.6M3 10.5v1.7a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1v-1.7',
+          fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+        }))
     }
 
     function IconEdit() {
@@ -646,8 +668,12 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-row-value' }, children ?? h('span', null, t('paper.none'))))
     }
 
-    /** The read-only detail view of one paper. */
-    function DetailView({ t, doc, onEdit, onDelete, onBack }) {
+    /**
+     * The read-only detail view of one paper. The PDF actions sit beside the
+     * edit ones: open streams the stored file into a new tab, upload picks a
+     * local file and posts the raw bytes.
+     */
+    function DetailView({ t, doc, busy, onEdit, onDelete, onBack, onOpenPdf, onUploadPdf }) {
       const linkOf = (value) => /^https?:\/\//.test(value)
         ? h('a', { href: value, target: '_blank', rel: 'noreferrer' }, value)
         : value
@@ -655,6 +681,19 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-toolbar' },
           h('button', { type: 'button', className: 'pm-btn', onClick: onBack }, h(IconBack), t('action.back')),
           h('button', { type: 'button', className: 'pm-btn', onClick: onEdit }, h(IconEdit), t('action.edit')),
+          doc.pdfPath !== ''
+            ? h('button', { type: 'button', className: 'pm-btn', onClick: () => onOpenPdf(doc) }, h(IconBook), t('detail.openPdf'))
+            : null,
+          h('label', { className: `pm-btn${doc.pdfPath === '' ? ' pm-btn-primary' : ''}` },
+            h(IconUpload), busy ? t('detail.uploading') : t('detail.uploadPdf'),
+            h('input', {
+              type: 'file', accept: 'application/pdf,.pdf', style: { display: 'none' },
+              onChange: (event) => {
+                const file = event.target.files[0]
+                event.target.value = ''
+                onUploadPdf(doc, file)
+              },
+            })),
           h('button', { type: 'button', className: 'pm-link-btn', onClick: onDelete }, h(IconTrash), t('action.delete'))),
         h('div', { className: 'pm-detail' },
           h('div', { className: 'pm-detail-title' }, doc.title),
@@ -741,7 +780,7 @@ window.__ModuleLoader__.load({
     }
 
     /** The PDF-root settings view. */
-    function SettingsView({ t, settings, busy, notice, onSave, onReset }) {
+    function SettingsView({ t, settings, busy, notice, onSave, onReset, onMigrate }) {
       const [draft, setDraft] = React.useState('')
       const data = settings.phase === 'ready' ? settings.data : null
       return h('div', null,
@@ -773,7 +812,13 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'pm-btn pm-btn-primary', disabled: busy || draft.trim() === '',
               onClick: () => { onSave(draft.trim()); setDraft('') },
             }, t('settings.save')),
-            h('button', { type: 'button', className: 'pm-btn', disabled: busy, onClick: onReset }, t('settings.reset')))))
+            h('button', { type: 'button', className: 'pm-btn', disabled: busy, onClick: onReset }, t('settings.reset')),
+            data !== null && data.previousPdfRoot !== null
+              ? h('button', { type: 'button', className: 'pm-btn', disabled: busy, onClick: onMigrate }, t('settings.migrate'))
+              : null),
+          data !== null && data.previousPdfRoot !== null
+            ? h('div', { className: 'pm-hint' }, t('settings.migrateHint'))
+            : null))
     }
 
     /**
@@ -905,6 +950,34 @@ window.__ModuleLoader__.load({
         setView((current) => (current.name === 'detail' ? { name: 'edit', doc: current.doc } : current))
       }, [])
 
+      /** Open the stored PDF in a new tab; the Host serves it with auth. */
+      const openPdf = React.useCallback((doc) => {
+        window.open(routeUrl(`pdf/${encodeURIComponent(doc.id)}`), '_blank', 'noopener')
+      }, [])
+
+      /** Upload one local PDF for a paper; the bytes stream to the Host. */
+      const uploadPdf = React.useCallback(async (doc, file) => {
+        if (!file) return
+        setBusy(true)
+        try {
+          const bytes = await file.arrayBuffer()
+          const result = await requestJson(`${routeUrl('pdf')}?paper=${encodeURIComponent(doc.id)}`, {
+            method: 'POST',
+            headers: { 'content-type': typeof file.type === 'string' && file.type !== '' ? file.type : 'application/pdf' },
+            body: bytes,
+          })
+          if (!alive.current) return
+          setView({ name: 'detail', doc: result.paper })
+          setNotice({ tone: 'note', text: t('notice.pdfSaved') })
+          void loadLibrary()
+          void loadSummary()
+        } catch (error) {
+          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
+        } finally {
+          if (alive.current) setBusy(false)
+        }
+      }, [loadLibrary, loadSummary, t])
+
       /** POST the add form; a duplicate opens the explicit force prompt. */
       const submitAdd = React.useCallback(async (input, force = false) => {
         setBusy(true)
@@ -1021,6 +1094,29 @@ window.__ModuleLoader__.load({
         }
       }, [t])
 
+      /** Copy the referenced PDFs from the previous root into the current one. */
+      const migratePdfs = React.useCallback(async () => {
+        setBusy(true)
+        try {
+          const result = await requestJson(routeUrl('settings/migrate-pdfs'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({}),
+          })
+          if (!alive.current) return
+          setNotice({
+            tone: 'note',
+            text: fill(t('settings.migrated'), {
+              moved: result.moved.length, skipped: result.skipped.length, missing: result.missing.length,
+            }),
+          })
+        } catch (error) {
+          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
+        } finally {
+          if (alive.current) setBusy(false)
+        }
+      }, [t])
+
       const tabs = [
         { id: 'library', label: t('tab.library'), icon: IconBook },
         { id: 'dicts', label: t('tab.dicts'), icon: IconTag },
@@ -1058,8 +1154,9 @@ window.__ModuleLoader__.load({
             })
             : view.name === 'detail'
               ? h(DetailView, {
-                t, doc: view.doc, onEdit: openEdit, onDelete: () => removePaper(view.doc),
+                t, doc: view.doc, busy, onEdit: openEdit, onDelete: () => removePaper(view.doc),
                 onBack: () => setView({ name: 'library' }),
+                onOpenPdf: openPdf, onUploadPdf: uploadPdf,
               })
               : view.name === 'edit'
                 ? h(PaperForm, {
@@ -1105,6 +1202,7 @@ window.__ModuleLoader__.load({
                           t, settings, busy, notice,
                           onSave: (value) => mutateSettings('save', value),
                           onReset: () => mutateSettings('reset'),
+                          onMigrate: migratePdfs,
                         })
                         : null))
     }

@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
   clearUserSettings, defaultPdfRoot, loadUserSettings, pluginDataDir,
-  resolvePdfRoot, saveUserSettings, settingsFile,
+  resolvePdfRoot, resolvePreviousPdfRoot, saveUserSettings, settingsFile,
 } from '../lib/store.js'
 
 const home = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-store-'))
@@ -38,6 +38,13 @@ try {
   const loaded = await loadUserSettings()
   assert.deepEqual(loaded, { settings: { pdfRoot: 'E:/MyLib' }, problem: null })
   assert.equal(resolvePdfRoot('', loaded.settings).source, 'user')
+
+  // The previous root is loaded with the same trimming, and is null before
+  // the first root change.
+  assert.equal(resolvePreviousPdfRoot({}), null)
+  await saveUserSettings({ pdfRoot: 'E:/MyLib', pdfRootPrevious: '  D:/Old  ' })
+  const withPrevious = await loadUserSettings()
+  assert.equal(resolvePreviousPdfRoot(withPrevious.settings), path.resolve('D:/Old'))
 
   // A broken settings file falls back with a problem report, not a crash.
   await writeFile(settingsFile(), '{broken json', 'utf8')

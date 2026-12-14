@@ -9,6 +9,7 @@
  */
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
+import { existsSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -17,6 +18,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageSqlite from '@deepseek-ai/dsh-storage-sqlite'
 import PaperLibraryService from '../index.js'
+import { saveUserSettings } from '../lib/store.js'
 
 /** Fake tools seam: captures tool registrations. */
 function fakeTools() {
@@ -58,31 +60,42 @@ function fakeWebServer() {
      * Drive one request through the matched route.
      * @param method - HTTP method.
      * @param url - the raw request URL.
-     * @param body - JSON body to stream, absent for none.
+     * @param body - JSON body to stream, a raw Buffer for binary uploads,
+     *   absent for none.
+     * @param headers - request headers, defaults to empty.
      * @returns the captured status, headers, parsed JSON, and raw body.
      */
-    async dispatch(method, url, body) {
+    async dispatch(method, url, body, headers = {}) {
       const route = server.match(new URL(url, 'http://localhost').pathname)
       if (route === undefined) return { status: 501, json: { error: 'no-route' } }
       const req = new EventEmitter()
       req.method = method
       req.url = url
+      req.headers = headers
+      // IncomingMessage is a Readable; the doubles only need the drain call.
+      req.resume = () => {}
       const res = {
         statusCode: 0,
         headers: null,
         body: '',
+        bytes: Buffer.alloc(0),
         writeHead(status, headers) { this.statusCode = status; this.headers = headers },
-        end(text) { if (typeof text === 'string') this.body += text },
+        end(text) {
+          if (typeof text === 'string') this.body += text
+          else if (Buffer.isBuffer(text)) this.bytes = Buffer.concat([this.bytes, text])
+        },
         write(text) { if (typeof text === 'string') this.body += text },
       }
       server.streams.push(res)
       const handled = route.handler(req, res)
-      if (body !== undefined) req.emit('data', Buffer.from(JSON.stringify(body)))
+      if (body !== undefined) {
+        req.emit('data', Buffer.isBuffer(body) ? body : Buffer.from(JSON.stringify(body)))
+      }
       req.emit('end')
       await handled
       let json
       try { json = JSON.parse(res.body) } catch { json = undefined }
-      return { status: res.statusCode, headers: res.headers, json, raw: res.body }
+      return { status: res.statusCode, headers: res.headers, json, raw: res.body, bytes: res.bytes }
     },
   }
   return { plugin: { name: 'webServer', apply(ctx) { ctx.provide('webServer', server) } }, server }
@@ -251,6 +264,60 @@ try {
   const encoded = encodeURIComponent('子空间方法')
   assert.equal((await h.web.dispatch('DELETE', `/paper-management/dicts/algorithm/${encoded}`)).json.status, 'removed')
   assert.equal((await h.web.dispatch('DELETE', '/paper-management/dicts/algorithm/none')).json.status, 'not-found')
+
+  // PDF lifecycle: uploads stream into the root in effect, reads serve the
+  // exact bytes back, and every failure has a specific reason.
+  const pdfPaper = await h.service.addPaper({ title: 'With PDF', sourceRef: 'pdf-1' })
+  assert.equal(pdfPaper.status, 'added')
+  assert.equal((await h.web.dispatch('GET', `/paper-management/pdf/${pdfPaper.paper.id}`)).json.error, 'paper-has-no-pdf')
+  assert.equal((await h.web.dispatch('GET', '/paper-management/pdf/pm_none_none')).json.error, 'paper-not-found')
+  assert.equal((await h.web.dispatch('POST', '/paper-management/pdf', Buffer.alloc(1), { 'content-type': 'application/pdf' })).json.error, 'paper-id-missing')
+  const wrongType = await h.web.dispatch('POST', `/paper-management/pdf?paper=${pdfPaper.paper.id}`, Buffer.alloc(1), { 'content-type': 'text/plain' })
+  assert.equal(wrongType.status, 415)
+  h.service.pdfMaxBytes = 16
+  const oversize = await h.web.dispatch('POST', `/paper-management/pdf?paper=${pdfPaper.paper.id}`, Buffer.alloc(17, 7), { 'content-type': 'application/pdf' })
+  assert.equal(oversize.status, 413)
+  h.service.pdfMaxBytes = 64 * 1024 * 1024
+  const pdfBytes = Buffer.from('%PDF-1.4 test bytes')
+  const upload = await h.web.dispatch('POST', `/paper-management/pdf?paper=${pdfPaper.paper.id}`, pdfBytes, { 'content-type': 'application/pdf' })
+  assert.equal(upload.status, 200)
+  assert.equal(upload.json.status, 'saved')
+  assert.equal(upload.json.paper.pdfPath, `${pdfPaper.paper.id}.pdf`)
+  const open = await h.web.dispatch('GET', `/paper-management/pdf/${pdfPaper.paper.id}`)
+  assert.equal(open.status, 200)
+  assert.equal(open.headers['content-type'], 'application/pdf')
+  assert.ok(open.bytes.equals(pdfBytes), 'read-back bytes match the upload')
+  const defaultRoot = path.join(h.root, 'plugin-data', 'dsh-paper-management', 'pdfs')
+  const pdfName = `${pdfPaper.paper.id}.pdf`
+
+  // Root migration: with no recorded previous root there is nothing to copy
+  // from; after a root change the referenced files copy over additively.
+  // (The service-level settings exercise above left a previous root, so the
+  // empty case is built here explicitly.)
+  await saveUserSettings({})
+  assert.equal((await h.service.migratePdfs({})).error, 'no-previous-root')
+  const nextRoot = path.join(h.root, 'pdfs-2')
+  await h.service.setPdfRoot(nextRoot)
+  const report = await h.service.migratePdfs({})
+  assert.equal(report.from, defaultRoot)
+  assert.equal(report.to, path.resolve(nextRoot))
+  assert.deepEqual(report.moved, [pdfName])
+  const openMigrated = await h.web.dispatch('GET', `/paper-management/pdf/${pdfPaper.paper.id}`)
+  assert.ok(openMigrated.bytes.equals(pdfBytes), 'migrated file serves from the new root')
+  assert.ok(existsSync(path.join(defaultRoot, pdfName)), 'the old file stays put')
+  const rerun = await h.service.migratePdfs({})
+  assert.deepEqual(rerun.moved, [])
+  assert.deepEqual(rerun.skipped, [pdfName])
+
+  // Missing files are reported, never guessed: a path with no file behind
+  // it lands in the migration report, and an open then 404s with a reason.
+  await h.service.updatePaper(pdfPaper.paper.id, { pdfPath: 'ghost.pdf' })
+  const ghost = await h.service.migratePdfs({})
+  assert.deepEqual(ghost.moved, [])
+  assert.deepEqual(ghost.missing, ['ghost.pdf'])
+  await h.service.updatePaper(pdfPaper.paper.id, { pdfPath: pdfName })
+  await rm(path.join(path.resolve(nextRoot), pdfName))
+  assert.equal((await h.web.dispatch('GET', `/paper-management/pdf/${pdfPaper.paper.id}`)).json.error, 'pdf-file-missing')
 
   // Settings and taxonomy routes.
   assert.equal((await h.web.dispatch('POST', '/paper-management/settings', { pdfRoot: 'F:/X' })).json.pdfRootSource, 'user')
