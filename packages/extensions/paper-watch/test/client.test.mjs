@@ -54,10 +54,13 @@ const mod = registered.factory(requireShim)
 console.log('factory exports:', Object.keys(mod).join(', '))
 if (!Array.isArray(mod.inject)) throw new Error('missing inject')
 console.log('inject:', mod.inject.join(', '))
+if (!mod.inject.includes('sessions')) throw new Error('panel must reach the sessions service')
 
 const cleanups = []
 const panels = []
 const dictionaries = {}
+const conversationSends = []
+let sessionsCurrent = 'session-1'
 const context = {
   effect(factory) { const dispose = factory(); cleanups.push(dispose); return () => { dispose?.() } },
   locale: {
@@ -76,6 +79,17 @@ const context = {
   },
   panels: {
     register(entry) { panels.push(entry); return () => {} },
+  },
+  sessions: {
+    list: { getSnapshot: () => ({ current: sessionsCurrent }) },
+    scope(id) {
+      return {
+        get(name) {
+          if (name !== 'conversation') return undefined
+          return { send: async (text) => { conversationSends.push({ id, text }) } }
+        },
+      }
+    },
   },
 }
 
@@ -123,6 +137,27 @@ function expand(tree, depth = 0) {
   return { type: tree.type, props }
 }
 
+/**
+ * Find the first rendered button whose visible text contains the label.
+ * @param tree - expanded element tree.
+ * @param label - visible copy to match.
+ * @param depth - recursion guard.
+ * @returns the button element, or undefined.
+ */
+function findButton(tree, label, depth = 0) {
+  if (depth > 40 || tree === null || typeof tree !== 'object') return undefined
+  if (Array.isArray(tree)) {
+    for (const child of tree) {
+      const hit = findButton(child, label, depth + 1)
+      if (hit !== undefined) return hit
+    }
+    return undefined
+  }
+  if (tree.type === 'button' && typeof tree.props?.onClick === 'function'
+    && JSON.stringify(tree.props.children ?? '').includes(label)) return tree
+  return findButton(tree.props?.children, label, depth + 1)
+}
+
 const SOURCES = [
   { id: 'pmlr', kind: 'pmlr', title: 'PMLR', keywords: [], baselineAt: '2026-12-01T00:00:00.000Z', lastCheckAt: '2026-12-01T03:00:00.000Z', lastError: null, items: 808 },
   { id: 'feed', kind: 'feed', title: 'Example feed', keywords: [], baselineAt: '2026-12-01T00:00:00.000Z', lastCheckAt: '2026-12-01T03:00:00.000Z', lastError: null, items: 20 },
@@ -145,12 +180,12 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, pending. */
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
-  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, pending = { phase: 'idle' },
+  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pending = { phase: 'idle' },
 }) {
-  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, pending)
+  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending)
 }
 
 // 1. loading
@@ -399,6 +434,28 @@ const passText = JSON.stringify(expand(renderBody()))
 if (!passText.includes(t('archive.notWorth'))) throw new Error('negative verdict label missing')
 if (passText.includes(t('archive.add'))) throw new Error('add button rendered for a negative verdict')
 console.log('a negative verdict withholds the add button')
+
+// 15. the send-to-chat control queues the paper into the current session
+seed({ state: { phase: 'ready', data: READY } })
+const sendTree = expand(renderBody())
+const sendButton = findButton(sendTree, t('action.send'))
+if (sendButton === undefined) throw new Error('send-to-chat button missing from the card')
+sendButton.props.onClick()
+if (conversationSends.length !== 1) throw new Error(`send click did not reach the conversation (${conversationSends.length})`)
+if (!conversationSends[0].text.includes('FairCert')) throw new Error('sent prompt lost the title')
+if (!conversationSends[0].text.includes('sikder26a.pdf')) throw new Error('sent prompt lost the PDF link')
+if (!conversationSends[0].text.includes(t('send.promptLead'))) throw new Error('sent prompt lost the lead line')
+if (conversationSends[0].id !== 'session-1') throw new Error('send did not address the current session')
+console.log('send-to-chat queues the paper into the current session')
+
+// 16. without an open session the click stays local
+sessionsCurrent = undefined
+seed({ state: { phase: 'ready', data: READY } })
+const noSessionTree = expand(renderBody())
+const noSessionButton = findButton(noSessionTree, t('action.send'))
+noSessionButton.props.onClick()
+if (conversationSends.length !== 1) throw new Error('send without an open session reached the conversation')
+console.log('send-to-chat without an open session stays local')
 
 for (const dispose of cleanups) dispose?.()
 console.log('\nCLIENT HALF OK')

@@ -87,6 +87,16 @@ window.__ModuleLoader__.load({
       'archive.offlineNote': '未配置模型，使用主题词打分',
       'archive.modelNote': '由 {model} 分析',
       'archive.failed': '分析失败',
+      'action.send': '发给对话',
+      'action.sending': '发送中…',
+      'send.done': '已发送到当前会话',
+      'send.noSession': '左侧没有打开的会话，请先选择一个对话。',
+      'send.failed': '发送失败',
+      'send.promptLead': '请分析这篇论文：概括核心贡献、方法与可借鉴之处。',
+      'send.fieldTitle': '标题',
+      'send.fieldAuthors': '作者',
+      'send.fieldAbstract': '摘要',
+      'send.fieldLink': '链接',
       'search.empty': '在 {count} 篇论文里没有匹配「{query}」的结果。',
       'search.resultCount': '匹配 {total} 篇',
       'search.shown': '显示 {shown} 篇',
@@ -184,6 +194,16 @@ window.__ModuleLoader__.load({
       'archive.offlineNote': 'no model configured; scored by topic keywords',
       'archive.modelNote': 'analysed by {model}',
       'archive.failed': 'Analysis failed',
+      'action.send': 'Send to chat',
+      'action.sending': 'Sending…',
+      'send.done': 'Sent to the current conversation',
+      'send.noSession': 'No open conversation on the left — select a session first.',
+      'send.failed': 'Send failed',
+      'send.promptLead': 'Analyse this paper: summarise its core contribution, methods, and what is worth borrowing.',
+      'send.fieldTitle': 'Title',
+      'send.fieldAuthors': 'Authors',
+      'send.fieldAbstract': 'Abstract',
+      'send.fieldLink': 'Link',
       'search.empty': 'No paper matches "{query}" among {count}.',
       'search.resultCount': '{total} match',
       'search.shown': 'showing {shown}',
@@ -582,7 +602,7 @@ window.__ModuleLoader__.load({
      * @param props - the record, copy, expansion state, and the archive controls.
      * @returns the card element.
      */
-    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive }) {
+    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend }) {
       const href = typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null
       const pdf = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
       const container = typeof paper.container === 'string' && paper.container.length > 0 ? paper.container : null
@@ -606,7 +626,7 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'pw-authors' }, paper.authors)
           : null,
         expanded && abstract.length > 0 ? h('div', { className: 'pw-abstract' }, abstract) : null,
-        (pdf !== null || abstract.length > 0)
+        (pdf !== null || abstract.length > 0 || onSend !== undefined)
           ? h('div', { className: 'pw-actions' },
             pdf === null ? null : h('a', {
               className: 'pw-link-btn',
@@ -636,7 +656,19 @@ window.__ModuleLoader__.load({
               }, archive?.phase === 'loading'
                 ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                 : h(IconSpark),
-              archive?.phase === 'loading' ? t('archive.analysing') : t('archive.analyse')))
+              archive?.phase === 'loading' ? t('archive.analysing') : t('archive.analyse')),
+            onSend === undefined
+              ? null
+              : h('button', {
+                type: 'button',
+                className: 'pw-link-btn',
+                disabled: sending === true,
+                onClick: () => onSend(paper, key),
+                title: t('action.send'),
+              }, sending === true
+                ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                : h(IconChat),
+              sending === true ? t('action.sending') : t('action.send')))
           : null,
         archive === undefined || archive === null ? null : h(ArchiveVerdict, {
           // `key` is React's own reserved prop and never reaches the component, so the
@@ -723,6 +755,8 @@ window.__ModuleLoader__.load({
       const [expanded, setExpanded] = React.useState({})
       /** Per-paper archive analysis, keyed by paper key. */
       const [archive, setArchive] = React.useState({})
+      /** Per-paper send-to-chat in-flight flag, keyed by paper key. */
+      const [sending, setSending] = React.useState({})
       /** The pending-archive queue: `{ phase, data }`. */
       const [pending, setPending] = React.useState({ phase: 'idle' })
       const alive = React.useRef(true)
@@ -1090,6 +1124,48 @@ window.__ModuleLoader__.load({
         onAddArchive: (key, category, verdict, note, canonicalKey) => { void addPaperToArchive(key, category, verdict, note, canonicalKey) },
       }
 
+      /**
+       * Send one paper into the current conversation as a queued prompt.
+       *
+       * The sessions service arrives through props, so the click resolves the
+       * active session at click time, not at mount time.
+       * @param paper - the card record.
+       * @param key - the card key.
+       */
+      const sendToConversation = React.useCallback(async (paper, key) => {
+        if (sending[key] === true || props.sessions === undefined) return
+        const lines = [t('send.promptLead'), `${t('send.fieldTitle')}：${paper.title}`]
+        if (typeof paper.authors === 'string' && paper.authors.length > 0) lines.push(`${t('send.fieldAuthors')}：${paper.authors}`)
+        if (typeof paper.abstract === 'string' && paper.abstract.length > 0) lines.push(`${t('send.fieldAbstract')}：${paper.abstract}`)
+        const link = typeof paper.pdf === 'string' && paper.pdf.length > 0
+          ? paper.pdf
+          : (typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null)
+        if (link !== null) lines.push(`${t('send.fieldLink')}：${link}`)
+        const current = props.sessions.list.getSnapshot().current
+        const actx = typeof current === 'string' && current.length > 0 ? props.sessions.scope(current) : undefined
+        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
+        if (conversation === undefined || conversation === null) {
+          setNotice(t('send.noSession'))
+          return
+        }
+        setSending((previous) => ({ ...previous, [key]: true }))
+        try {
+          await conversation.send(lines.join('\n'))
+          if (alive.current) setNotice(t('send.done'))
+        } catch (error) {
+          if (alive.current) setNotice(`${t('send.failed')}：${String(error?.message ?? error)}`)
+        } finally {
+          if (alive.current) setSending((previous) => ({ ...previous, [key]: false }))
+        }
+      }, [t, sending])
+
+      // The chat control every card can reach: one click queues the paper as a
+      // prompt in the session the composer is showing.
+      const sendProps = {
+        sending,
+        onSend: (paper, key) => { void sendToConversation(paper, key) },
+      }
+
       const body = view === 'sources'
         ? h(SourceManager, { t, sources, onReload: loadSources, onReset: resetSources, writeSources })
         : view === 'pending'
@@ -1118,9 +1194,9 @@ window.__ModuleLoader__.load({
               : h(SearchResults, {
                 t, search, indexed, sourceTitle, expanded, onToggle: toggleAbstract,
                 onRetry: () => { void submitSearch(search.query) },
-                ...archiveProps,
+                ...archiveProps, ...sendProps,
               })
-            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps })
+            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps })
 
       return h('div', { className: 'pw-page' }, header, h('div', { className: 'pw-body' }, body))
     }
@@ -1130,7 +1206,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, panel state, and expansion state.
      * @returns the list element.
      */
-    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive }) {
+    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend }) {
       const events = Array.isArray(data.events) ? data.events : []
       if (events.length === 0) {
         const sources = Array.isArray(data.sources) ? data.sources : []
@@ -1161,6 +1237,8 @@ window.__ModuleLoader__.load({
               archive: archive[key],
               onAnalyse,
               onAddArchive,
+              sending: sending[key] === true,
+              onSend,
             })
           })))
     }
@@ -1170,7 +1248,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, search state, and expansion state.
      * @returns the results element, or a status line.
      */
-    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive }) {
+    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend }) {
       if (search.phase === 'loading') {
         return h('div', { className: 'pw-status', role: 'status' }, t('action.searching'))
       }
@@ -1210,6 +1288,8 @@ window.__ModuleLoader__.load({
               archive: archive[key],
               onAnalyse,
               onAddArchive,
+              sending: sending[key] === true,
+              onSend,
             })
           })))
     }
@@ -1437,6 +1517,18 @@ window.__ModuleLoader__.load({
     }
 
     /** Nav glyph: a page with a magnifier, matching the plugin's roster treatment. */
+    /** Chat-bubble glyph for the send-to-conversation card action. */
+    function IconChat() {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false',
+        style: { display: 'block' },
+      },
+      h('path', {
+        d: 'M2.5 3.5h11v7h-5.6l-3.2 2.6V10.5H2.5z',
+        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linejoin': 'round',
+      }))
+    }
+
     function NavGlyph() {
       return h('svg', {
         viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': true, focusable: 'false',
@@ -1452,7 +1544,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['locale', 'panels'],
+      inject: ['locale', 'panels', 'sessions'],
       // Exposed for the render tests only: the verdict block's own states are what a
       // browser exercises, and rendering it in isolation proves the confirmation and
       // the refusal notice without reproducing the panel's hook lifecycle.
@@ -1470,7 +1562,7 @@ window.__ModuleLoader__.load({
           label: () => t('type.title'),
           icon: () => h(NavGlyph),
           placement: 'dock',
-          content: () => h(PaperWatchBody, { t }),
+          content: () => h(PaperWatchBody, { t, sessions: ctx.sessions }),
         }), 'paper-watch: dock panel')
       },
     }
