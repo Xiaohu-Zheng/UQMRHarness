@@ -1,0 +1,91 @@
+# Paper management
+
+English | [中文](README.zh.md)
+
+A personal paper library: every paper is one JSON record in the `paper_management` SQLite domain, categorized on two tracks, with its PDF stored locally. The plugin ships the `paperLibrary` service, the `paper_library` model tool, and a right-Sidebar panel; the paper-watch panel saves interesting papers into the same service.
+
+## The library record
+
+One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `lib/spec.js` validate every record at the durable boundary — on domain open and on every write.
+
+The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction` or `algorithm`. Writing a paper with a `direction` or `algorithmName` adds the matching dictionary entry automatically.
+
+## Two-track categories
+
+- **A track — free dictionaries.** `direction` and `algorithmName` are plain strings backed by the editable dictionary, so the library can carry any category scheme a user already has (imported libraries arrive this way).
+- **B track — the UQMRLab taxonomy.** `taxonomyRef` is a sub-category path from the shared `@deepseek-ai/dsh-paper-taxonomy` package (five directions, 29 sub-categories), served verbatim by the `/paper-management/taxonomy` route and browsable in the panel's 分类 tab.
+
+The two tracks are independent: a record may carry either, both, or neither. A `taxonomyRef` is stored as given — the panel picks from the real taxonomy, but the store does not re-validate the path.
+
+## Duplicate handling
+
+Adding a paper whose `sourceRef` matches an existing record, or whose title matches after normalization (case, whitespace, and punctuation folded away), returns `{ status: 'duplicated', field, existing }` instead of writing. The marker is a structured result, not an error — the caller decides the user experience. The panel shows the stored copy with an explicit **仍要添加** escape; the model tool reports the existing id and asks for `force: true`; a `force` add skips the check. Updating a paper runs the same check against other records and refuses a colliding title.
+
+## PDF files
+
+- **Upload** — `POST /paper-management/pdf?paper=<id>` carries the raw bytes (content-type `application/pdf`, at most 64 MiB). The file is written to the PDF root in effect as `<paperId>.pdf` before the record changes, so a failed write leaves the library untouched.
+- **Open** — `GET /paper-management/pdf/<id>` streams the stored file back as `application/pdf`; the panel opens it in a new tab. A paper without a PDF, and a recorded file missing from disk, answer a 404 with a reason — never a silent fallback. A stored `pdfPath` that escapes the root is refused.
+- **Root** — the PDF root resolves in three steps: the user override the panel settings write to `<DSH_HOME>/plugin-data/dsh-paper-management/settings.json` (effective on the next read, no restart), then the plugin `Config.pdfRoot` row, then the default under plugin-data. **Reset** deletes the override.
+- **Migration** — changing the root records the previous root; `POST /paper-management/settings/migrate-pdfs` copies every still-referenced file from there into the root now in effect. The copy is additive and repeatable: old files stay where they are, and a second run only fills what is still missing. The result reports `moved`, `skipped`, and `missing`.
+
+## Where to use it
+
+- **Right-Sidebar panel** — the dock panel 论文管理 has four tabs: **文献库** (grid or list view, whole-word search over title/abstract/authors/keywords, direction/source filters, 30 per page), **字典** (add and remove A-track entries), **分类** (browse the B-track taxonomy), and **设置** (PDF root with source badge, reset, and the migration report). Library, dictionary, and settings changes made elsewhere — by the paper-watch panel or the `paper_library` tool — arrive over the plugin's event stream and refresh the visible view.
+- **`paper_library` tool** — `list` (paged), `search` (every word must match), `get`, `add` (title required), `remove`, `note` (replace notes), and `taxonomy` (the five directions and 29 sub-categories). Adding an existing paper reports the stored copy instead of writing a duplicate; pass `force: true` to add it anyway.
+- **Paper-watch bridge** — the paper-watch panel's 加入文献库 buttons post to `/paper-watch/library/save`, which forwards into this service via `ctx.get('paperLibrary')`. A missing paper-management plugin answers a semantic 503 there; this plugin never depends on paper-watch.
+
+## Configuration
+
+```yaml
+- id: paper-management
+  name: '@deepseek-ai/dsh-paper-management'
+  config:
+    pdfRoot: ''   # optional PDF storage root; unset means <DSH_HOME>/plugin-data/dsh-paper-management/pdfs
+```
+
+The bundle's composition inserts the plugin by default (`cordis.patch.yml`); the `paper_management` SQLite domain is routed by the bundle's storage-domain row.
+
+## Migrating from iLumR
+
+`scripts/import-ilumr-papers.mjs` is a one-shot migration from the iLumR desktop library. It reads `ilumr.db` (`paper_library` joined with `paper_categories`) and the uploaded PDFs, never writing to the iLumR side, and writes a fresh storage-sqlite medium plus flat `<id>.pdf` files. The default mode is a dry run reporting counts, duplicate titles, and missing PDFs; `--apply` performs the write. iLumR's `category_id` becomes the A-track `direction` and its dictionary entry; the B-track `taxonomyRef` stays empty — a wrong prefill is worse than an empty one. The script refuses a target that already holds a `paper_management` unit; it never overwrites an existing library.
+
+```sh
+node scripts/import-ilumr-papers.mjs --ilumr <iLumR backend dir> --target <plugin-data dir> [--pdf-root <dir>] [--apply]
+```
+
+## Development
+
+Both halves have tests that run without a browser or a running Host:
+
+```sh
+node test/spec.test.mjs        # record schemas, key shapes, title normalization
+node test/store.test.mjs       # PDF-root resolution and the user-override file
+node test/service.test.mjs     # CRUD, dedup, dictionaries, PDFs, settings, routes, tool
+node test/client.test.mjs      # client registration, copy, and every panel state
+node test/import-script.test.mjs  # the iLumR migration against a fixture database
+```
+
+`test/service.test.mjs` mounts the service on a stand-in context with a storage backend and exercises every route and the tool end to end; `test/import-script.test.mjs` builds a fixture iLumR database and verifies the mapping, the dedup, and the written medium against the runtime schema.
+
+## Model Experience
+
+### Paper library tool request
+
+#### What the model sees
+
+One tool call, `paper_library`, whose description states the dedup semantics and the `force` escape. Replies are Chinese Markdown: a `list` or `search` reply is one line per paper, `- [id] title（direction / source / PDF）`; `get` renders every stored field; `taxonomy` renders the five directions with all 29 sub-category paths.
+
+#### Token effect
+
+The taxonomy block is a fixed cost per call — every direction and sub-category path, regardless of the library's size. A list page is capped at 200 lines; `get` embeds the abstract and notes verbatim, up to their 20,000-character caps each.
+
+#### KV Cache effect
+
+Tool calls and replies join the session transcript, so growth is append-only. A repeated `taxonomy` call re-sends the same fixed block and invalidates the incremental prefix; one call per session is enough, since the taxonomy is immutable at runtime.
+
+## Known Limitations and Deferred Work
+
+- **Single-process SQLite.** The storage backend uses the synchronous `DatabaseSync` driver with no multi-process write protection; one Host process owns the library.
+- **Removing a paper keeps its PDF file.** `removePaper` deletes only the record; the file stays under the PDF root and the migration report never references it.
+- **The panel needs an authenticated page.** Its routes pass the same browser-trust fence as `/api`, so only the Web GUI page (browser or Desktop window) can read them.
+- **`taxonomyRef` is stored as given.** The store does not re-validate the sub-category path; only the panel and the `taxonomy` action know the real list.
