@@ -50,6 +50,8 @@ window.__ModuleLoader__.load({
       'action.reload': '重试',
       'action.clear': '清空',
       'action.pdf': 'PDF',
+      'pdf.mirror': '官方 PDF 地址无响应，已改用 jsDelivr 镜像打开。',
+      'pdf.unreachable': 'PDF 的官方地址与镜像都无法连接，请检查网络后重试。',
       'action.abstract': '摘要',
       'action.less': '收起',
       'action.manage': '管理来源',
@@ -158,6 +160,8 @@ window.__ModuleLoader__.load({
       'action.reload': 'Retry',
       'action.clear': 'Clear',
       'action.pdf': 'PDF',
+      'pdf.mirror': 'The official PDF address did not respond; opened the jsDelivr mirror instead.',
+      'pdf.unreachable': 'Neither the official PDF address nor its mirror answered; check the network and retry.',
       'action.abstract': 'Abstract',
       'action.less': 'Less',
       'action.manage': 'Sources',
@@ -600,11 +604,66 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The CDN counterpart of a raw.githubusercontent.com address. PMLR's
+     * 2026-generation volumes point their PDF control at that host, which some
+     * networks cannot reach; jsDelivr serves the same repository file, so the
+     * reader gets a working second route. Other address forms (older volumes
+     * serve proceedings.mlr.press directly) have no transform.
+     * @param url - the paper's PDF address from the index.
+     * @returns the jsDelivr URL, or null when the address is not raw-style.
+     */
+    function mirrorPdfUrl(url) {
+      const match = /^https:\/\/raw\.githubusercontent\.com\/([^/\s]+)\/([^/\s]+)\/([^/\s]+)\/(\S+)$/.exec(url)
+      return match === null ? null : `https://cdn.jsdelivr.net/gh/${match[1]}/${match[2]}@${match[3]}/${match[4]}`
+    }
+
+    /**
+     * A reachability check, not a download: HEAD with a short timeout so a
+     * blocked or poisoned route fails fast instead of stranding the reader on
+     * an error page.
+     * @param url - the address to probe.
+     * @returns whether the host answered successfully.
+     */
+    async function probePdf(url) {
+      const controller = new AbortController()
+      const timer = setTimeout(() => { controller.abort() }, 3000)
+      try {
+        const response = await fetch(url, { method: 'HEAD', signal: controller.signal })
+        return response.ok
+      } catch {
+        return false
+      } finally {
+        clearTimeout(timer)
+      }
+    }
+
+    /**
+     * Open a paper PDF in a new tab: the official address first, and when it
+     * does not answer, the jsDelivr mirror of a raw-style address.
+     * @param url - the paper's PDF address from the index.
+     * @param t - the locale dictionary.
+     * @param report - receives the fallback explanation when one fires.
+     */
+    async function openPdfWithMirror(url, t, report) {
+      const mirror = mirrorPdfUrl(url)
+      if (await probePdf(url)) {
+        window.open(url, '_blank', 'noopener')
+        return
+      }
+      if (mirror !== null && await probePdf(mirror)) {
+        report(t('pdf.mirror'))
+        window.open(mirror, '_blank', 'noopener')
+        return
+      }
+      report(t('pdf.unreachable'))
+    }
+
+    /**
      * One paper card, shared by the update list and the search results.
      * @param props - the record, copy, expansion state, and the archive controls.
      * @returns the card element.
      */
-    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend }) {
+    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
       const href = typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null
       const pdf = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
       const container = typeof paper.container === 'string' && paper.container.length > 0 ? paper.container : null
@@ -630,16 +689,16 @@ window.__ModuleLoader__.load({
         expanded && abstract.length > 0 ? h('div', { className: 'pw-abstract' }, abstract) : null,
         (pdf !== null || abstract.length > 0 || onSend !== undefined)
           ? h('div', { className: 'pw-actions' },
-            pdf === null ? null : h('a', {
+            pdf === null ? null : h('button', {
+              type: 'button',
               className: 'pw-link-btn',
-              href: pdf,
-              // A download attribute is honoured for same-origin URLs only; the PDF
-              // is served from another host, so this opens it for the browser to save.
-              target: '_blank',
-              rel: 'noreferrer',
+              disabled: pdfBusy === true,
               title: t('action.pdf'),
-              download: '',
-            }, h(IconDownload), t('action.pdf')),
+              onClick: () => onOpenPdf(paper, key),
+            }, pdfBusy === true
+              ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+              : h(IconDownload),
+              t('action.pdf')),
             abstract.length === 0
               ? null
               : h('button', {
@@ -785,6 +844,8 @@ window.__ModuleLoader__.load({
       const [archive, setArchive] = React.useState({})
       /** Per-paper send-to-chat in-flight flag, keyed by paper key. */
       const [sending, setSending] = React.useState({})
+      /** Per-paper PDF open in-flight flag, keyed by paper key. */
+      const [pdfBusy, setPdfBusy] = React.useState({})
       /** The pending-archive queue: `{ phase, data }`. */
       const [pending, setPending] = React.useState({ phase: 'idle' })
       /** Tool name currently running in an agent call, or null. */
@@ -1202,11 +1263,28 @@ window.__ModuleLoader__.load({
         }
       }, [t, sending])
 
+      // The PDF control every card can reach: probe the official address, and
+      // fall back to the CDN mirror when this network cannot reach it.
+      const openPdf = React.useCallback(async (paper, key) => {
+        const url = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
+        if (url === null || pdfBusy[key] === true) return
+        setPdfBusy((previous) => ({ ...previous, [key]: true }))
+        try {
+          await openPdfWithMirror(url, t, (text) => { if (alive.current) setNotice(text) })
+        } finally {
+          if (alive.current) setPdfBusy((previous) => ({ ...previous, [key]: false }))
+        }
+      }, [t, pdfBusy])
+
       // The chat control every card can reach: one click queues the paper as a
       // prompt in the session the composer is showing.
       const sendProps = {
         sending,
         onSend: (paper, key) => { void sendToConversation(paper, key) },
+      }
+      const pdfProps = {
+        pdfBusy,
+        onOpenPdf: openPdf,
       }
 
       const body = view === 'sources'
@@ -1237,9 +1315,9 @@ window.__ModuleLoader__.load({
               : h(SearchResults, {
                 t, search, indexed, sourceTitle, expanded, onToggle: toggleAbstract,
                 onRetry: () => { void submitSearch(search.query) },
-                ...archiveProps, ...sendProps,
+                ...archiveProps, ...sendProps, ...pdfProps,
               })
-            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps })
+            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps, ...pdfProps })
 
       return h('div', { className: 'pw-page' },
         agentBusy === null
@@ -1253,7 +1331,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, panel state, and expansion state.
      * @returns the list element.
      */
-    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend }) {
+    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
       const events = Array.isArray(data.events) ? data.events : []
       if (events.length === 0) {
         const sources = Array.isArray(data.sources) ? data.sources : []
@@ -1286,6 +1364,8 @@ window.__ModuleLoader__.load({
               onAddArchive,
               sending: sending[key] === true,
               onSend,
+              pdfBusy: pdfBusy[key] === true,
+              onOpenPdf,
             })
           })))
     }
@@ -1295,7 +1375,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, search state, and expansion state.
      * @returns the results element, or a status line.
      */
-    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend }) {
+    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
       if (search.phase === 'loading') {
         return h('div', { className: 'pw-status', role: 'status' }, t('action.searching'))
       }
@@ -1337,6 +1417,8 @@ window.__ModuleLoader__.load({
               onAddArchive,
               sending: sending[key] === true,
               onSend,
+              pdfBusy: pdfBusy[key] === true,
+              onOpenPdf,
             })
           })))
     }
@@ -1348,7 +1430,18 @@ window.__ModuleLoader__.load({
      */
     function PendingArchive({ t, pending, onReload, onRemove, onExport }) {
       const [busy, setBusy] = React.useState('')
+      const [pdfBusy, setPdfBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
+
+      const openEntryPdf = async (entry) => {
+        if (pdfBusy === entry.key) return
+        setPdfBusy(entry.key)
+        try {
+          await openPdfWithMirror(entry.pdf, t, (text) => setNotice({ tone: 'note', text }))
+        } finally {
+          setPdfBusy('')
+        }
+      }
 
       const exportMarkdown = async () => {
         setBusy('export')
@@ -1411,9 +1504,16 @@ window.__ModuleLoader__.load({
               : h('ul', { className: 'pw-reasons' },
                 entry.verdict.reasons.map((reason, index) => h('li', { key: index }, reason))),
             h('div', { className: 'pw-actions' },
-              entry.pdf === null ? null : h('a', {
-                className: 'pw-link-btn', href: entry.pdf, target: '_blank', rel: 'noreferrer', download: '',
-              }, h(IconDownload), t('action.pdf')),
+              entry.pdf === null ? null : h('button', {
+                type: 'button',
+                className: 'pw-link-btn',
+                disabled: pdfBusy === entry.key,
+                title: t('action.pdf'),
+                onClick: () => openEntryPdf(entry),
+              }, pdfBusy === entry.key
+                ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                : h(IconDownload),
+                t('action.pdf')),
               h('button', {
                 type: 'button',
                 className: 'pw-link-btn',
