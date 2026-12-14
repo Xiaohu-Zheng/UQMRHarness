@@ -4095,7 +4095,13 @@ importers:
         specifier: workspace:^
         version: link:../../typert/protocol
 
-  packages/extensions/paper-watch: {}
+  packages/extensions/paper-taxonomy: {}
+
+  packages/extensions/paper-watch:
+    dependencies:
+      '@deepseek-ai/dsh-paper-taxonomy':
+        specifier: workspace:^
+        version: link:../paper-taxonomy
 
   packages/extensions/tool-cordis:
     devDependencies:

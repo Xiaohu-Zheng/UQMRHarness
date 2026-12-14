@@ -1,0 +1,15 @@
+{
+  "name": "@deepseek-ai/dsh-paper-taxonomy",
+  "description": "The UQMRLab algorithm taxonomy as one shared source: five research directions, their archiveable sub-categories, and the path lookups and prompt rendering over them",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "taxonomy.js",
+  "exports": {
+    ".": "./taxonomy.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "taxonomy.js"
+  ]
+}
