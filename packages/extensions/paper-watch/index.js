@@ -45,6 +45,7 @@ const ROUTE_ARCHIVE_ANALYSE = '/paper-watch/archive/analyse'
 const ROUTE_ARCHIVE_PENDING = '/paper-watch/archive/pending'
 const ROUTE_ARCHIVE_EXPORT = '/paper-watch/archive/export'
 const ROUTE_ARCHIVE_TAXONOMY = '/paper-watch/archive/taxonomy'
+const ROUTE_EVENTS = '/paper-watch/events'
 
 /** Legacy routes kept so a stale panel keeps working across the upgrade. */
 const ROUTE_LEGACY_STATE = '/pmlr-watch/state.json'
@@ -137,6 +138,33 @@ export function apply(ctx, config) {
   for (const problem of errors) ctx.logger?.warn?.(`paper-watch: configuration problem — ${problem}`)
   if (errors.length > 0) {
     ctx.logger?.warn?.('paper-watch: the invalid source entries above were skipped; the remaining sources still run')
+  }
+
+  // Server-Sent-Events fan-out for the panel: tool executions and mutations
+  // push small notices, and every open panel tab refetches what a notice
+  // names. The stream itself is registered with the routes below.
+  const sseClients = new Set()
+  const broadcast = (event) => {
+    if (sseClients.size === 0) return
+    const frame = `data: ${JSON.stringify(event)}\n\n`
+    for (const res of sseClients) res.write(frame)
+  }
+
+  /**
+   * Wrap one tool execute so the panel sees the agent working: a start notice
+   * when the call begins and a done notice when it settles, whatever the
+   * outcome.
+   * @param tool - the tool name the panel displays.
+   * @param execute - the unwrapped execute.
+   * @returns the wrapped execute.
+   */
+  const withAgentNotice = (tool, execute) => async (args, exec) => {
+    broadcast({ kind: 'agent', tool, phase: 'start' })
+    try {
+      return await execute(args, exec)
+    } finally {
+      broadcast({ kind: 'agent', tool, phase: 'done' })
+    }
   }
 
   /**
@@ -404,7 +432,7 @@ export function apply(ctx, config) {
           return [{ type: 'text', text: String(value) }]
         },
       },
-      async execute(args, exec) {
+      execute: withAgentNotice('paper_updates', async (args, exec) => {
         const object = args !== null && typeof args === 'object' ? args : {}
         const action = String(object.action ?? 'list')
         const requested = Number(object.limit)
@@ -413,6 +441,7 @@ export function apply(ctx, config) {
 
         if (action === 'check') {
           const result = await runSweep(exec.signal)
+          broadcast({ kind: 'state' })
           const { state } = await loadState(file)
           const lines = []
           const fresh = result.sources.filter((entry) => entry.new > 0)
@@ -478,7 +507,7 @@ export function apply(ctx, config) {
           '',
           ...shown.map(eventLine),
         ].join('\n')
-      },
+      }),
     }), 'paper-watch: paper_updates tool')
 
     scoped.effect(() => scoped.tools.register({
@@ -505,7 +534,7 @@ export function apply(ctx, config) {
           return [{ type: 'text', text: String(value) }]
         },
       },
-      async execute(args) {
+      execute: withAgentNotice('paper_search', async (args) => {
         const object = args !== null && typeof args === 'object' ? args : {}
         const query = String(object.query ?? '')
         const limit = Number.isFinite(Number(object.limit)) ? Math.trunc(Number(object.limit)) : 20
@@ -521,6 +550,9 @@ export function apply(ctx, config) {
           container: typeof object.container === 'string' ? object.container.trim() : '',
           since: typeof object.since === 'string' ? object.since.trim() : '',
         })
+        // The panel follows the agent: the notice carries the results so the
+        // search tab can show them without a refetch.
+        broadcast({ kind: 'search', query, indexed, total: result.total, items: result.items })
         if (result.total === 0) {
           return `在已索引的 ${indexed} 篇论文里没有匹配「${query}」的结果。`
             + (query.trim() === '' ? '' : '\n提示：检索要求每个词都出现在标题、作者或摘要中；可减少关键词或改用更通用的词。')
@@ -531,7 +563,7 @@ export function apply(ctx, config) {
           '',
           ...result.items.flatMap((paper) => paperBlock(paper, withAbstract)),
         ].join('\n')
-      },
+      }),
     }), 'paper-watch: paper_search tool')
   })
 
@@ -580,7 +612,7 @@ export function apply(ctx, config) {
           return [{ type: 'text', text: String(value) }]
         },
       },
-      async execute(args) {
+      execute: withAgentNotice('paper_archive', async (args) => {
         const object = args !== null && typeof args === 'object' ? args : {}
         const action = String(object.action ?? '')
         const mode = object.mode === 'offline' ? 'offline' : 'auto'
@@ -632,6 +664,7 @@ export function apply(ctx, config) {
           const key = String(object.key ?? '')
           if (key.length === 0) return '需要提供 key。'
           const { removed, entries } = await removePending(file, key)
+          if (removed) broadcast({ kind: 'pending' })
           return removed ? `已从待归档区移除；剩余 ${entries.length} 条。` : `待归档区没有 key 为 ${key} 的条目。`
         }
 
@@ -686,11 +719,12 @@ export function apply(ctx, config) {
           // case where rewriting an existing entry is what was asked for.
           keepExisting: typeof object.category !== 'string',
         })
+        broadcast({ kind: 'pending' })
         if (kept === true) {
           return `该论文已在待归档区（${entry.category}），未改动原有判定。\n当前共 ${entries.length} 条待归档。`
         }
         return `${added ? '已加入' : '已更新'}待归档区：${category}\n当前共 ${entries.length} 条待归档。`
-      },
+      }),
     }), 'paper-watch: paper_archive tool')
   })
 
@@ -795,6 +829,23 @@ export function apply(ctx, config) {
 
     registerRoute('exact', ROUTE_STATE, stateHandler, 'paper-watch: state route')
     registerRoute('exact', ROUTE_REFRESH, refreshHandler, 'paper-watch: refresh route')
+    // One long-lived stream per open panel tab. The Host pushes notices (agent
+    // tool runs, panel-visible mutations); the panel refetches what a notice
+    // names. Heartbeats keep idle intermediaries from dropping the stream.
+    registerRoute('exact', ROUTE_EVENTS, (req, res) => {
+      res.writeHead(200, {
+        'content-type': 'text/event-stream; charset=utf-8',
+        'cache-control': 'no-store',
+        connection: 'keep-alive',
+      })
+      res.write('retry: 3000\n\n')
+      sseClients.add(res)
+      const heartbeat = setInterval(() => { res.write(': heartbeat\n\n') }, 15_000)
+      req.on('close', () => {
+        clearInterval(heartbeat)
+        sseClients.delete(res)
+      })
+    }, 'paper-watch: events stream')
     registerRoute('exact', ROUTE_SOURCES, async (req, res) => {
       try {
         // GET lists the effective sources plus the raw entries the panel edits;

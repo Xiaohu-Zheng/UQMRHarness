@@ -132,6 +132,7 @@ window.__ModuleLoader__.load({
       'sources.items': '{count} 条',
       'error.auth': '浏览器会话未通过 Host 校验，请刷新页面后重试。',
       'error.partial': '部分请求失败：',
+      'agent.busy': '智能体正在使用论文监测（{tool}）…',
       'a11y.list': '论文列表',
       'a11y.search': '关键词检索',
       'a11y.tabs': '监测与检索',
@@ -239,6 +240,7 @@ window.__ModuleLoader__.load({
       'sources.items': '{count} items',
       'error.auth': 'The browser session did not pass the Host check; reload the page and try again.',
       'error.partial': 'Some requests failed: ',
+      'agent.busy': 'An agent is using paper watch ({tool})…',
       'a11y.list': 'Papers',
       'a11y.search': 'Keyword search',
       'a11y.tabs': 'Watch and search',
@@ -736,8 +738,34 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Apply one Server-Sent-Events notice to the panel.
+     *
+     * The Host pushes small notices when agent tools run or when mutations
+     * happen outside this panel. A notice names what to refetch; a search
+     * notice carries the agent's results so the search tab can show them
+     * without a refetch, and an agent notice toggles the activity line.
+     * @param event - the parsed notice, or unparseable garbage.
+     * @param actions - the panel's refetchers and setters.
+     */
+    function handleStreamEvent(event, actions) {
+      if (event === null || typeof event !== 'object') return
+      if (event.kind === 'state') actions.load()
+      else if (event.kind === 'pending') actions.loadPending()
+      else if (event.kind === 'search') {
+        actions.setSearch({
+          phase: 'ready', query: String(event.query ?? ''),
+          payload: { total: event.total, indexed: event.indexed, items: Array.isArray(event.items) ? event.items : [] },
+        })
+        actions.setView('search')
+      } else if (event.kind === 'agent') {
+        actions.setAgentBusy(event.phase === 'start' ? String(event.tool ?? '') : null)
+      }
+    }
+
+    /**
      * The panel body: status header, search, and the current view.
-     * @param props - composed slot props; `t` is the locale-bound translate.
+     * @param props - composed slot props; `t` is the locale-bound translate and
+     *   `sessions` the sessions service.
      * @returns the page element.
      */
     function PaperWatchBody(props) {
@@ -759,6 +787,8 @@ window.__ModuleLoader__.load({
       const [sending, setSending] = React.useState({})
       /** The pending-archive queue: `{ phase, data }`. */
       const [pending, setPending] = React.useState({ phase: 'idle' })
+      /** Tool name currently running in an agent call, or null. */
+      const [agentBusy, setAgentBusy] = React.useState(null)
       const alive = React.useRef(true)
       const ticket = React.useRef(0)
 
@@ -807,6 +837,19 @@ window.__ModuleLoader__.load({
         ensureStyle()
         alive.current = true
         return () => { alive.current = false }
+      }, [])
+
+      // The Host pushes notices over Server-Sent Events: agent tool runs and
+      // mutations made outside this panel. Heartbeats and reconnection are the
+      // browser's EventSource behaviour; closing on unmount is ours.
+      React.useEffect(() => {
+        const stream = new EventSource(routeUrl('events'))
+        stream.onmessage = (message) => {
+          let event = null
+          try { event = JSON.parse(message.data) } catch { return }
+          handleStreamEvent(event, { load, loadPending, setSearch, setView, setAgentBusy })
+        }
+        return () => { stream.close() }
       }, [])
 
       // Polling, restarted when the cadence changes: a full PMLR sweep reads every
@@ -1198,7 +1241,11 @@ window.__ModuleLoader__.load({
               })
             : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps })
 
-      return h('div', { className: 'pw-page' }, header, h('div', { className: 'pw-body' }, body))
+      return h('div', { className: 'pw-page' },
+        agentBusy === null
+          ? null
+          : h('div', { className: 'pw-status', role: 'status' }, fill(t('agent.busy'), { tool: agentBusy })),
+        header, h('div', { className: 'pw-body' }, body))
     }
 
     /**
@@ -1545,10 +1592,13 @@ window.__ModuleLoader__.load({
 
     return {
       inject: ['locale', 'panels', 'sessions'],
-      // Exposed for the render tests only: the verdict block's own states are what a
+      // Exposed for the tests only: the verdict block's own states are what a
       // browser exercises, and rendering it in isolation proves the confirmation and
       // the refusal notice without reproducing the panel's hook lifecycle.
+      // handleStreamEvent is the SSE notice dispatcher the event tests drive
+      // directly, because the React shim here runs no effects.
       components: { ArchiveVerdict, PaperCard },
+      handleStreamEvent,
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'paper-watch: dictionaries')
         const t = ctx.locale.bind(NS)

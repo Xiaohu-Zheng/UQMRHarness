@@ -180,12 +180,12 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending. */
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending, agentBusy. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
-  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pending = { phase: 'idle' },
+  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pending = { phase: 'idle' }, agentBusy = null,
 }) {
-  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending)
+  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pending, agentBusy)
 }
 
 // 1. loading
@@ -456,6 +456,44 @@ const noSessionButton = findButton(noSessionTree, t('action.send'))
 noSessionButton.props.onClick()
 if (conversationSends.length !== 1) throw new Error('send without an open session reached the conversation')
 console.log('send-to-chat without an open session stays local')
+
+// 17. SSE notices drive the panel: refetches, search switching, agent activity
+const streamLog = []
+const streamActions = {
+  load: () => { streamLog.push('load') },
+  loadPending: () => { streamLog.push('loadPending') },
+  setSearch: (value) => { streamLog.push(['search', value]) },
+  setView: (value) => { streamLog.push(['view', value]) },
+  setAgentBusy: (value) => { streamLog.push(['agent', value]) },
+}
+mod.handleStreamEvent({ kind: 'state' }, streamActions)
+mod.handleStreamEvent({ kind: 'pending' }, streamActions)
+if (streamLog.join(',') !== 'load,loadPending') throw new Error(`state/pending notices refetched wrong (${streamLog})`)
+streamLog.length = 0
+mod.handleStreamEvent({ kind: 'search', query: 'fairness', total: 2, indexed: 828, items: [{ key: 'k1', title: 'X' }] }, streamActions)
+const searchNotice = streamLog.find((entry) => Array.isArray(entry) && entry[0] === 'search')
+if (searchNotice === undefined) throw new Error('search notice did not set the search state')
+if (searchNotice[1].payload.total !== 2 || searchNotice[1].payload.items.length !== 1) throw new Error('search notice lost the payload')
+if (!streamLog.some((entry) => Array.isArray(entry) && entry[0] === 'view' && entry[1] === 'search')) throw new Error('search notice did not switch the tab')
+streamLog.length = 0
+mod.handleStreamEvent({ kind: 'agent', tool: 'paper_search', phase: 'start' }, streamActions)
+if (!streamLog.some((entry) => Array.isArray(entry) && entry[0] === 'agent' && entry[1] === 'paper_search')) throw new Error('agent start notice lost the tool name')
+streamLog.length = 0
+mod.handleStreamEvent({ kind: 'agent', tool: 'paper_search', phase: 'done' }, streamActions)
+if (!streamLog.some((entry) => Array.isArray(entry) && entry[0] === 'agent' && entry[1] === null)) throw new Error('agent done notice did not clear the activity line')
+streamLog.length = 0
+mod.handleStreamEvent({ kind: 'bogus' }, streamActions)
+mod.handleStreamEvent('garbage', streamActions)
+mod.handleStreamEvent(null, streamActions)
+if (streamLog.length !== 0) throw new Error('unknown or malformed notices drove actions')
+console.log('SSE notices refetch, switch to search, and toggle the agent activity line')
+
+// 18. the agent activity line renders while an agent call is in flight
+seed({ state: { phase: 'ready', data: READY }, agentBusy: 'paper_search' })
+const agentLine = JSON.stringify(expand(renderBody()))
+if (!agentLine.includes('paper_search')) throw new Error('agent activity line lost the tool name')
+if (!agentLine.includes(t('agent.busy').replace('{tool}', 'paper_search'))) throw new Error('agent activity copy missing')
+console.log('the agent activity line renders with the running tool')
 
 for (const dispose of cleanups) dispose?.()
 console.log('\nCLIENT HALF OK')
