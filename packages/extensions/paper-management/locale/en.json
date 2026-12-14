@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Paper management",
+    "description": "A personal paper library: add papers manually, or save interesting ones from the paper watch panel (updates, search results, pending-archive entries) with one click. Categories are two-track: free-form direction/algorithm dictionaries on the A track, aligned with the UQMRLab five-direction 29-subcategory taxonomy on the B track. PDFs can be uploaded into the local library with a user-configurable storage root. The paper_library tool lists, adds, searches, and removes papers and manages the dictionaries in conversation. The panel needs an open Session in the Web interface."
+  }
+}

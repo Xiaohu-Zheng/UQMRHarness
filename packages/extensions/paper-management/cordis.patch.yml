@@ -1,0 +1,6 @@
+# The paper library stores its records in the SQLite domain routed by the
+# bundle's storage-domain row; the PDF root defaults under plugin-data and is
+# user-changeable from the panel. See README.md.
+- insert:
+    - id: paper-management
+      name: '@deepseek-ai/dsh-paper-management'

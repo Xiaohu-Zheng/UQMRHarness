@@ -56,10 +56,19 @@
       config:
         root: !!js dshHomePath('storages')
 
+    # The paper-library domain rides SQLite (one sync process, no concurrency
+    # needs); every other domain keeps the JSON backend.
+    - id: storage-sqlite
+      name: '@deepseek-ai/dsh-storage-sqlite'
+      config:
+        path: !!js dshHomePath('storages/paper-management.db')
+
     - id: storage-domain
       name: '@deepseek-ai/dsh-storage-domain'
       config:
         backend: json
+        routes:
+          paper_management: sqlite
 
     - id: message-feedback
       name: '@deepseek-ai/dsh-message-feedback'
@@ -298,6 +307,14 @@
       config:
         intervalMinutes: 1440
         recentVolumes: -1
+
+    # Built-in paper library: the dock panel plus the paper_library model tool
+    # over a SQLite-backed document store; PDF files land under a
+    # user-configurable root (plugin-data default). paper-watch's save button
+    # resolves the `paperLibrary` service lazily, so either row can be absent
+    # without breaking the other.
+    - id: paper-management
+      name: '@deepseek-ai/dsh-paper-management'
 
 # ── the agent plane moves behind agent presets ─────────────────────────────
 #
