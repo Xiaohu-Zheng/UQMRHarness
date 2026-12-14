@@ -120,7 +120,7 @@ const renderBody = () => {
 if (typeof renderBody() !== 'object' || renderBody() === null) throw new Error('missing body element')
 
 const t = context.locale.bind('paperWatch')
-for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent', 'pending.planButton', 'pending.viewPlan', 'pending.executeButton', 'pending.planMissing']) {
+for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent', 'pending.planButton', 'pending.viewPlan', 'pending.executeButton', 'pending.planMissing', 'library.add', 'library.saved', 'library.unavailable', 'library.dupTitle', 'library.stillAdd']) {
   if (t(key).startsWith('«')) throw new Error(`missing dictionary key ${key}`)
 }
 console.log('dictionary namespaces:', Object.keys(dictionaries).join(','))
@@ -186,12 +186,12 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, savingLib, libDup, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
-  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pdfBusy = {}, pending = { phase: 'idle' }, agentBusy = null,
+  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pdfBusy = {}, savingLib = {}, libDup = {}, pending = { phase: 'idle' }, agentBusy = null,
 }) {
-  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, pending, agentBusy)
+  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, savingLib, libDup, pending, agentBusy)
 }
 
 // 1. loading
@@ -642,6 +642,121 @@ try {
 } finally {
   globalThis.fetch = realFetch
   globalThis.window = realWindow
+}
+
+// 22. the add-to-library control posts the bridge route and reports success
+const saveCalls = []
+const saveFetch = globalThis.fetch
+globalThis.fetch = async (url, init) => {
+  saveCalls.push({
+    url: String(url),
+    method: init?.method,
+    body: typeof init?.body === 'string' ? JSON.parse(init.body) : null,
+  })
+  return { ok: true, status: 200, json: async () => ({ status: 'added', paper: { id: 'pm-1', title: 'FairCert' } }) }
+}
+try {
+  seed({ state: { phase: 'ready', data: READY } })
+  const saveTree = expand(renderBody())
+  const saveButton = findButton(saveTree, t('library.add'))
+  if (saveButton === undefined) throw new Error('add-to-library button missing from the card')
+  await saveButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  if (saveCalls.length !== 1) throw new Error(`library save did not post (${saveCalls.length})`)
+  if (!saveCalls[0].url.includes('library/save')) throw new Error(`library save missed the bridge route (${saveCalls[0].url})`)
+  if (saveCalls[0].method !== 'POST') throw new Error('library save must be a POST')
+  if (saveCalls[0].body.paper.title !== 'FairCert') throw new Error('library save lost the title')
+  if (saveCalls[0].body.paper.source !== 'monitor') throw new Error('library save lost the monitor source')
+  if (saveCalls[0].body.paper.sourceRef !== `watch:${PAPER.id}`) throw new Error(`library save lost the sourceRef (${saveCalls[0].body.paper.sourceRef})`)
+  if (saveCalls[0].body.paper.authors.length !== 1 || saveCalls[0].body.paper.authors[0] !== 'Md Fahim Sikder') throw new Error('library save lost the authors')
+  if (saveCalls[0].body.force !== false) throw new Error('first save must not force')
+  console.log('add-to-library posts the bridge route with the card record')
+
+  // 23. a plain-string notice renders through the shared notice line
+  seed({ state: { phase: 'ready', data: READY }, notice: t('library.saved') })
+  const noticeText = JSON.stringify(expand(renderBody()))
+  if (!noticeText.includes(t('library.saved'))) throw new Error('string notice did not render')
+  console.log('a string notice renders through the shared notice line')
+
+  // 24. a duplicate marker renders with the still-add escape, and the escape
+  // replays the held request with the force flag
+  seed({
+    state: { phase: 'ready', data: READY },
+    libDup: {
+      [PAPER.id]: {
+        result: { status: 'duplicated', field: 'title', existing: { id: 'pm-9', title: 'FairCert (stored)' } },
+        paper: PAPER,
+        extras: { source: 'monitor' },
+      },
+    },
+  })
+  const dupTree = expand(renderBody())
+  const dupText = JSON.stringify(dupTree)
+  if (!dupText.includes(t('library.dupTitle'))) throw new Error('duplicate reason missing')
+  if (!dupText.includes('FairCert (stored)')) throw new Error('duplicate existing title missing')
+  const stillButton = findButton(dupTree, t('library.stillAdd'))
+  if (stillButton === undefined) throw new Error('still-add escape missing')
+  if (findButton(dupTree, t('library.dismiss')) === undefined) throw new Error('dismiss control missing')
+  await stillButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  const forced = saveCalls[saveCalls.length - 1]
+  if (saveCalls.length !== 2) throw new Error(`still-add did not replay the save (${saveCalls.length})`)
+  if (forced.body.force !== true) throw new Error('still-add replay lost the force flag')
+  if (forced.body.paper.title !== 'FairCert') throw new Error('still-add replay lost the paper')
+  console.log('the duplicate marker renders with an escape that replays with force')
+
+  // 25. the pending entry saves with its source and the archive verdict prefill
+  seed({
+    state: { phase: 'ready', data: READY },
+    view: 'pending',
+    pending: {
+      phase: 'ready',
+      data: {
+        count: 1,
+        entries: [{
+          key: 'pmlr\u0000v306/lin26b',
+          title: 'Empirical Gaussian Processes',
+          authors: 'Lin, J. A. et al.',
+          url: 'https://proceedings.mlr.press/v306/lin26b.html',
+          pdf: 'https://example.org/lin26b.pdf',
+          container: 'ICML 2025',
+          publishedAt: '2025-07-01',
+          category: 'multiscale_modeling/surrogate_modeling',
+          note: null,
+          verdict: {
+            method: 'model', worthArchiving: true, confidence: 0.86,
+            primary: 'multiscale_modeling/surrogate_modeling', secondary: [],
+            reasons: ['提出了一种可扩展的高斯过程代理模型。'], keywords: ['gaussian process'],
+          },
+        }],
+      },
+    },
+  })
+  const pendingSaveTree = expand(renderBody())
+  const pendingSaveButton = findButton(pendingSaveTree, t('library.add'))
+  if (pendingSaveButton === undefined) throw new Error('pending add-to-library button missing')
+  await pendingSaveButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  const pendingCall = saveCalls[saveCalls.length - 1]
+  if (saveCalls.length !== 3) throw new Error(`pending save did not post (${saveCalls.length})`)
+  if (pendingCall.body.paper.source !== 'pending') throw new Error('pending save lost the pending source')
+  if (pendingCall.body.paper.taxonomyRef !== 'multiscale_modeling/surrogate_modeling') throw new Error('pending save lost the taxonomy prefill')
+  if (!pendingCall.body.paper.notes.includes('高斯过程')) throw new Error('pending save lost the verdict notes')
+  if (pendingCall.body.paper.sourceRef !== 'watch:pmlr\u0000v306/lin26b') throw new Error('pending save lost its sourceRef')
+  console.log('the pending entry saves with its source and the verdict prefill')
+
+  // 26. a missing library service fails loudly with the semantic copy
+  globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({ error: 'library-unavailable' }) })
+  seed({ state: { phase: 'ready', data: READY } })
+  const missingButton = findButton(expand(renderBody()), t('library.add'))
+  await missingButton.props.onClick()
+  await new Promise((resolve) => setImmediate(resolve))
+  seed({ state: { phase: 'ready', data: READY }, notice: t('library.unavailable') })
+  const missingText = JSON.stringify(expand(renderBody()))
+  if (!missingText.includes(t('library.unavailable'))) throw new Error('unavailable notice did not render')
+  console.log('a missing library service renders the semantic notice')
+} finally {
+  globalThis.fetch = saveFetch
 }
 
 for (const dispose of cleanups) dispose?.()

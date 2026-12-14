@@ -49,6 +49,8 @@ const ROUTE_ARCHIVE_PLAN = '/paper-watch/archive/plan'
 const ROUTE_ARCHIVE_EXPORT = '/paper-watch/archive/export'
 const ROUTE_ARCHIVE_TAXONOMY = '/paper-watch/archive/taxonomy'
 const ROUTE_EVENTS = '/paper-watch/events'
+/** The consumer bridge into the paper-management library. */
+const ROUTE_LIBRARY_SAVE = '/paper-watch/library/save'
 
 /** Legacy routes kept so a stale panel keeps working across the upgrade. */
 const ROUTE_LEGACY_STATE = '/pmlr-watch/state.json'
@@ -1265,6 +1267,42 @@ export function apply(ctx, config) {
     // Legacy paths: an already-open page keeps working until it is reloaded.
     registerRoute('exact', ROUTE_LEGACY_STATE, stateHandler, 'paper-watch: legacy state route')
     registerRoute('exact', ROUTE_LEGACY_REFRESH, refreshHandler, 'paper-watch: legacy refresh route')
+
+    // The consumer side of the paperLibrary seam: save one paper into the
+    // paper-management library. The service resolves lazily here (never a
+    // declarative inject), so this plugin keeps working when paper-management
+    // is not assembled at all — that case is a 503 with a reason, never a
+    // bare 404 and never a silent no-op. A duplicate is the service's own
+    // structured marker, passed through for the panel to render with an
+    // explicit still-add escape.
+    registerRoute('exact', ROUTE_LIBRARY_SAVE, async (req, res) => {
+      if (req.method !== 'POST') {
+        sendJson(res, 405, { error: 'method-not-allowed' })
+        return
+      }
+      try {
+        const body = await readJsonBody(req)
+        if (body.error !== undefined) {
+          sendJson(res, 400, { error: body.error })
+          return
+        }
+        const value = body.value !== null && typeof body.value === 'object' ? body.value : {}
+        const library = lookup('paperLibrary')
+        if (library === null || typeof library.addPaper !== 'function') {
+          sendJson(res, 503, { error: 'library-unavailable' })
+          return
+        }
+        const paperInput = value.paper !== null && typeof value.paper === 'object' ? value.paper : {}
+        const result = await library.addPaper(paperInput, { force: value.force === true })
+        if (result.error !== undefined) {
+          sendJson(res, 400, { error: result.error })
+          return
+        }
+        sendJson(res, 200, result)
+      } catch (error) {
+        sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })
+      }
+    }, 'paper-watch: library save route')
   })
 }
 

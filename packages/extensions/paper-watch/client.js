@@ -99,6 +99,16 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': '作者',
       'send.fieldAbstract': '摘要',
       'send.fieldLink': '链接',
+      'library.add': '加入文献库',
+      'library.adding': '加入中…',
+      'library.saved': '已加入文献库',
+      'library.unavailable': '文献库服务不可用：paper-management 插件未装配。',
+      'library.dupTitle': '文献库中已有同名论文',
+      'library.dupSourceRef': '文献库中已有同来源记录',
+      'library.existing': '已有',
+      'library.stillAdd': '仍要添加',
+      'library.dismiss': '忽略',
+      'library.failed': '加入文献库失败',
       'pending.lead': '请为这篇论文制定复现归档方案。第一步（不可跳过）：全面查看并分析论文 PDF 原文，弄清算法原理、算例数据集与实验设置。第二步：制作详细的 Markdown 复现归档方案，内容包括算法分析、复现步骤、数据集获取或模拟方式、复现结果与论文（或原代码）结果的对比标准、目标归档子类别、计划产出的文件清单。第三步：把方案保存到当前工作区根目录 ArchReproPlan 文件夹（不存在则创建）下的指定方案文件。方案经审定后才会执行五步归档流程，本任务只产出方案文件，不要开始复现或归档。',
       'pending.fieldCategory': '归档子类别',
       'pending.fieldVerdict': '归档结论',
@@ -236,6 +246,16 @@ window.__ModuleLoader__.load({
       'send.fieldAuthors': 'Authors',
       'send.fieldAbstract': 'Abstract',
       'send.fieldLink': 'Link',
+      'library.add': 'Add to library',
+      'library.adding': 'Adding…',
+      'library.saved': 'Added to the library',
+      'library.unavailable': 'The library service is unavailable: the paper-management plugin is not assembled.',
+      'library.dupTitle': 'A paper with the same title is already in the library',
+      'library.dupSourceRef': 'A record from the same source is already in the library',
+      'library.existing': 'Existing:',
+      'library.stillAdd': 'Add anyway',
+      'library.dismiss': 'Dismiss',
+      'library.failed': 'Failed to add to the library',
       'pending.lead': 'Draft a reproduction-and-archive plan for this paper. Step 1 (must not be skipped): read and analyse the paper PDF in full — the algorithm, its evaluation datasets, and the experimental setup. Step 2: write a detailed Markdown plan covering the algorithm analysis, the reproduction steps, how to obtain or simulate the datasets, the comparison standard against the paper (or the original code) results, the target archive sub-category, and the files to produce. Step 3: save the plan as the named file under the ArchReproPlan folder at the workspace root (create the folder when absent). The five-step archive flow runs only after the plan is approved; this task only produces the plan file, so do not start reproducing or archiving.',
       'pending.fieldCategory': 'Archive sub-category',
       'pending.fieldVerdict': 'Archive verdict',
@@ -753,7 +773,7 @@ window.__ModuleLoader__.load({
      * @param props - the record, copy, expansion state, and the archive controls.
      * @returns the card element.
      */
-    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
+    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const href = typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null
       const pdf = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
       const container = typeof paper.container === 'string' && paper.container.length > 0 ? paper.container : null
@@ -761,6 +781,7 @@ window.__ModuleLoader__.load({
       const pages = typeof paper.pages === 'string' && paper.pages.length > 0 ? paper.pages : null
       const abstract = typeof paper.abstract === 'string' ? paper.abstract : ''
       const key = String(paper.key ?? paper.id ?? paper.title)
+      const dupEntry = libDup === undefined || libDup === null ? null : libDup[key]
       return h('li', { className: 'pw-card' },
         h('div', { className: 'pw-chip-row' },
           container === null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: container }, container),
@@ -777,7 +798,7 @@ window.__ModuleLoader__.load({
           ? h('div', { className: 'pw-authors' }, paper.authors)
           : null,
         expanded && abstract.length > 0 ? h('div', { className: 'pw-abstract' }, abstract) : null,
-        (pdf !== null || abstract.length > 0 || onSend !== undefined)
+        (pdf !== null || abstract.length > 0 || onSend !== undefined || onSaveLibrary !== undefined)
           ? h('div', { className: 'pw-actions' },
             pdf === null ? null : h('button', {
               type: 'button',
@@ -819,8 +840,27 @@ window.__ModuleLoader__.load({
               }, sending === true
                 ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                 : h(IconChat),
-              sending === true ? t('action.sending') : t('action.send')))
+              sending === true ? t('action.sending') : t('action.send')),
+            onSaveLibrary === undefined
+              ? null
+              : h('button', {
+                type: 'button',
+                className: 'pw-link-btn',
+                disabled: savingLib === true,
+                onClick: () => onSaveLibrary(paper, key),
+                title: t('library.add'),
+              }, savingLib === true
+                ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                : h(IconLibrary),
+              savingLib === true ? t('library.adding') : t('library.add')))
           : null,
+        dupEntry === undefined || dupEntry === null
+          ? null
+          : h(LibraryDuplicate, {
+            t, dup: dupEntry,
+            onDismiss: () => onDismissDup(key),
+            onForce: () => onForceSave(key),
+          }),
         archive === undefined || archive === null ? null : h(ArchiveVerdict, {
           // `key` is React's own reserved prop and never reaches the component, so the
           // paper identity travels as `paperKey`. Passing it as `key` made every click
@@ -887,6 +927,29 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The duplicate notice under one card: the service's structured marker
+     * rendered with an explicit still-add escape, so a repeat is a decision,
+     * never a silent drop.
+     * @param props - copy, the saved duplicate entry, and the two actions.
+     * @returns the notice element.
+     */
+    function LibraryDuplicate({ t, dup, onDismiss, onForce }) {
+      const result = dup.result ?? {}
+      const reason = result.field === 'sourceRef' ? t('library.dupSourceRef') : t('library.dupTitle')
+      const existing = result.existing ?? {}
+      const existingTitle = typeof existing.title === 'string' ? existing.title : ''
+      return h('div', { className: 'pw-archive' },
+        h('div', { className: 'pw-notice pw-notice-note' },
+          existingTitle.length > 0
+            ? `${reason}：${t('library.existing')}《${existingTitle}》（id: ${String(existing.id ?? '')}）`
+            : reason),
+        h('div', { className: 'pw-actions pw-actions-flush' },
+          h('button', { type: 'button', className: 'pw-btn', onClick: onForce },
+            h(IconLibrary), t('library.stillAdd')),
+          h('button', { type: 'button', className: 'pw-link-btn', onClick: onDismiss }, t('library.dismiss'))))
+    }
+
+    /**
      * Apply one Server-Sent-Events notice to the panel.
      *
      * The Host pushes small notices when agent tools run or when mutations
@@ -936,6 +999,10 @@ window.__ModuleLoader__.load({
       const [sending, setSending] = React.useState({})
       /** Per-paper PDF open in-flight flag, keyed by paper key. */
       const [pdfBusy, setPdfBusy] = React.useState({})
+      /** Per-paper library-save in-flight flag, keyed by paper key. */
+      const [savingLib, setSavingLib] = React.useState({})
+      /** Per-paper duplicate marker from the library service, keyed by paper key. */
+      const [libDup, setLibDup] = React.useState({})
       /** The pending-archive queue: `{ phase, data }`. */
       const [pending, setPending] = React.useState({ phase: 'idle' })
       /** Tool name currently running in an agent call, or null. */
@@ -1177,6 +1244,77 @@ window.__ModuleLoader__.load({
         }
       }, [t, pdfBusy])
 
+      /** Clear one card's duplicate notice without saving. */
+      const dismissLibDup = React.useCallback((key) => {
+        setLibDup((previous) => ({ ...previous, [key]: null }))
+      }, [])
+
+      /**
+       * Save one paper into the paper-management library through the consumer
+       * bridge. The three outcomes get distinct treatment: a success notice,
+       * the service's structured duplicate marker (held on the card with an
+       * explicit still-add escape), and a semantic line when the library
+       * plugin is not assembled at all.
+       * @param paper - the card or entry record.
+       * @param key - the card or entry key; it also feeds the sourceRef, so a
+       *   repeat click on the same card meets its own earlier save.
+       * @param extras - `{ source, fields }` describing where the request came
+       *   from; `fields` pre-fills library columns, as the pending tab does.
+       * @param force - set by the still-add escape to skip the duplicate check.
+       */
+      const saveToLibrary = React.useCallback(async (paper, key, extras = {}, force = false) => {
+        if (savingLib[key] === true) return
+        const authors = typeof paper.authors === 'string' && paper.authors.length > 0
+          ? paper.authors.split(/[,;，；]/).map((name) => name.trim()).filter((name) => name.length > 0)
+          : []
+        const link = typeof paper.url === 'string' && paper.url.length > 0
+          ? paper.url
+          : (typeof paper.pdf === 'string' ? paper.pdf : '')
+        setSavingLib((previous) => ({ ...previous, [key]: true }))
+        try {
+          const result = await requestJson(routeUrl('library/save'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+              force,
+              paper: {
+                title: typeof paper.title === 'string' ? paper.title : '',
+                link,
+                abstract: typeof paper.abstract === 'string' ? paper.abstract : '',
+                authors,
+                source: typeof extras.source === 'string' && extras.source.length > 0 ? extras.source : 'monitor',
+                sourceRef: `watch:${key}`,
+                ...(extras.fields ?? {}),
+              },
+            }),
+          })
+          if (!alive.current) return
+          if (result.status === 'duplicated') {
+            setLibDup((previous) => ({ ...previous, [key]: { result, paper, extras } }))
+            return
+          }
+          setLibDup((previous) => ({ ...previous, [key]: null }))
+          setNotice(t('library.saved'))
+        } catch (error) {
+          if (!alive.current) return
+          if (Number(error?.status) === 503 || error?.message === 'library-unavailable') {
+            setNotice(t('library.unavailable'))
+            return
+          }
+          setNotice(`${t('library.failed')}：${String(error?.message ?? error)}`)
+        } finally {
+          if (alive.current) setSavingLib((previous) => ({ ...previous, [key]: false }))
+        }
+      }, [t, savingLib])
+
+      /** The still-add escape: replay the held request with the force flag. */
+      const forceSave = React.useCallback((key) => {
+        const entry = libDup[key]
+        if (entry === undefined || entry === null) return
+        setLibDup((previous) => ({ ...previous, [key]: null }))
+        void saveToLibrary(entry.paper, key, entry.extras, true)
+      }, [libDup, saveToLibrary])
+
       /** The current session's conversation and workspace root, or the reason one is unavailable. */
       const openPendingChat = () => {
         const snapshot = props.sessions.list.getSnapshot()
@@ -1333,6 +1471,10 @@ window.__ModuleLoader__.load({
         ? (typeof data.lastError === 'string' && data.lastError.length > 0 ? data.lastError : null)
         : null
       const sourceTitle = (id) => configured.find((source) => source.id === id)?.title ?? id
+      // The notice state carries both shapes: plain strings set by the click
+      // handlers and `{ tone, text }` objects set by the pending tab. Normalise
+      // once here so every outcome renders with the right tone and text.
+      const shownNotice = typeof notice === 'string' ? { tone: 'note', text: notice } : notice
 
       const header = h('div', { className: 'pw-head' },
         h('div', { className: 'pw-title-row' },
@@ -1410,9 +1552,9 @@ window.__ModuleLoader__.load({
         notice === null
           ? null
           : h('div', {
-            className: `pw-notice ${notice.tone === 'error' ? 'pw-notice-error' : 'pw-notice-note'}`,
-            ...(notice.tone === 'error' ? { role: 'alert' } : { role: 'status' }),
-          }, notice.text),
+            className: `pw-notice ${shownNotice.tone === 'error' ? 'pw-notice-error' : 'pw-notice-note'}`,
+            ...(shownNotice.tone === 'error' ? { role: 'alert' } : { role: 'status' }),
+          }, shownNotice.text),
         partial === null ? null : h('div', { className: 'pw-notice pw-notice-error', role: 'alert' }, partial),
         errorText === null ? null : h('div', { className: 'pw-notice pw-notice-error' }, `${t('status.error')}: ${errorText}`),
         view === 'search'
@@ -1500,6 +1642,16 @@ window.__ModuleLoader__.load({
         pdfBusy,
         onOpenPdf: openPdf,
       }
+      // The library control every card can reach: the save goes through the
+      // paper-watch bridge route, the source label follows the view, and the
+      // panel stays functional whether or not paper-management is assembled.
+      const libProps = (source) => ({
+        savingLib,
+        onSaveLibrary: (paper, key) => { void saveToLibrary(paper, key, { source }) },
+        libDup,
+        onDismissDup: dismissLibDup,
+        onForceSave: forceSave,
+      })
 
       const body = view === 'sources'
         ? h(SourceManager, { t, sources, onReload: loadSources, onReset: resetSources, writeSources })
@@ -1521,6 +1673,21 @@ window.__ModuleLoader__.load({
             onExecute: sendExecuteTask,
             onEditPlan: sendPlanEditTask,
             sessions: props.sessions,
+            savingLib,
+            onSaveLibrary: (entry) => {
+              void saveToLibrary(entry, entry.key, {
+                source: 'pending',
+                // The archive verdict pre-fills the library columns: the
+                // taxonomy path is the B-track ref, the reasons become notes.
+                fields: {
+                  taxonomyRef: typeof entry.category === 'string' ? entry.category : '',
+                  notes: Array.isArray(entry.verdict?.reasons) ? entry.verdict.reasons.join(' ') : '',
+                },
+              })
+            },
+            libDup,
+            onDismissDup: dismissLibDup,
+            onForceSave: forceSave,
           })
           : view === 'search'
             ? search === null
@@ -1533,9 +1700,9 @@ window.__ModuleLoader__.load({
               : h(SearchResults, {
                 t, search, indexed, sourceTitle, expanded, onToggle: toggleAbstract,
                 onRetry: () => { void submitSearch(search.query) },
-                ...archiveProps, ...sendProps, ...pdfProps,
+                ...archiveProps, ...sendProps, ...pdfProps, ...libProps('search'),
               })
-            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps, ...pdfProps })
+            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps, ...pdfProps, ...libProps('monitor') })
 
       return h('div', { className: 'pw-page' },
         agentBusy === null
@@ -1549,7 +1716,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, panel state, and expansion state.
      * @returns the list element.
      */
-    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
+    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const events = Array.isArray(data.events) ? data.events : []
       if (events.length === 0) {
         const sources = Array.isArray(data.sources) ? data.sources : []
@@ -1584,6 +1751,11 @@ window.__ModuleLoader__.load({
               onSend,
               pdfBusy: pdfBusy[key] === true,
               onOpenPdf,
+              savingLib: savingLib[key] === true,
+              onSaveLibrary,
+              libDup,
+              onDismissDup,
+              onForceSave,
             })
           })))
     }
@@ -1593,7 +1765,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, search state, and expansion state.
      * @returns the results element, or a status line.
      */
-    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf }) {
+    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, pdfBusy, onOpenPdf, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       if (search.phase === 'loading') {
         return h('div', { className: 'pw-status', role: 'status' }, t('action.searching'))
       }
@@ -1637,6 +1809,11 @@ window.__ModuleLoader__.load({
               onSend,
               pdfBusy: pdfBusy[key] === true,
               onOpenPdf,
+              savingLib: savingLib[key] === true,
+              onSaveLibrary,
+              libDup,
+              onDismissDup,
+              onForceSave,
             })
           })))
     }
@@ -1646,7 +1823,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, the queue, and the remove/export handlers.
      * @returns the view element.
      */
-    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions }) {
+    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const [busy, setBusy] = React.useState('')
       const [pdfBusy, setPdfBusy] = React.useState('')
       const [sendBusy, setSendBusy] = React.useState('')
@@ -1868,6 +2045,18 @@ window.__ModuleLoader__.load({
                     ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                     : h(IconChat),
                   t('pending.executeButton')),
+              onSaveLibrary === undefined
+                ? null
+                : h('button', {
+                  type: 'button',
+                  className: 'pw-link-btn',
+                  disabled: savingLib?.[entry.key] === true,
+                  title: t('library.add'),
+                  onClick: () => { void onSaveLibrary(entry) },
+                }, savingLib?.[entry.key] === true
+                  ? h('span', { className: 'pw-spin', 'aria-hidden': true })
+                  : h(IconLibrary),
+                savingLib?.[entry.key] === true ? t('library.adding') : t('library.add')),
               h('button', {
                 type: 'button',
                 className: 'pw-link-btn',
@@ -1877,6 +2066,13 @@ window.__ModuleLoader__.load({
                   void Promise.resolve(onRemove(entry.key)).finally(() => setBusy(''))
                 },
               }, t('archive.remove')),
+            libDup?.[entry.key] == null
+              ? null
+              : h(LibraryDuplicate, {
+                t, dup: libDup[entry.key],
+                onDismiss: () => onDismissDup(entry.key),
+                onForce: () => onForceSave(entry.key),
+              }),
             planView !== null && planView.entry.key === entry.key
               ? h('div', { className: 'pw-plan' },
                 h('div', { className: 'pw-actions' },
@@ -2048,6 +2244,18 @@ window.__ModuleLoader__.load({
       },
       h('path', {
         d: 'M2.5 3.5h11v7h-5.6l-3.2 2.6V10.5H2.5z',
+        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linejoin': 'round',
+      }))
+    }
+
+    /** Open-book glyph for the add-to-library card action. */
+    function IconLibrary() {
+      return h('svg', {
+        viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false',
+        style: { display: 'block' },
+      },
+      h('path', {
+        d: 'M2.75 2.5h5.75v11H3.75a1 1 0 0 1-1-1zM8.5 2.5h5.75v10a1 1 0 0 1-1 1H8.5z',
         fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linejoin': 'round',
       }))
     }
