@@ -337,9 +337,9 @@ window.__ModuleLoader__.load({
 .pm-form input:focus, .pm-form select:focus, .pm-form textarea:focus { border-color: var(--dsw-alias-state-business-primary); }
 .pm-form textarea { resize: vertical; min-height: 60px; }
 .pm-form input::placeholder, .pm-form textarea::placeholder { color: var(--dsw-alias-label-dimmed); }
-.pm-direction-line { display: flex; gap: 6px; }
-.pm-direction-line > input { flex: 1 1 auto; min-width: 0; }
-.pm-direction-toggle { align-self: stretch; font-size: 10px; padding: 0 9px; }
+.pm-direction-line { position: relative; }
+.pm-direction-line > input { width: 100%; padding-right: 30px; }
+.pm-direction-toggle { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); }
 .pm-form-actions { display: flex; align-items: center; gap: 8px; }
 .pm-dup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-left: 2px solid var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-lg); }
 .pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
@@ -576,6 +576,20 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The select-style chevron for the direction tree toggle; flips when
+     * the picker is open.
+     */
+    function IconDirectionChevron({ up }) {
+      return h('svg', {
+        viewBox: '0 0 8 8', width: 8, height: 8, 'aria-hidden': true,
+        style: up ? { transform: 'rotate(180deg)' } : undefined,
+      }, h('path', {
+        d: 'M1.6 3l2.4 2.4L6.4 3',
+        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
+      }))
+    }
+
+    /**
      * The 我的文献 tree as a single-choice picker for the form's direction
      * field. Choosing a node fills the field with the node's name — saving
      * attaches the paper to the same-named tree category — and collapses via
@@ -676,10 +690,10 @@ window.__ModuleLoader__.load({
               placeholder: directionOptions.length > 0 ? directionOptions[0] : '',
             }),
             h('button', {
-              type: 'button', className: 'pm-btn pm-direction-toggle', title: t('form.directionTree'),
+              type: 'button', className: 'pm-icon-btn pm-direction-toggle', title: t('form.directionTree'),
               'aria-expanded': directionTreeOpen, disabled: treeNodes === null,
               onClick: () => setDirectionTreeOpen((open) => !open),
-            }, directionTreeOpen ? '▴' : '▾')),
+            }, h(IconDirectionChevron, { up: directionTreeOpen }))),
           directionTreeOpen && treeNodes !== null
             ? h(DirectionPickTree, { t, nodes: treeNodes.mine ?? [], draft, setDraft, onPick: () => setDirectionTreeOpen(false) })
             : null,

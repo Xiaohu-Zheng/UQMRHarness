@@ -249,7 +249,7 @@ assertClasses(found, 'dup', ['pm-dup', 'pm-dup-title', 'pm-dup-existing', 'pm-du
 // Hook order (see above): the form's draft state takes the 17th slot (left
 // empty so it uses its initial), the picker's open flag the 18th.
 found = renderView({ view: { name: 'add' }, trees: treesReady })
-if (!found.text.includes('▾')) throw new Error('direction tree toggle missing')
+if (!found.classes.includes('pm-direction-toggle')) throw new Error('direction tree toggle missing')
 if (found.classes.includes('pm-direction-tree')) throw new Error('collapsed direction tree must not render')
 const openScript = [
   { name: 'add' }, ready, { phase: 'ready', data: { total: 1, papers: [paper()] } },
@@ -261,7 +261,7 @@ const openScript = [
 found = { classes: [], text: [] }
 collect(renderBody(openScript), found)
 if (!found.classes.includes('pm-direction-tree')) throw new Error('expanded direction tree missing container')
-if (!found.text.includes('▴')) throw new Error('expanded direction tree toggle state missing')
+if (!found.classes.includes('pm-direction-toggle')) throw new Error('expanded direction tree toggle missing')
 if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('expanded direction tree missing nodes')
 
 // The nav glyph expands to an svg element.
