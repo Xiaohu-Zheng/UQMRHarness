@@ -2,20 +2,26 @@
 
 English | [中文](README.zh.md)
 
-A personal paper library: every paper is one JSON record in the `paper_management` SQLite domain, categorized on two tracks, with its PDF stored locally. The plugin ships the `paperLibrary` service, the `paper_library` model tool, and a right-Sidebar panel; the paper-watch panel saves interesting papers into the same service.
+A personal paper library: every paper is one JSON record in the `paper_management` SQLite domain, categorized on two annotation tracks and two persistent category trees, with its PDF stored locally. The plugin ships the `paperLibrary` service, the `paper_library` model tool, and a right-Sidebar panel; the paper-watch panel saves interesting papers into the same service.
 
 ## The library record
 
-One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
+One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `categoryIds`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
 
-The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction` or `algorithm`. Writing a paper with a `direction` or `algorithmName` adds the matching dictionary entry automatically.
+The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction` or `algorithm`. Writing a paper with a `direction` or `algorithmName` adds the matching dictionary entry automatically. The third table, `categories`, holds the two category trees under `category:<id>`.
 
 ## Two-track categories
 
-- **A track — free dictionaries.** `direction` and `algorithmName` are plain strings backed by the editable dictionary, so the library can carry any category scheme a user already has (imported libraries arrive this way).
-- **B track — the UQMRLab taxonomy.** `taxonomyRef` is a sub-category path from the shared `@deepseek-ai/dsh-paper-taxonomy` package (five directions, 29 sub-categories), served verbatim by the `/paper-management/taxonomy` route and browsable in the panel's 分类 tab.
+- **A track — free dictionaries.** `direction` and `algorithmName` are plain strings backed by a dictionary that fills itself in as papers arrive, so the library can carry any category scheme a user already has (imported libraries arrive this way).
+- **B track — the UQMRLab taxonomy.** `taxonomyRef` is a sub-category path from the shared `@deepseek-ai/dsh-paper-taxonomy` package (five directions, 29 sub-categories), served verbatim by the `/paper-management/taxonomy` route; the UQMR文献 tree's seeded nodes carry the same vocabulary.
 
 The two tracks are independent: a record may carry either, both, or neither. A `taxonomyRef` is stored as given — the panel picks from the real taxonomy, but the store does not re-validate the path.
+
+## Category trees
+
+Every paper can also attach to any number of nodes across two persistent trees — the `categoryIds` field (at most 200 per paper). **我的文献** is free-form; **UQMR文献** is seeded on first open with the taxonomy's five directions and 29 sub-categories, so its names are the B-track vocabulary. Trees grow to 8 levels; the tree routes create nodes, rename and move them (same tree, cycle- and depth-checked), and remove a node together with its subtree — the removal detaches exactly those attachments, so the papers fall into the tree's 未分类 row.
+
+Saving a paper derives its initial attachments by exact name: a `taxonomyRef` matches the seeded UQMR node carrying that path, and a `direction` matches a same-named 我的文献 node — an `algorithmName` then matches a same-named node inside that direction's subtree. Nothing is created automatically — a paper matching nothing stays uncategorized, and the paper form then attaches it to any set of nodes by saving the full `categoryIds` list. The panel reads one tree as a snapshot (`GET /paper-management/tree?which=mine|uqmr`) with per-node direct-mount counts, lists a subtree's or the uncategorized papers through the papers route's `category`/`uncategorized` filters, and `/paper-management/paper-category` attaches or detaches one node at a time.
 
 ## Duplicate handling
 
@@ -30,7 +36,7 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 
 ## Where to use it
 
-- **Right-Sidebar panel** — the dock panel 论文管理 has four tabs: **文献库** (grid or list view, whole-word search over title/abstract/authors/keywords, direction/source filters, 30 per page), **字典** (add and remove A-track entries), **分类** (browse the B-track taxonomy), and **设置** (PDF root with source badge, reset, and the migration report). Library, dictionary, and settings changes made elsewhere — by the paper-watch panel or the `paper_library` tool — arrive over the plugin's event stream and refresh the visible view.
+- **Right-Sidebar panel** — the dock panel 论文管理 has four tabs: **文献库** (grid or list view, whole-word search over title/abstract/authors/keywords, direction/source filters, 30 per page), **我的文献** and **UQMR文献** (the two category trees: an always-expanded sidebar with per-node counts and add/rename/remove actions beside the subtree's searchable, paged paper list), and **设置** (PDF root with source badge, reset, and the migration report). Library, tree, and settings changes made elsewhere — by the paper-watch panel or the `paper_library` tool — arrive over the plugin's event stream and refresh the visible view.
 - **`paper_library` tool** — `list` (paged), `search` (every word must match), `get`, `add` (title required), `remove`, `note` (replace notes), and `taxonomy` (the five directions and 29 sub-categories). Adding an existing paper reports the stored copy instead of writing a duplicate; pass `force: true` to add it anyway.
 - **Paper-watch bridge** — the paper-watch panel's 加入文献库 buttons post to `/paper-watch/library/save`, which forwards into this service via `ctx.get('paperLibrary')`. A missing paper-management plugin answers a semantic 503 there; this plugin never depends on paper-watch.
 
@@ -60,7 +66,7 @@ Both halves have tests that run without a browser or a running Host:
 ```sh
 node test/spec.test.mjs        # record schemas, key shapes, title normalization
 node test/store.test.mjs       # PDF-root resolution and the user-override file
-node test/service.test.mjs     # CRUD, dedup, dictionaries, PDFs, settings, routes, tool
+node test/service.test.mjs     # CRUD, dedup, dictionaries, category trees, PDFs, settings, routes, tool
 node test/client.test.mjs      # client registration, copy, and every panel state
 node test/import-script.test.mjs  # the iLumR migration against a fixture database
 ```

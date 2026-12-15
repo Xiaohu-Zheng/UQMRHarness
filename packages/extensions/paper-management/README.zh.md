@@ -2,20 +2,26 @@
 
 [English](README.md) | 中文
 
-一个个人论文库：每篇论文是 `paper_management` SQLite 域里的一条 JSON 记录，按两轨分类，PDF 本地存储。插件提供 `paperLibrary` 服务、`paper_library` 模型工具和一个右侧栏面板；论文监测面板把感兴趣的论文存进同一个服务。
+一个个人论文库：每篇论文是 `paper_management` SQLite 域里的一条 JSON 记录，按两条标注轨和两棵持久分类树组织，PDF 本地存储。插件提供 `paperLibrary` 服务、`paper_library` 模型工具和一个右侧栏面板；论文监测面板把感兴趣的论文存进同一个服务。
 
 ## 文献库记录
 
-一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`codeLink`、`direction`、`algorithmName`、`taxonomyRef`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`src/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
+一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`codeLink`、`direction`、`algorithmName`、`taxonomyRef`、`categoryIds`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`src/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
 
-域的第二张表 `dicts` 在 `dict:<kind>:<name>` 下保存 A 轨字典，`kind` 为 `direction` 或 `algorithm`。写入一篇带 `direction` 或 `algorithmName` 的论文时，会自动补上对应的字典条目。
+域的第二张表 `dicts` 在 `dict:<kind>:<name>` 下保存 A 轨字典，`kind` 为 `direction` 或 `algorithm`。写入一篇带 `direction` 或 `algorithmName` 的论文时，会自动补上对应的字典条目。第三张表 `categories` 在 `category:<id>` 下保存两棵分类树。
 
 ## 两轨分类
 
-- **A 轨 —— 自由字典。** `direction` 与 `algorithmName` 是普通字符串，背后是可编辑的字典，所以文献库可以携带用户已有的任何分类方案（导入的库即以此方式进入）。
-- **B 轨 —— UQMRLab 分类表。** `taxonomyRef` 是共享包 `@deepseek-ai/dsh-paper-taxonomy` 的子类别路径（五个方向，29 个子类别），由 `/paper-management/taxonomy` 路由原样提供，并可在面板的分类标签页浏览。
+- **A 轨 —— 自由字典。** `direction` 与 `algorithmName` 是普通字符串，背后是一部随论文到来自动补全的字典，所以文献库可以携带用户已有的任何分类方案（导入的库即以此方式进入）。
+- **B 轨 —— UQMRLab 分类表。** `taxonomyRef` 是共享包 `@deepseek-ai/dsh-paper-taxonomy` 的子类别路径（五个方向，29 个子类别），由 `/paper-management/taxonomy` 路由原样提供；UQMR文献 树的预置节点携带同一套词表。
 
 两轨相互独立：一条记录可以只带其一、两者都带、或都不带。`taxonomyRef` 按给定值存储 —— 面板从真实分类表中挑选，但存储层不重复校验路径。
+
+## 分类树
+
+每篇论文还可以挂到两棵持久树的任意多个节点上 —— 即 `categoryIds` 字段（每篇至多 200 个）。**我的文献**完全自由；**UQMR文献**在首次打开时以分类表的五个方向和 29 个子类别预置，其名称就是 B 轨词表。树最深 8 层；树路由支持创建节点、重命名与移动（限同树，带环与深度校验）、以及连同子树一起删除节点 —— 删除会解绑恰好这些挂载，让论文落入该树的 未分类 行。
+
+保存论文时按精确名称推导初始挂载：`taxonomyRef` 匹配携带该路径的 UQMR 预置节点；`direction` 匹配同名的 我的文献 节点 —— `algorithmName` 再在该方向的子树内匹配同名节点。不会自动创建任何节点 —— 一篇什么都匹配不上的论文保持未分类，随后可在论文表单里通过保存完整 `categoryIds` 列表挂到任意节点集。面板以快照读取一棵树（`GET /paper-management/tree?which=mine|uqmr`），带每节点直接挂载数；经 papers 路由的 `category`/`uncategorized` 过滤参数列出某个子树或未分类的论文；`/paper-management/paper-category` 一次挂载或解绑一个节点。
 
 ## 判重
 
@@ -30,7 +36,7 @@
 
 ## 在哪里使用
 
-- **右侧栏面板** —— dock 面板 论文管理 有四个标签页：**文献库**（网格或列表视图，覆盖标题/摘要/作者/关键词的整词搜索，方向/来源过滤，每页 30 条）、**字典**（增删 A 轨条目）、**分类**（浏览 B 轨分类表）与**设置**（带来源徽标的 PDF 根目录、重置与搬移报告）。别处做出的文献库、字典与设置更改 —— 论文监测面板或 `paper_library` 工具 —— 经插件的事件流送达并刷新可见视图。
+- **右侧栏面板** —— dock 面板 论文管理 有四个标签页：**文献库**（网格或列表视图，覆盖标题/摘要/作者/关键词的整词搜索，方向/来源过滤，每页 30 条）、**我的文献**与**UQMR文献**（两棵分类树：始终展开的侧栏带每节点计数与增/改/删操作，旁边是子树文献的可搜索、分页列表）与**设置**（带来源徽标的 PDF 根目录、重置与搬移报告）。别处做出的文献库、树与设置更改 —— 论文监测面板或 `paper_library` 工具 —— 经插件的事件流送达并刷新可见视图。
 - **`paper_library` 工具** —— `list`（分页）、`search`（每个词都必须命中）、`get`、`add`（标题必填）、`remove`、`note`（替换备注）与 `taxonomy`（五个方向和 29 个子类别）。添加已存在的论文会报告已存副本而不是写入重复；携带 `force: true` 仍要添加。
 - **论文监测桥接** —— 论文监测面板的 加入文献库 按钮发帖到 `/paper-watch/library/save`，后者经 `ctx.get('paperLibrary')` 转发进本服务。paper-management 插件缺失时该路由以语义化的 503 应答；本插件从不依赖论文监测。
 
@@ -60,7 +66,7 @@ node scripts/import-ilumr-papers.mjs --ilumr <iLumR backend dir> --target <plugi
 ```sh
 node test/spec.test.mjs        # record schemas, key shapes, title normalization
 node test/store.test.mjs       # PDF-root resolution and the user-override file
-node test/service.test.mjs     # CRUD, dedup, dictionaries, PDFs, settings, routes, tool
+node test/service.test.mjs     # CRUD, dedup, dictionaries, category trees, PDFs, settings, routes, tool
 node test/client.test.mjs      # client registration, copy, and every panel state
 node test/import-script.test.mjs  # the iLumR migration against a fixture database
 ```
