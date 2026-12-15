@@ -376,7 +376,9 @@ try {
     assert.equal(mineView.counts[dirNode.category.id], 2)
     assert.equal(mineView.counts[algNode.category.id], 1)
     assert.equal(mineView.uncategorized, 2)
+    assert.equal(mineView.mounted, 3)
     assert.equal(t.tree('uqmr').uncategorized, 4)
+    assert.equal(t.tree('uqmr').mounted, 1)
 
     // Paper filters: a node id aggregates its subtree; uncategorized names
     // a tree; an unknown node answers an empty page.
@@ -388,6 +390,13 @@ try {
     assert.equal(t.listPapers({ uncategorized: 'mine' }).total, 2)
     assert.equal(t.listPapers({ uncategorized: 'uqmr' }).total, 4)
     assert.equal(t.listPapers({ category: 'cat_none' }).total, 0)
+    // A bare tree name lists everything attached anywhere in that tree.
+    const inMine = t.listPapers({ tree: 'mine' })
+    assert.equal(inMine.total, 3)
+    assert.deepEqual(inMine.papers.map((paper) => paper.title).sort(),
+      ['Direction Only', 'Explicit', 'Mine Match'])
+    assert.equal(t.listPapers({ tree: 'uqmr' }).total, 1)
+    assert.equal(t.listPapers({ tree: 'other' }).total, 0)
 
     // Node CRUD validation: existence, name, sibling uniqueness, cycle,
     // cross-tree parents, and the depth cap.

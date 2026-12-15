@@ -319,20 +319,21 @@ export class PaperLibraryService extends Service {
 
   /**
    * List papers, newest change first, with optional filters, a whole-string
-   * search, and one page window.
+   * search, and one page window. The category filters come in three forms:
+   * a node id (the paper attaches to that node or any descendant), a tree
+   * name with `uncategorized` (the paper attaches to nothing in that tree),
+   * or a tree name with `tree` (the paper attaches to anything in it).
    * @param query - filters, search text, and the page window.
    * @returns `{ total, papers }` — total is the filtered count before paging.
    */
-  listPapers({ query = '', direction = '', source = '', taxonomyRef = '', category = '', uncategorized = '', offset = 0, limit = 50 } = {}) {
+  listPapers({ query = '', direction = '', source = '', taxonomyRef = '', category = '', uncategorized = '', tree = '', offset = 0, limit = 50 } = {}) {
     const words = String(query).toLowerCase().split(/\s+/).filter((word) => word !== '')
     const dirFilter = String(direction)
     const sourceFilter = String(source)
     const taxonomyFilter = String(taxonomyRef)
-    // Category filters come in two forms: a node id (the paper attaches to
-    // that node or any descendant) or a tree name (the paper attaches to
-    // nothing in that tree — the uncategorized view).
     let subtreeIds = null
     let uncategorizedIds = null
+    let treeIds = null
     if (String(category) !== '') {
       const root = this.requireCategories().get(categoryKey(String(category)))
       if (root === undefined) return { total: 0, papers: [] }
@@ -341,6 +342,11 @@ export class PaperLibraryService extends Service {
       if (!CATEGORY_TREES.includes(String(uncategorized))) return { total: 0, papers: [] }
       uncategorizedIds = new Set(
         this.categoryDocs().filter((node) => node.tree === String(uncategorized)).map((node) => node.id),
+      )
+    } else if (String(tree) !== '') {
+      if (!CATEGORY_TREES.includes(String(tree))) return { total: 0, papers: [] }
+      treeIds = new Set(
+        this.categoryDocs().filter((node) => node.tree === String(tree)).map((node) => node.id),
       )
     }
     const all = this.paperDocs()
@@ -352,6 +358,7 @@ export class PaperLibraryService extends Service {
       if (subtreeIds !== null && !(doc.categoryIds ?? []).some((id) => subtreeIds.has(id))) return false
       if (uncategorizedIds !== null
         && (doc.categoryIds ?? []).some((id) => uncategorizedIds.has(id))) return false
+      if (treeIds !== null && !(doc.categoryIds ?? []).some((id) => treeIds.has(id))) return false
       if (words.length > 0) {
         const haystack = [
           doc.title, doc.abstract, doc.notes, doc.direction, doc.algorithmName,
@@ -689,10 +696,10 @@ export class PaperLibraryService extends Service {
   /**
    * One category tree view: its nodes in display order, the number of
    * papers attached to each node (direct attachment only — a parent's count
-   * does not include its descendants), and the papers attached to nothing
-   * in the tree.
+   * does not include its descendants), the papers attached to nothing in
+   * the tree, and the papers attached to anything in it.
    * @param tree - `'mine'` or `'uqmr'`.
-   * @returns `{ tree, nodes, counts, uncategorized }` or `{ error }`.
+   * @returns `{ tree, nodes, counts, uncategorized, mounted }` or `{ error }`.
    */
   tree(tree) {
     if (!CATEGORY_TREES.includes(tree)) {
@@ -704,15 +711,17 @@ export class PaperLibraryService extends Service {
     const ownIds = new Set(nodes.map((node) => node.id))
     const counts = new Map()
     let uncategorized = 0
+    let mounted = 0
     for (const doc of this.paperDocs()) {
       const own = (doc.categoryIds ?? []).filter((entry) => ownIds.has(entry))
       if (own.length === 0) {
         uncategorized += 1
         continue
       }
+      mounted += 1
       for (const entry of own) counts.set(entry, (counts.get(entry) ?? 0) + 1)
     }
-    return { tree, nodes, counts: Object.fromEntries(counts), uncategorized }
+    return { tree, nodes, counts: Object.fromEntries(counts), uncategorized, mounted }
   }
 
   /**
@@ -1393,6 +1402,7 @@ export class PaperLibraryService extends Service {
               taxonomyRef: param('taxonomyRef'),
               category: param('category'),
               uncategorized: param('uncategorized'),
+              tree: param('tree'),
               offset: toInt(param('offset'), 0),
               limit: clampInt(param('limit'), 1, MAX_PAGE_SIZE),
             }))
