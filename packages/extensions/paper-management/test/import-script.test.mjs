@@ -11,7 +11,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import { rmSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { paperDocSchema, dictDocSchema } from '../lib/spec.js'
+import { paperDocSchema, dictDocSchema } from '../src/spec.js'
 import { collectPapers, createMedium, writeLibrary, copyPdfs } from '../../../../scripts/import-ilumr-papers.mjs'
 
 const root = path.join(os.tmpdir(), `paper-management-import-${process.pid}`)

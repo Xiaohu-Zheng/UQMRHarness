@@ -4,13 +4,17 @@
  */
 import assert from 'node:assert/strict'
 import {
-  dictDocSchema, dictKey, newPaperId, normalizeTitle, paperDocSchema, paperKey, paperLibraryDomainSpec,
-} from '../lib/spec.js'
+  CATEGORY_TREES, categoryDocSchema, categoryKey, dictDocSchema, dictKey, newCategoryId, newPaperId,
+  normalizeTitle, paperDocSchema, paperKey, paperLibraryDomainSpec,
+} from '../src/spec.js'
 
-// The domain declaration: name is unit-safe and both tables are declared.
+// The domain declaration: name is unit-safe and all three tables are
+// declared, with the version held at 0 (the SQLite backend creates new
+// tables in place, so an existing library opens without a migration).
 assert.equal(paperLibraryDomainSpec.name, 'paper_management')
 assert.equal(paperLibraryDomainSpec.version, 0)
-assert.deepEqual(Object.keys(paperLibraryDomainSpec.tables).sort(), ['dicts', 'papers'])
+assert.deepEqual(Object.keys(paperLibraryDomainSpec.tables).sort(), ['categories', 'dicts', 'papers'])
+assert.deepEqual(CATEGORY_TREES, ['mine', 'uqmr'])
 
 // Table keys.
 assert.equal(paperKey('pm_ab_01'), 'paper:pm_ab_01')
@@ -55,6 +59,28 @@ assert.throws(() => paperDocSchema.parse({ ...base, updatedAt: now - 1 }))
 assert.throws(() => paperDocSchema.parse({ ...base, source: 'elsewhere' }))
 assert.throws(() => paperDocSchema.parse({ ...base, archiveStatus: 'maybe' }))
 assert.throws(() => paperDocSchema.parse({ ...base, keywords: [123] }))
+
+// Papers default to no category attachments; a non-string id is rejected.
+assert.deepEqual(paperDocSchema.parse(base).categoryIds, [])
+assert.throws(() => paperDocSchema.parse({ ...base, categoryIds: [123] }))
+
+// The category schema fills the defaults and validates the tree vocabulary.
+const category = categoryDocSchema.parse({
+  id: newCategoryId(now), tree: 'mine', parentId: '', name: ' 我的方向 ',
+  sourcePath: '', position: 0, createdAt: now, updatedAt: now,
+})
+assert.equal(category.parentId, '')
+assert.equal(category.sourcePath, '')
+assert.equal(category.name, '我的方向')
+assert.throws(() => categoryDocSchema.parse({ ...category, tree: 'other' }))
+assert.throws(() => categoryDocSchema.parse({ ...category, name: '' }))
+assert.throws(() => categoryDocSchema.parse({ ...category, updatedAt: now - 1 }))
+assert.throws(() => categoryDocSchema.parse({ ...category, id: 'not-an-id' }))
+
+// Category keys and ids match their stored forms.
+assert.equal(categoryKey('cat_ab_01'), 'category:cat_ab_01')
+assert.match(newCategoryId(now), /^cat_[0-9a-z]+_[0-9a-f]+$/)
+assert.notEqual(newCategoryId(now), newCategoryId(now))
 
 // The dictionary schema validates the kind vocabulary and timestamps.
 const entry = dictDocSchema.parse({ kind: 'direction', name: '不确定性量化', createdAt: now, updatedAt: now })

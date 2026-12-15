@@ -9,7 +9,7 @@ import path from 'node:path'
 import {
   clearUserSettings, defaultPdfRoot, loadUserSettings, pluginDataDir,
   resolvePdfRoot, resolvePreviousPdfRoot, saveUserSettings, settingsFile,
-} from '../lib/store.js'
+} from '../src/store.js'
 
 const home = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-store-'))
 process.env.DSH_HOME = home

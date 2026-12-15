@@ -18,7 +18,8 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageSqlite from '@deepseek-ai/dsh-storage-sqlite'
 import PaperLibraryService from '../index.js'
-import { saveUserSettings } from '../lib/store.js'
+import { CATEGORY_MAX_DEPTH, categoryKey } from '../src/spec.js'
+import { saveUserSettings } from '../src/store.js'
 
 /** Fake tools seam: captures tool registrations. */
 function fakeTools() {
@@ -102,8 +103,8 @@ function fakeWebServer() {
 }
 
 /** Compose the service over the real storage stack with the fake seams. */
-async function setup() {
-  const root = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-svc-'))
+async function setup(existingRoot) {
+  const root = existingRoot ?? await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-svc-'))
   process.env.DSH_HOME = root
   const tools = fakeTools()
   const web = fakeWebServer()
@@ -333,6 +334,176 @@ try {
   assert.match(stream.raw, /retry:/)
   h.service.broadcast({ kind: 'papers' })
   assert.match(h.web.streams.at(-1).body, /"kind":"papers"/)
+
+  // ── Category trees ──
+  // A fresh database seeds the UQMR skeleton once: five direction roots,
+  // the 29 sub-categories under them, nothing on the mine tree.
+  const treeRoot = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-tree-'))
+  process.env.DSH_HOME = treeRoot
+  const ht1 = await setup(treeRoot)
+  try {
+    const t = ht1.service
+    const seeded = t.tree('uqmr')
+    assert.equal(seeded.nodes.length, 34)
+    assert.equal(seeded.nodes.filter((node) => node.parentId === '').length, 5)
+    assert.equal(seeded.uncategorized, 0)
+    assert.equal(t.tree('mine').nodes.length, 0)
+    assert.notEqual(t.tree('other').error, undefined)
+    const seededLeaf = seeded.nodes.find((node) => node.sourcePath === 'data_tools/data_analysis')
+    const seededRoot = seeded.nodes.find((node) => node.sourcePath === 'data_tools')
+
+    // addPaper derives the initial attachments: the B-track path names a
+    // seeded node; A-track names match the mine tree (the algorithm inside
+    // the direction's subtree). Unknown explicit ids are dropped; unmatched
+    // fields attach nothing.
+    const b1 = await t.addPaper({ title: 'Seed Match', taxonomyRef: 'data_tools/data_analysis' })
+    assert.deepEqual(b1.paper.categoryIds, [seededLeaf.id])
+    const dirNode = await t.createCategory({ tree: 'mine', name: '不确定性量化' })
+    assert.equal(dirNode.status, 'created')
+    const algNode = await t.createCategory({ tree: 'mine', parentId: dirNode.category.id, name: 'MCMC' })
+    const b2 = await t.addPaper({ title: 'Mine Match', direction: '不确定性量化', algorithmName: 'MCMC' })
+    assert.deepEqual(b2.paper.categoryIds, [algNode.category.id])
+    const b3 = await t.addPaper({ title: 'Direction Only', direction: '不确定性量化' })
+    assert.deepEqual(b3.paper.categoryIds, [dirNode.category.id])
+    const b4 = await t.addPaper({ title: 'Unmatched', direction: '无此方向' })
+    assert.deepEqual(b4.paper.categoryIds, [])
+    const b5 = await t.addPaper({ title: 'Explicit', categoryIds: [dirNode.category.id, 'cat_unknown'] })
+    assert.deepEqual(b5.paper.categoryIds, [dirNode.category.id])
+
+    // Tree views: direct-attachment counts and the uncategorized fallback.
+    const mineView = t.tree('mine')
+    assert.equal(mineView.nodes.length, 2)
+    assert.equal(mineView.counts[dirNode.category.id], 2)
+    assert.equal(mineView.counts[algNode.category.id], 1)
+    assert.equal(mineView.uncategorized, 2)
+    assert.equal(t.tree('uqmr').uncategorized, 4)
+
+    // Paper filters: a node id aggregates its subtree; uncategorized names
+    // a tree; an unknown node answers an empty page.
+    const underDir = t.listPapers({ category: dirNode.category.id })
+    assert.equal(underDir.total, 3)
+    assert.deepEqual(underDir.papers.map((paper) => paper.title).sort(),
+      ['Direction Only', 'Explicit', 'Mine Match'])
+    assert.equal(t.listPapers({ category: algNode.category.id }).total, 1)
+    assert.equal(t.listPapers({ uncategorized: 'mine' }).total, 2)
+    assert.equal(t.listPapers({ uncategorized: 'uqmr' }).total, 4)
+    assert.equal(t.listPapers({ category: 'cat_none' }).total, 0)
+
+    // Node CRUD validation: existence, name, sibling uniqueness, cycle,
+    // cross-tree parents, and the depth cap.
+    assert.equal((await t.createCategory({ tree: 'other', name: 'X' })).error,
+      'tree must be one of mine|uqmr')
+    assert.equal((await t.createCategory({ tree: 'mine', name: '  ' })).error, 'name-required')
+    assert.equal((await t.renameCategory('cat_none', 'X')).error, 'not-found')
+    assert.equal((await t.renameCategory(dirNode.category.id, '')).error, 'name-required')
+    const group = await t.createCategory({ tree: 'mine', name: '组' })
+    const twin = await t.createCategory({ tree: 'mine', parentId: group.category.id, name: 'MCMC' })
+    // Sibling names stay unique; same-name nodes at different levels are fine.
+    assert.equal((await t.renameCategory(dirNode.category.id, '组')).error, 'duplicate-name')
+    assert.equal((await t.renameCategory(dirNode.category.id, '不确定性量化二')).status, 'renamed')
+    assert.equal((await t.moveCategory(algNode.category.id, group.category.id)).error, 'duplicate-name')
+    assert.equal((await t.moveCategory(dirNode.category.id, algNode.category.id)).error, 'category-cycle')
+    assert.equal((await t.moveCategory(dirNode.category.id, dirNode.category.id)).error, 'category-cycle')
+    assert.equal((await t.moveCategory(dirNode.category.id, seededRoot.id)).error, 'parent-tree-mismatch')
+    assert.equal((await t.createCategory({ tree: 'mine', parentId: seededRoot.id, name: 'X' })).error,
+      'parent-tree-mismatch')
+    assert.equal((await t.moveCategory(dirNode.category.id, 'cat_none')).error, 'parent-not-found')
+    let deepId = dirNode.category.id
+    for (let depth = 2; depth <= CATEGORY_MAX_DEPTH; depth += 1) {
+      deepId = (await t.createCategory({ tree: 'mine', parentId: deepId, name: `层${depth}` })).category.id
+    }
+    assert.equal((await t.createCategory({ tree: 'mine', parentId: deepId, name: '层9' })).error, 'too-deep')
+
+    // Attach/detach: idempotent on both sides, both endpoints validated.
+    const attach = await t.attachCategory(b1.paper.id, dirNode.category.id)
+    assert.equal(attach.status, 'attached')
+    assert.deepEqual(attach.paper.categoryIds, [seededLeaf.id, dirNode.category.id])
+    assert.equal((await t.attachCategory(b1.paper.id, dirNode.category.id)).status, 'attached')
+    assert.equal((await t.attachCategory('pm_none_none', dirNode.category.id)).error, 'not-found')
+    assert.equal((await t.attachCategory(b1.paper.id, 'cat_none')).error, 'category-not-found')
+    const detach = await t.detachCategory(b1.paper.id, dirNode.category.id)
+    assert.deepEqual(detach.paper.categoryIds, [seededLeaf.id])
+    assert.equal((await t.detachCategory(b1.paper.id, dirNode.category.id)).status, 'detached')
+
+    // Removing a node unbinds its whole subtree from every paper and keeps
+    // their updatedAt: attachment bookkeeping is not a content edit.
+    const beforeRemove = t.getPaper(b2.paper.id).updatedAt
+    const removed = await t.removeCategory(dirNode.category.id)
+    assert.equal(removed.status, 'removed')
+    assert.equal(removed.removed, 9) // dir + algorithm + the depth chain
+    assert.equal(removed.unbound, 3) // b2, b3, b5
+    assert.equal(t.getPaper(b2.paper.id).updatedAt, beforeRemove)
+    assert.deepEqual(t.getPaper(b2.paper.id).categoryIds, [])
+    assert.equal(t.tree('mine').nodes.length, 2) // the group and its twin
+
+    // Tree routes: create, composed rename+move, method and error paths.
+    const routeCreate = await ht1.web.dispatch('POST', '/paper-management/tree',
+      { tree: 'uqmr', name: '路由子类', parentId: seeded.nodes[0].id })
+    assert.equal(routeCreate.status, 200)
+    assert.equal(routeCreate.json.status, 'created')
+    assert.equal((await ht1.web.dispatch('GET', '/paper-management/tree?which=uqmr')).json.nodes.length, 35)
+    assert.equal((await ht1.web.dispatch('GET', '/paper-management/tree?which=other')).status, 400)
+    const routeUpdate = await ht1.web.dispatch('PUT', `/paper-management/tree/${routeCreate.json.category.id}`,
+      { name: '路由改名', parentId: seeded.nodes[1].id })
+    assert.equal(routeUpdate.json.status, 'updated')
+    assert.equal(routeUpdate.json.category.name, '路由改名')
+    assert.equal(routeUpdate.json.category.parentId, seeded.nodes[1].id)
+    assert.equal((await ht1.web.dispatch('PUT', `/paper-management/tree/${routeCreate.json.category.id}`, {})).status, 400)
+    assert.equal((await ht1.web.dispatch('DELETE', '/paper-management/tree/cat_none')).status, 404)
+    assert.equal((await ht1.web.dispatch('DELETE', `/paper-management/tree/${routeCreate.json.category.id}`)).json.status,
+      'removed')
+    const routeAttach = await ht1.web.dispatch('POST', '/paper-management/paper-category',
+      { paperId: b1.paper.id, categoryId: group.category.id })
+    assert.equal(routeAttach.json.status, 'attached')
+    assert.equal((await ht1.web.dispatch('POST', '/paper-management/paper-category',
+      { paperId: 'pm_none_none', categoryId: group.category.id })).status, 404)
+    const routeDetach = await ht1.web.dispatch('DELETE',
+      `/paper-management/paper-category/${b1.paper.id}/${group.category.id}`)
+    assert.equal(routeDetach.json.status, 'detached')
+    const routeUncategorized = await ht1.web.dispatch('GET', '/paper-management/papers?uncategorized=mine')
+    assert.equal(routeUncategorized.json.total, 5)
+    const routeCategory = await ht1.web.dispatch('GET', `/paper-management/papers?category=${group.category.id}`)
+    assert.equal(routeCategory.json.total, 0)
+
+    // Reopening a seeded database never re-runs the seed: node count and
+    // user edits survive.
+    assert.equal((await t.renameCategory(group.category.id, '我的方向组')).status, 'renamed')
+    await ht1.ctx.fiber.dispose()
+    delete process.env.DSH_HOME
+    const ht2 = await setup(treeRoot)
+    try {
+      const t2 = ht2.service
+      assert.equal(t2.tree('uqmr').nodes.length, 34)
+      assert.deepEqual(t2.tree('mine').nodes.map((node) => node.name), ['MCMC', '我的方向组'])
+      assert.deepEqual(t2.getPaper(b1.paper.id).categoryIds, [seededLeaf.id])
+
+      // Wipe the categories table to stage the legacy-upgrade shape (papers
+      // exist, no node does). The next open reseeds and backfills by name.
+      for (const node of t2.categoryDocs()) {
+        await t2.requireCategories().delete(categoryKey(node.id))
+      }
+      await ht2.ctx.fiber.dispose()
+      delete process.env.DSH_HOME
+      const ht3 = await setup(treeRoot)
+      try {
+        const t3 = ht3.service
+        const reseeded = t3.tree('uqmr')
+        assert.equal(reseeded.nodes.length, 34)
+        assert.equal(t3.tree('mine').nodes.length, 0)
+        const freshLeaf = reseeded.nodes.find((node) => node.sourcePath === 'data_tools/data_analysis')
+        assert.notEqual(freshLeaf.id, seededLeaf.id)
+        assert.deepEqual(t3.getPaper(b1.paper.id).categoryIds, [freshLeaf.id])
+        assert.deepEqual(t3.getPaper(b2.paper.id).categoryIds, [])
+        assert.equal(t3.getPaper(b2.paper.id).updatedAt, beforeRemove)
+      } finally {
+        await ht3.dispose()
+      }
+    } finally {
+      await ht2.dispose()
+    }
+  } finally {
+    await ht1.dispose()
+  }
 
   console.log('service.test: ok')
 } finally {

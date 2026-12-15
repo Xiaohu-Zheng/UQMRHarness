@@ -8,6 +8,6 @@
  * papers into this service through `ctx.get('paperLibrary')`.
  */
 
-import { PaperLibraryService } from './lib/service.js'
+import { PaperLibraryService } from './src/service.js'
 
 export default PaperLibraryService

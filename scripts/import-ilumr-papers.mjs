@@ -38,7 +38,7 @@ import { pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import {
   TITLE_MAX, dictKey, newPaperId, normalizeTitle, paperDocSchema, paperKey,
-} from '../packages/extensions/paper-management/lib/spec.js'
+} from '../packages/extensions/paper-management/src/spec.js'
 
 /** The paper-management domain unit name, as the storage router routes it. */
 const UNIT = 'paper_management'

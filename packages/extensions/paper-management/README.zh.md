@@ -6,7 +6,7 @@
 
 ## 文献库记录
 
-一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`codeLink`、`direction`、`algorithmName`、`taxonomyRef`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`lib/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
+一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`codeLink`、`direction`、`algorithmName`、`taxonomyRef`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`src/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
 
 域的第二张表 `dicts` 在 `dict:<kind>:<name>` 下保存 A 轨字典，`kind` 为 `direction` 或 `algorithm`。写入一篇带 `direction` 或 `algorithmName` 的论文时，会自动补上对应的字典条目。
 

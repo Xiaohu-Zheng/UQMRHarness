@@ -6,7 +6,7 @@ A personal paper library: every paper is one JSON record in the `paper_managemen
 
 ## The library record
 
-One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `lib/spec.js` validate every record at the durable boundary — on domain open and on every write.
+One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
 
 The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction` or `algorithm`. Writing a paper with a `direction` or `algorithmName` adds the matching dictionary entry automatically.
 
