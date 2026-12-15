@@ -340,6 +340,13 @@ window.__ModuleLoader__.load({
 .pm-direction-line { position: relative; }
 .pm-direction-line > input { width: 100%; padding-right: 30px; }
 .pm-direction-toggle { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); }
+.pm-direction-tree { position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 30; display: flex; flex-direction: column; gap: 1px; max-height: 280px; overflow-y: auto; padding: 4px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); box-shadow: var(--dsw-elevation-soft, 0 4px 14px rgba(0, 0, 0, 0.25)); }
+.pm-direction-tree .pm-cat-node { gap: 7px; padding: 1px 5px; border-radius: var(--dsw-radius-sm); }
+@media (hover: hover) { .pm-direction-tree .pm-cat-node:hover { background: var(--dsw-alias-interactive-bg-hover); } }
+.pm-direction-tree .pm-cat-node label { font-size: 12px; line-height: 20px; }
+.pm-direction-tree .pm-cat-node input { width: 12px; height: 12px; }
+.pm-direction-root > .pm-cat-node label { font-weight: 600; }
+.pm-direction-active { background: var(--dsw-alias-interactive-bg-hover); }
 .pm-form-actions { display: flex; align-items: center; gap: 8px; }
 .pm-dup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-left: 2px solid var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-lg); }
 .pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
@@ -602,19 +609,25 @@ window.__ModuleLoader__.load({
         list.push(node)
         byParent.set(node.parentId, list)
       }
-      const render = (parentId, depth) => (byParent.get(parentId) ?? []).map((node) => h('div', { key: node.id },
-        h('div', { className: 'pm-cat-node', style: { paddingLeft: `${depth * 14}px` } },
-          h('input', {
-            type: 'radio', name: 'pm-direction-pick', id: `pm-direction-${node.id}`,
-            checked: draft.direction === node.name,
-            onChange: () => {
-              setDraft((previous) => ({ ...previous, direction: node.name }))
-              onPick()
-            },
-          }),
-          h('label', { htmlFor: `pm-direction-${node.id}`, title: node.name }, node.name)),
-        render(node.id, depth + 1)))
-      return h('div', { className: 'pm-tree-form pm-direction-tree' },
+      const render = (parentId, depth) => (byParent.get(parentId) ?? []).map((node) => {
+        const active = draft.direction === node.name
+        return h('div', { key: node.id, className: depth === 0 ? 'pm-direction-root' : undefined },
+          h('div', {
+            className: `pm-cat-node${active ? ' pm-direction-active' : ''}`,
+            style: { paddingLeft: `${depth * 16}px` },
+          },
+            h('input', {
+              type: 'radio', name: 'pm-direction-pick', id: `pm-direction-${node.id}`,
+              checked: active,
+              onChange: () => {
+                setDraft((previous) => ({ ...previous, direction: node.name }))
+                onPick()
+              },
+            }),
+            h('label', { htmlFor: `pm-direction-${node.id}`, title: node.name }, node.name)),
+          render(node.id, depth + 1))
+      })
+      return h('div', { className: 'pm-direction-tree' },
         nodes.length === 0 ? h('div', { className: 'pm-hint' }, t('tree.none')) : render('', 0))
     }
 
@@ -693,10 +706,10 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'pm-icon-btn pm-direction-toggle', title: t('form.directionTree'),
               'aria-expanded': directionTreeOpen, disabled: treeNodes === null,
               onClick: () => setDirectionTreeOpen((open) => !open),
-            }, h(IconDirectionChevron, { up: directionTreeOpen }))),
-          directionTreeOpen && treeNodes !== null
-            ? h(DirectionPickTree, { t, nodes: treeNodes.mine ?? [], draft, setDraft, onPick: () => setDirectionTreeOpen(false) })
-            : null,
+            }, h(IconDirectionChevron, { up: directionTreeOpen })),
+            directionTreeOpen && treeNodes !== null
+              ? h(DirectionPickTree, { t, nodes: treeNodes.mine ?? [], draft, setDraft, onPick: () => setDirectionTreeOpen(false) })
+              : null),
           h('datalist', { id: 'pm-dict-direction' },
             directionOptions.map((name) => h('option', { key: name, value: name }))),
           h('div', { className: 'pm-hint' }, t('form.directionHint'))),
