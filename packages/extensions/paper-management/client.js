@@ -83,6 +83,7 @@ window.__ModuleLoader__.load({
       'form.codeLink': '代码链接',
       'form.direction': '我的文献 · 方向',
       'form.directionHint': '自由填写；与「我的文献」树分类同名时自动挂载，已有方向自动进字典',
+      'form.directionTree': '从「我的文献」分类树选择',
       'form.taxonomyRef': 'UQMR文献',
       'form.taxonomyRefHint': '选「UQMR文献」树的预置类别，保存时自动挂载',
       'form.taxonomyNone': '未对齐',
@@ -193,6 +194,7 @@ window.__ModuleLoader__.load({
       'form.codeLink': 'Code link',
       'form.direction': 'My papers · direction',
       'form.directionHint': 'Free text; auto-attached when it matches a category in the My papers tree; known names grow the dictionary',
+      'form.directionTree': 'Pick from the My papers tree',
       'form.taxonomyRef': 'UQMR papers',
       'form.taxonomyRefHint': 'Pick a preset category in the UQMR papers tree; attached on save',
       'form.taxonomyNone': 'Unaligned',
@@ -335,6 +337,9 @@ window.__ModuleLoader__.load({
 .pm-form input:focus, .pm-form select:focus, .pm-form textarea:focus { border-color: var(--dsw-alias-state-business-primary); }
 .pm-form textarea { resize: vertical; min-height: 60px; }
 .pm-form input::placeholder, .pm-form textarea::placeholder { color: var(--dsw-alias-label-dimmed); }
+.pm-direction-line { display: flex; gap: 6px; }
+.pm-direction-line > input { flex: 1 1 auto; min-width: 0; }
+.pm-direction-toggle { align-self: stretch; font-size: 10px; padding: 0 9px; }
 .pm-form-actions { display: flex; align-items: center; gap: 8px; }
 .pm-dup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-left: 2px solid var(--dsw-alias-state-business-primary); border-radius: var(--dsw-radius-lg); }
 .pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
@@ -571,6 +576,35 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * The 我的文献 tree as a single-choice picker for the form's direction
+     * field. Choosing a node fills the field with the node's name — saving
+     * attaches the paper to the same-named tree category — and collapses via
+     * `onPick`. The field stays free-text: the picker only fills it in.
+     */
+    function DirectionPickTree({ t, nodes, draft, setDraft, onPick }) {
+      const byParent = new Map()
+      for (const node of nodes) {
+        const list = byParent.get(node.parentId) ?? []
+        list.push(node)
+        byParent.set(node.parentId, list)
+      }
+      const render = (parentId, depth) => (byParent.get(parentId) ?? []).map((node) => h('div', { key: node.id },
+        h('div', { className: 'pm-cat-node', style: { paddingLeft: `${depth * 14}px` } },
+          h('input', {
+            type: 'radio', name: 'pm-direction-pick', id: `pm-direction-${node.id}`,
+            checked: draft.direction === node.name,
+            onChange: () => {
+              setDraft((previous) => ({ ...previous, direction: node.name }))
+              onPick()
+            },
+          }),
+          h('label', { htmlFor: `pm-direction-${node.id}`, title: node.name }, node.name)),
+        render(node.id, depth + 1)))
+      return h('div', { className: 'pm-tree-form pm-direction-tree' },
+        nodes.length === 0 ? h('div', { className: 'pm-hint' }, t('tree.none')) : render('', 0))
+    }
+
+    /**
      * The add/edit form. Both uses share one component: `initial` carries the
      * stored document for an edit, absent for an add.
      */
@@ -598,6 +632,7 @@ window.__ModuleLoader__.load({
         const value = event.target.value
         setDraft((previous) => ({ ...previous, [name]: value }))
       }
+      const [directionTreeOpen, setDirectionTreeOpen] = React.useState(false)
       const titleMissing = draft.title.trim().length === 0
       const submit = () => {
         if (titleMissing || pending) return
@@ -635,10 +670,19 @@ window.__ModuleLoader__.load({
           h('input', { type: 'text', value: draft.codeLink, placeholder: 'https://github.com/', onChange: set('codeLink') })),
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.direction')),
-          h('input', {
-            type: 'text', value: draft.direction, onChange: set('direction'), list: 'pm-dict-direction',
-            placeholder: directionOptions.length > 0 ? directionOptions[0] : '',
-          }),
+          h('div', { className: 'pm-direction-line' },
+            h('input', {
+              type: 'text', value: draft.direction, onChange: set('direction'), list: 'pm-dict-direction',
+              placeholder: directionOptions.length > 0 ? directionOptions[0] : '',
+            }),
+            h('button', {
+              type: 'button', className: 'pm-btn pm-direction-toggle', title: t('form.directionTree'),
+              'aria-expanded': directionTreeOpen, disabled: treeNodes === null,
+              onClick: () => setDirectionTreeOpen((open) => !open),
+            }, directionTreeOpen ? '▴' : '▾')),
+          directionTreeOpen && treeNodes !== null
+            ? h(DirectionPickTree, { t, nodes: treeNodes.mine ?? [], draft, setDraft, onPick: () => setDirectionTreeOpen(false) })
+            : null,
           h('datalist', { id: 'pm-dict-direction' },
             directionOptions.map((name) => h('option', { key: name, value: name }))),
           h('div', { className: 'pm-hint' }, t('form.directionHint'))),

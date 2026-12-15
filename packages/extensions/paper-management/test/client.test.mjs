@@ -244,6 +244,26 @@ assertClasses(found, 'settings', ['pm-form', 'pm-kv-line', 'pm-kv-path'])
 found = renderView({ view: { name: 'add' }, dupPrompt: { field: 'title', input: { title: 'Test paper' }, existing: paper() } })
 assertClasses(found, 'dup', ['pm-dup', 'pm-dup-title', 'pm-dup-existing', 'pm-dup-actions'])
 
+// The direction field carries a toggle for the 我的文献 tree picker: the
+// collapsed form hides the tree, the expanded one lists it as radio nodes.
+// Hook order (see above): the form's draft state takes the 17th slot (left
+// empty so it uses its initial), the picker's open flag the 18th.
+found = renderView({ view: { name: 'add' }, trees: treesReady })
+if (!found.text.includes('▾')) throw new Error('direction tree toggle missing')
+if (found.classes.includes('pm-direction-tree')) throw new Error('collapsed direction tree must not render')
+const openScript = [
+  { name: 'add' }, ready, { phase: 'ready', data: { total: 1, papers: [paper()] } },
+  { q: '', source: '', page: 0, mode: 'grid' }, ready, null, treesReady,
+  { mine: freshBrowse, uqmr: freshBrowse }, { phase: 'ready', data: { total: 0, papers: [] } },
+  ready, false, null, null, null, null, false,
+  undefined, true,
+]
+found = { classes: [], text: [] }
+collect(renderBody(openScript), found)
+if (!found.classes.includes('pm-direction-tree')) throw new Error('expanded direction tree missing container')
+if (!found.text.includes('▴')) throw new Error('expanded direction tree toggle state missing')
+if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('expanded direction tree missing nodes')
+
 // The nav glyph expands to an svg element.
 const glyphElement = panel.icon().type(panel.icon().props)
 if (glyphElement.type !== 'svg') throw new Error('nav glyph must be an svg')
