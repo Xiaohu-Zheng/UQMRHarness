@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-15-paper-management-category-trees.md
-2026-12-15-paper-management-category-trees.md: 1fbbcbfae92ec19a14b86bbbe9b6744947a30efd
-2026-12-15-paper-management-category-trees.zh.md: 8a441863f7b11e6d8fd6820a54bfface68d4fe3d
+2026-12-15-paper-management-category-trees.md: 82a780660ad6fc2c7abdfa8c4aae777cbf3587c5
+2026-12-15-paper-management-category-trees.zh.md: 319b64a1cdae8f75aa19e91f789c6cf3013cef43

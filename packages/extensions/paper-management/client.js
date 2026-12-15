@@ -551,14 +551,17 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-cat-node', style: { paddingLeft: `${depth * 14}px` } },
           h('input', {
             type: 'checkbox', id: `pm-cat-${node.id}`,
-            checked: draft.categoryIds.includes(node.id),
+            checked: (draft.categoryIds ?? draft.initialCategoryIds).includes(node.id),
             onChange: (event) => {
-              setDraft((previous) => ({
-                ...previous,
-                categoryIds: event.target.checked
-                  ? [...previous.categoryIds, node.id]
-                  : previous.categoryIds.filter((id) => id !== node.id),
-              }))
+              setDraft((previous) => {
+                const current = previous.categoryIds ?? previous.initialCategoryIds
+                return {
+                  ...previous,
+                  categoryIds: event.target.checked
+                    ? [...current, node.id]
+                    : current.filter((id) => id !== node.id),
+                }
+              })
             },
           }),
           h('label', { htmlFor: `pm-cat-${node.id}`, title: node.name }, node.name)),
@@ -584,9 +587,12 @@ window.__ModuleLoader__.load({
         authors: Array.isArray(initial?.authors) ? initial.authors.join(', ') : '',
         publicationDate: initial?.publicationDate ?? '',
         notes: initial?.notes ?? '',
-        // null = the user never touched the picker: the field stays absent
-        // (add then matches by name; edit keeps the stored attachments).
-        categoryIds: Array.isArray(initial?.categoryIds) ? [...initial.categoryIds] : null,
+        // null = the user never touched the picker: the field stays absent on
+        // submit, so a changed direction/UQMR ref re-derives the name-based
+        // attachments on the server (the add path already did this).
+        categoryIds: null,
+        // The picker reads this until the user touches it.
+        initialCategoryIds: Array.isArray(initial?.categoryIds) ? [...initial.categoryIds] : [],
       }))
       const set = (name) => (event) => {
         const value = event.target.value
@@ -608,8 +614,9 @@ window.__ModuleLoader__.load({
           publicationDate: draft.publicationDate.trim(),
           notes: draft.notes,
         }
-        // An untouched picker omits the field entirely; a touched one wins
-        // (an explicit empty list clears the attachments).
+        // An untouched picker omits the field entirely, so a changed
+        // direction or UQMR ref re-derives the attachments by name; a touched
+        // one wins (an explicit empty list clears the attachments).
         if (draft.categoryIds !== null) input.categoryIds = draft.categoryIds
         onSubmit(input)
       }

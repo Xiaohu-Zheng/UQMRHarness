@@ -387,7 +387,9 @@ export class PaperLibraryService extends Service {
 
   /**
    * Update one paper's editable fields. A changed title or `sourceRef` that
-   * would collide with another paper is reported back untouched.
+   * would collide with another paper is reported back untouched. A changed
+   * direction or `taxonomyRef` without an explicit `categoryIds` list
+   * re-derives the name-based tree attachments.
    * @param id - paper id.
    * @param patch - the fields to replace; omitted fields keep their values.
    * @returns `{ status: 'updated', paper }`, `{ status: 'not-found' }`,
@@ -399,12 +401,17 @@ export class PaperLibraryService extends Service {
     if (existing === undefined) return { status: 'not-found' }
     const cleaned = cleanPaperInput(patch, { requireTitle: false, withSourceRef: false })
     if (cleaned.error !== undefined) return cleaned
+    const trackChanged = (cleaned.value.direction !== undefined && cleaned.value.direction !== existing.direction)
+      || (cleaned.value.taxonomyRef !== undefined && cleaned.value.taxonomyRef !== existing.taxonomyRef)
     if (cleaned.value.categoryIds !== undefined) {
       const explicitIds = this.cleanCategoryIds(cleaned.value.categoryIds)
-      // An absent field keeps the stored attachments; an explicit list
-      // replaces them wholesale (an empty list clears them).
+      // An explicit list replaces the attachments wholesale (an empty list
+      // clears them); an absent field keeps them, unless a track field
+      // changed above and re-derives them by name as the add path does.
       if (explicitIds === null) delete cleaned.value.categoryIds
       else cleaned.value.categoryIds = explicitIds
+    } else if (trackChanged) {
+      cleaned.value.categoryIds = this.matchTreeCategories({ ...existing, ...cleaned.value })
     }
     const duplicate = this.findDuplicate(
       { title: cleaned.value.title ?? existing.title, sourceRef: existing.sourceRef },

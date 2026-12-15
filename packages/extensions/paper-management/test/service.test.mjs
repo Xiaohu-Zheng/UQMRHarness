@@ -473,6 +473,20 @@ try {
     const routeCategory = await ht1.web.dispatch('GET', `/paper-management/papers?category=${group.category.id}`)
     assert.equal(routeCategory.json.total, 0)
 
+    // Editing a track field without touching the picker re-derives the
+    // name-based attachments; unrelated edits keep them; an explicit list
+    // wins over the derivation. The helper node is removed again so the
+    // reopen checks below still see the exact surviving tree.
+    const editTarget = await t.createCategory({ tree: 'mine', name: '重挂目标' })
+    const rederived = await t.updatePaper(b4.paper.id, { direction: '重挂目标' })
+    assert.deepEqual(rederived.paper.categoryIds, [editTarget.category.id])
+    const untouched = await t.updatePaper(b4.paper.id, { notes: 'kept' })
+    assert.deepEqual(untouched.paper.categoryIds, [editTarget.category.id])
+    await t.removeCategory(editTarget.category.id)
+    const explicit = await t.updatePaper(b4.paper.id,
+      { direction: '重挂目标', categoryIds: [group.category.id] })
+    assert.deepEqual(explicit.paper.categoryIds, [group.category.id])
+
     // Reopening a seeded database never re-runs the seed: node count and
     // user edits survive.
     assert.equal((await t.renameCategory(group.category.id, '我的方向组')).status, 'renamed')
