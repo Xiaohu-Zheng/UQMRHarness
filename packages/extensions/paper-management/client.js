@@ -104,6 +104,12 @@ window.__ModuleLoader__.load({
       'tree.rename': '重命名',
       'tree.remove': '删除分类',
       'tree.promptName': '分类名称：',
+      'tree.confirm': '确认',
+      'tree.cancel': '取消',
+      'tree.collapseSide': '收起分类栏',
+      'tree.expandSide': '展开分类栏',
+      'tree.collapse': '折叠子分类',
+      'tree.expand': '展开子分类',
       'tree.confirmRemove': '删除分类「{name}」？其子分类将一并删除，相关文献的此归属会被移除（论文本身保留）。',
       'tree.empty': '这里还没有文献。',
       'tree.none': '暂无分类',
@@ -208,6 +214,12 @@ window.__ModuleLoader__.load({
       'tree.rename': 'Rename',
       'tree.remove': 'Delete category',
       'tree.promptName': 'Category name:',
+      'tree.confirm': 'Confirm',
+      'tree.cancel': 'Cancel',
+      'tree.collapseSide': 'Collapse the tree panel',
+      'tree.expandSide': 'Expand the tree panel',
+      'tree.collapse': 'Collapse sub-categories',
+      'tree.expand': 'Expand sub-categories',
       'tree.confirmRemove': 'Delete "{name}"? Its sub-categories are removed too, and papers lose this attachment (the papers stay).',
       'tree.empty': 'No papers here yet.',
       'tree.none': 'No categories yet',
@@ -338,8 +350,11 @@ window.__ModuleLoader__.load({
 .pm-tree-layout { display: flex; gap: 12px; align-items: flex-start; }
 .pm-tree-side { flex: 0 0 172px; min-width: 0; position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; }
 @media (max-width: 420px) { .pm-tree-side { flex-basis: 140px; } }
+.pm-tree-side-collapsed { flex: 0 0 32px; align-items: center; }
+.pm-tree-side-toggle { flex: none; }
 .pm-tree-main { flex: 1 1 auto; min-width: 0; }
 .pm-tree-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.pm-tree-head-actions { display: inline-flex; align-items: center; gap: 0; }
 .pm-tree-head-label { color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
 .pm-tree-list { display: flex; flex-direction: column; gap: 1px; }
 .pm-tree-item { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 2px 4px 2px 0; border-radius: var(--dsw-radius-md); cursor: pointer; color: var(--dsw-alias-label-secondary); transition: background-color 120ms ease, color 120ms ease; }
@@ -349,7 +364,12 @@ window.__ModuleLoader__.load({
 .pm-tree-count { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
 .pm-tree-item-actions { display: none; align-items: center; gap: 0; flex: none; }
 @media (hover: hover) { .pm-tree-item:hover .pm-tree-item-actions, .pm-tree-item:focus-within .pm-tree-item-actions { display: inline-flex; } }
-.pm-tree-children { margin-left: 11px; padding-left: 5px; border-left: 0.5px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 1px; }
+.pm-tree-caret { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 22px; padding: 0; border: none; background: none; color: var(--dsw-alias-label-tertiary); cursor: pointer; font-size: 10px; }
+.pm-tree-caret-spacer { flex: none; width: 16px; }
+.pm-tree-editor { display: flex; align-items: center; gap: 4px; padding: 2px 4px 2px 0; }
+.pm-tree-editor input { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 22px; padding: 0 6px; }
+.pm-tree-editor .pm-icon-btn { flex: none; }
+.pm-tree-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 1px; }
 .pm-tree-form { display: flex; flex-direction: column; gap: 10px; }
 .pm-cat-group { display: flex; flex-direction: column; gap: 2px; }
 .pm-cat-group + .pm-cat-group { margin-top: 8px; }
@@ -873,24 +893,61 @@ window.__ModuleLoader__.load({
 
     /**
      * The category-tree sidebar for one tree: the two fixed rows ("all
-     * papers" and "uncategorized") above the fully expanded node tree, and
-     * the head "+" to create a top-level category. Each node row shows its
-     * direct-mount count and, on hover, the add/rename/remove actions.
+     * papers" and "uncategorized") above the node tree, and the head
+     * actions to create a top-level category and collapse the panel. Each
+     * node row shows a collapse caret when it has children (children hide
+     * behind it; the vertical guide line connects parents to their
+     * subtree), its direct-mount count, and, on hover, the add/rename/
+     * remove actions. Creating and renaming run in an inline editor row
+     * driven by `editor` — window.prompt is unavailable inside Electron.
      * `selected` names the active row: a category id, `''` for all papers,
      * `'?'` for uncategorized (no category id can collide with it).
      */
-    function CategoryTree({ t, label, ready, selected, busy, onSelect, onCreate, onRename, onRemove }) {
+    function CategoryTree({
+      t, label, ready, selected, busy, collapsedIds, sideCollapsed,
+      onSelect, onToggleNode, onToggleSide, onCreate, onRename, onRemove,
+      editor, onEditorDraft, onEditorSubmit, onEditorCancel,
+    }) {
+      if (sideCollapsed) {
+        return h('aside', { className: 'pm-tree-side pm-tree-side-collapsed' },
+          h('button', {
+            type: 'button', className: 'pm-icon-btn pm-tree-side-toggle',
+            title: t('tree.expandSide'), 'aria-label': t('tree.expandSide'),
+            onClick: onToggleSide,
+          }, '›'))
+      }
       const byParent = new Map()
       for (const node of ready.nodes) {
         const list = byParent.get(node.parentId) ?? []
         list.push(node)
         byParent.set(node.parentId, list)
       }
+      const editorRow = (key) => h('div', { className: 'pm-tree-editor', key },
+        h('input', {
+          value: editor.draft, placeholder: t('tree.promptName'), autoFocus: true,
+          onChange: (event) => onEditorDraft(event.target.value),
+          onKeyDown: (event) => {
+            if (event.key === 'Enter') onEditorSubmit()
+            if (event.key === 'Escape') onEditorCancel()
+          },
+        }),
+        h('button', {
+          type: 'button', className: 'pm-icon-btn', disabled: busy || editor.draft.trim() === '',
+          title: t('tree.confirm'), 'aria-label': t('tree.confirm'),
+          onClick: onEditorSubmit,
+        }, '✓'),
+        h('button', {
+          type: 'button', className: 'pm-icon-btn', disabled: busy,
+          title: t('tree.cancel'), 'aria-label': t('tree.cancel'),
+          onClick: onEditorCancel,
+        }, '✕'))
+      const editorFor = (node) => editor !== null && editor.mode === 'rename' && editor.node.id === node.id
+      const newUnder = (parentId) => editor !== null && editor.mode === 'create' && editor.parentId === parentId
       const actions = (node) => h('span', { className: 'pm-tree-item-actions' },
         h('button', {
           type: 'button', className: 'pm-icon-btn', disabled: busy,
           title: t('tree.addChild'), 'aria-label': t('tree.addChild'),
-          onClick: (event) => { event.stopPropagation(); onCreate(node) },
+          onClick: (event) => { event.stopPropagation(); onCreate(node.id) },
         }, h(IconAdd)),
         h('button', {
           type: 'button', className: 'pm-icon-btn', disabled: busy,
@@ -908,30 +965,51 @@ window.__ModuleLoader__.load({
       },
       h('span', { className: 'pm-tree-name', title: name }, name),
       count > 0 ? h('span', { className: 'pm-tree-count' }, String(count)) : null)
-      const branch = (node) => h('div', { key: node.id },
-        h('div', {
-          className: 'pm-tree-item', 'aria-selected': selected === node.id,
-          onClick: () => onSelect(node.id),
-        },
-        h('span', { className: 'pm-tree-name', title: node.name }, node.name),
-        (ready.counts[node.id] ?? 0) > 0
-          ? h('span', { className: 'pm-tree-count' }, String(ready.counts[node.id]))
-          : null,
-        actions(node)),
-        (byParent.get(node.id) ?? []).length > 0
-          ? h('div', { className: 'pm-tree-children' }, (byParent.get(node.id) ?? []).map((child) => branch(child)))
-          : null)
+      const branch = (node) => {
+        const children = byParent.get(node.id) ?? []
+        const collapsed = collapsedIds.includes(node.id)
+        return h('div', { key: node.id },
+          h('div', {
+            className: 'pm-tree-item', 'aria-selected': selected === node.id,
+            onClick: () => onSelect(node.id),
+          },
+          children.length > 0
+            ? h('button', {
+              type: 'button', className: 'pm-tree-caret', disabled: busy,
+              title: collapsed ? t('tree.expand') : t('tree.collapse'),
+              'aria-label': collapsed ? t('tree.expand') : t('tree.collapse'),
+              onClick: (event) => { event.stopPropagation(); onToggleNode(node.id) },
+            }, collapsed ? '▸' : '▾')
+            : h('span', { className: 'pm-tree-caret-spacer' }),
+          h('span', { className: 'pm-tree-name', title: node.name }, node.name),
+          (ready.counts[node.id] ?? 0) > 0
+            ? h('span', { className: 'pm-tree-count' }, String(ready.counts[node.id]))
+            : null,
+          actions(node)),
+          editorFor(node) ? editorRow(`edit:${node.id}`) : null,
+          newUnder(node.id) ? editorRow(`new:${node.id}`) : null,
+          children.length > 0 && !collapsed
+            ? h('div', { className: 'pm-tree-children' }, children.map((child) => branch(child)))
+            : null)
+      }
       return h('aside', { className: 'pm-tree-side' },
         h('div', { className: 'pm-tree-head' },
           h('span', { className: 'pm-tree-head-label' }, label),
-          h('button', {
-            type: 'button', className: 'pm-icon-btn', disabled: busy,
-            title: t('tree.addRoot'), 'aria-label': t('tree.addRoot'),
-            onClick: () => onCreate(null),
-          }, h(IconAdd))),
+          h('span', { className: 'pm-tree-head-actions' },
+            h('button', {
+              type: 'button', className: 'pm-icon-btn', disabled: busy,
+              title: t('tree.addRoot'), 'aria-label': t('tree.addRoot'),
+              onClick: () => onCreate(''),
+            }, h(IconAdd)),
+            h('button', {
+              type: 'button', className: 'pm-icon-btn pm-tree-side-toggle',
+              title: t('tree.collapseSide'), 'aria-label': t('tree.collapseSide'),
+              onClick: onToggleSide,
+            }, '‹'))),
         h('div', { className: 'pm-tree-list' },
-          row('', t('tree.all'), selected === '', 0),
+          row('', t('tree.all'), selected === '', ready.mounted ?? 0),
           row('?', t('tree.uncategorized'), selected === '?', ready.uncategorized),
+          newUnder('') ? editorRow('new-root') : null,
           (byParent.get('') ?? []).map((node) => branch(node))))
     }
 
@@ -941,7 +1019,12 @@ window.__ModuleLoader__.load({
      * (the server aggregates descendants). The right column keeps the
      * search, the compact card list, and the pager.
      */
-    function TreeBrowseView({ t, label, ready, papers, browse, onBrowse, busy, onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames }) {
+    function TreeBrowseView({
+      t, label, ready, papers, browse, onBrowse, busy,
+      collapsedIds, sideCollapsed, onToggleNode, onToggleSide,
+      editor, onEditorDraft, onEditorSubmit, onEditorCancel,
+      onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames,
+    }) {
       const selected = browse.uncategorized ? '?' : browse.node
       const select = (key) => {
         if (key === '?') onBrowse({ node: '', uncategorized: true, page: 0 })
@@ -954,7 +1037,12 @@ window.__ModuleLoader__.load({
       const searching = browse.q.trim() !== ''
       return h('div', { className: 'pm-tree-layout' },
         ready !== null
-          ? h(CategoryTree, { t, label, ready, selected, busy, onSelect: select, onCreate, onRename, onRemove })
+          ? h(CategoryTree, {
+            t, label, ready, selected, busy,
+            collapsedIds, sideCollapsed, onToggleNode, onToggleSide,
+            editor, onEditorDraft, onEditorSubmit, onEditorCancel,
+            onSelect: select, onCreate, onRename, onRemove,
+          })
           : null,
         h('main', { className: 'pm-tree-main' },
           h('div', { className: 'pm-toolbar' },
@@ -1055,8 +1143,8 @@ window.__ModuleLoader__.load({
       const [taxonomy, setTaxonomy] = React.useState(null)
       const [trees, setTrees] = React.useState({ phase: 'loading' })
       const [treeViews, setTreeViews] = React.useState({
-        mine: { node: '', uncategorized: false, page: 0, q: '' },
-        uqmr: { node: '', uncategorized: false, page: 0, q: '' },
+        mine: { node: '', uncategorized: false, page: 0, q: '', collapsedIds: [] },
+        uqmr: { node: '', uncategorized: false, page: 0, q: '', collapsedIds: [] },
       })
       const [treePapers, setTreePapers] = React.useState({ phase: 'loading' })
       const [settings, setSettings] = React.useState({ phase: 'loading' })
@@ -1064,6 +1152,8 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null)
       const [dupPrompt, setDupPrompt] = React.useState(null)
       const [formError, setFormError] = React.useState(null)
+      const [treeEditor, setTreeEditor] = React.useState(null)
+      const [sideCollapsed, setSideCollapsed] = React.useState(false)
 
       const query = React.useMemo(() => {
         const params = new URLSearchParams()
@@ -1112,6 +1202,7 @@ window.__ModuleLoader__.load({
         const params = new URLSearchParams()
         if (browse.node !== '') params.set('category', browse.node)
         else if (browse.uncategorized) params.set('uncategorized', activeTree)
+        else params.set('tree', activeTree)
         if (browse.q.trim() !== '') params.set('q', browse.q.trim())
         params.set('offset', String(browse.page * PAGE_SIZE))
         params.set('limit', String(PAGE_SIZE))
@@ -1351,45 +1442,69 @@ window.__ModuleLoader__.load({
         }
       }, [loadLibrary, loadSummary, t])
 
-      /** Create one category (an empty parentId creates a root node). */
-      const createCategory = React.useCallback(async (tree, parentId) => {
-        const name = window.prompt(t('tree.promptName'))
-        if (name === null) return
-        const trimmed = name.trim()
-        if (trimmed === '') return
-        setBusy(true)
-        try {
-          await requestJson(routeUrl('tree'), {
-            method: 'POST',
-            headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ tree, parentId, name: trimmed }),
-          })
-        } catch (error) {
-          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
-        } finally {
-          if (alive.current) setBusy(false)
+      /** Open the inline editor: create under `parentId` or rename `node`. */
+      const openTreeEditor = React.useCallback((mode, parentId, node) => {
+        setTreeEditor({ mode, parentId, node, draft: node?.name ?? '' })
+        // Creating under a collapsed parent would hide the editor row.
+        if (mode === 'create' && parentId !== '') {
+          setTreeViews((current) => ({
+            ...current,
+            [activeTree]: {
+              ...current[activeTree],
+              collapsedIds: current[activeTree].collapsedIds.filter((id) => id !== parentId),
+            },
+          }))
         }
-      }, [t])
+      }, [activeTree])
 
-      /** Rename one category in place (the move half of PUT stays an API action). */
-      const renameCategory = React.useCallback(async (tree, node) => {
-        const name = window.prompt(t('tree.promptName'), node.name)
-        if (name === null) return
-        const trimmed = name.trim()
-        if (trimmed === '' || trimmed === node.name) return
+      const setTreeEditorDraft = React.useCallback((draft) => {
+        setTreeEditor((current) => (current === null ? current : { ...current, draft }))
+      }, [])
+
+      const cancelTreeEditor = React.useCallback(() => setTreeEditor(null), [])
+
+      /** Submit the inline editor: POST a new node or PUT the new name. */
+      const submitTreeEditor = React.useCallback(async () => {
+        if (treeEditor === null) return
+        const name = treeEditor.draft.trim()
+        if (name === '') return
+        const renaming = treeEditor.mode === 'rename'
+        if (renaming && name === treeEditor.node.name) {
+          setTreeEditor(null)
+          return
+        }
         setBusy(true)
         try {
-          await requestJson(`${routeUrl('tree')}/${encodeURIComponent(node.id)}`, {
-            method: 'PUT',
+          await requestJson(renaming
+            ? `${routeUrl('tree')}/${encodeURIComponent(treeEditor.node.id)}`
+            : routeUrl('tree'), {
+            method: renaming ? 'PUT' : 'POST',
             headers: { 'content-type': 'application/json' },
-            body: JSON.stringify({ name: trimmed }),
+            body: JSON.stringify(renaming
+              ? { name }
+              : { tree: activeTree, parentId: treeEditor.parentId, name }),
           })
+          if (!alive.current) return
+          setTreeEditor(null)
         } catch (error) {
           if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [t])
+      }, [treeEditor, activeTree])
+
+      /** Collapse or expand one node's children in the active tree. */
+      const toggleNode = React.useCallback((nodeId) => {
+        setTreeViews((current) => {
+          const pane = current[activeTree]
+          const collapsedIds = pane.collapsedIds.includes(nodeId)
+            ? pane.collapsedIds.filter((id) => id !== nodeId)
+            : [...pane.collapsedIds, nodeId]
+          return { ...current, [activeTree]: { ...pane, collapsedIds } }
+        })
+      }, [activeTree])
+
+      const toggleSide = React.useCallback(() => setSideCollapsed((value) => !value), [])
 
       /** Delete one category subtree after the browser confirm. */
       const removeCategory = React.useCallback(async (tree, node) => {
@@ -1530,8 +1645,14 @@ window.__ModuleLoader__.load({
                       label: t(view.name === 'dicts' ? 'tab.dicts' : 'tab.taxonomy'),
                       ready: trees.phase === 'ready' ? trees.data[activeTree] : null,
                       papers: treePapers, browse, onBrowse: setBrowse,
-                      onCreate: (parent) => createCategory(activeTree, parent?.id ?? ''),
-                      onRename: (node) => renameCategory(activeTree, node),
+                      collapsedIds: browse.collapsedIds,
+                      sideCollapsed, onToggleNode: toggleNode, onToggleSide: toggleSide,
+                      editor: treeEditor,
+                      onEditorDraft: setTreeEditorDraft,
+                      onEditorSubmit: submitTreeEditor,
+                      onEditorCancel: cancelTreeEditor,
+                      onCreate: (parentId) => openTreeEditor('create', parentId, null),
+                      onRename: (node) => openTreeEditor('rename', '', node),
                       onRemove: (node) => removeCategory(activeTree, node),
                       onOpen: openDetail, onEdit: openDocEdit, onDelete: removePaper,
                     })

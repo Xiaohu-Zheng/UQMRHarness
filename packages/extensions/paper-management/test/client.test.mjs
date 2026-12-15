@@ -144,7 +144,7 @@ if (!found.text.includes('正在读取文献库…')) throw new Error('body miss
 
 // Every view renders from a scripted state. Hook order: view, summary,
 // library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings,
-// busy, notice, dup, form error.
+// busy, notice, dup, form error, tree editor, side collapsed.
 const paper = (over = {}) => ({
   id: 'p1', title: 'Test paper', link: 'https://example.com', codeLink: '',
   direction: '可靠性', algorithmName: 'MC', taxonomyRef: 'multiscale/xxx',
@@ -154,7 +154,7 @@ const paper = (over = {}) => ({
   createdAt: 0, updatedAt: 0, ...over,
 })
 const ready = { phase: 'ready', data: { entries: [] } }
-const freshBrowse = { node: '', uncategorized: false, page: 0, q: '' }
+const freshBrowse = { node: '', uncategorized: false, page: 0, q: '', collapsedIds: [] }
 const treeNodes = [
   { id: 'mine:root', parentId: '', name: '监测收藏', position: 0 },
   { id: 'mine:leaf', parentId: 'mine:root', name: '结构可靠性', position: 0 },
@@ -166,9 +166,9 @@ const treesReady = {
     uqmr: { tree: 'uqmr', nodes: [], counts: {}, uncategorized: 0 },
   },
 }
-const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, trees = { phase: 'loading' }, treeViews = { mine: freshBrowse, uqmr: freshBrowse }, treePapers = { phase: 'ready', data: { total: 0, papers: [] } }, settings = ready, dupPrompt = null }) => {
+const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, trees = { phase: 'loading' }, treeViews = { mine: freshBrowse, uqmr: freshBrowse }, treePapers = { phase: 'ready', data: { total: 0, papers: [] } }, settings = ready, dupPrompt = null, treeEditor = null, sideCollapsed = false }) => {
   const found = { classes: [], text: [] }
-  collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null]), found)
+  collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null, treeEditor, sideCollapsed]), found)
   return found
 }
 const assertClasses = (found, label, expected) => {
@@ -208,11 +208,28 @@ found = renderView({ view: { name: 'detail', doc: paper({ categoryIds: ['mine:le
 if (!found.text.includes('分类归属') || !found.text.includes('结构可靠性')) throw new Error('detail category chips missing')
 
 // Each tree tab renders the sticky sidebar (all/uncategorized rows, the
-// expanded nodes with their counts) beside the selected subtree's papers.
+// collapsible nodes with their carets and counts) beside the selected
+// subtree's papers.
 found = renderView({ view: { name: 'dicts' }, trees: treesReady, treePapers: { phase: 'ready', data: { total: 1, papers: [paper({ categoryIds: ['mine:root'] })] } } })
-assertClasses(found, 'dicts', ['pm-tree-layout', 'pm-tree-side', 'pm-tree-head', 'pm-tree-head-label', 'pm-tree-list', 'pm-tree-item', 'pm-tree-name', 'pm-tree-count', 'pm-tree-children', 'pm-tree-main', 'pm-stack', 'pm-list-card', 'pm-card'])
+assertClasses(found, 'dicts', ['pm-tree-layout', 'pm-tree-side', 'pm-tree-head', 'pm-tree-head-label', 'pm-tree-head-actions', 'pm-tree-list', 'pm-tree-item', 'pm-tree-name', 'pm-tree-count', 'pm-tree-caret', 'pm-tree-children', 'pm-tree-main', 'pm-stack', 'pm-list-card', 'pm-card'])
 if (!found.text.includes('全部文献') || !found.text.includes('未分类')) throw new Error('tree sidebar fixed rows missing')
 if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('tree nodes missing')
+if (!found.classes.includes('pm-tree-caret-spacer')) throw new Error('leaf nodes need a caret spacer')
+
+// The tree editor renders inline where it was opened: root-level create
+// above the node list, rename below its node row.
+found = renderView({ view: { name: 'dicts' }, trees: treesReady, treeEditor: { mode: 'create', parentId: '', node: null, draft: '' } })
+assertClasses(found, 'root create', ['pm-tree-editor'])
+found = renderView({ view: { name: 'dicts' }, trees: treesReady, treeEditor: { mode: 'rename', parentId: '', node: treeNodes[0], draft: '监测收藏' } })
+assertClasses(found, 'rename', ['pm-tree-editor'])
+
+// A collapsed node hides its children; a collapsed sidebar hides the list.
+found = renderView({ view: { name: 'dicts' }, trees: treesReady, treeViews: { mine: { ...freshBrowse, collapsedIds: ['mine:root'] }, uqmr: freshBrowse } })
+if (found.classes.includes('pm-tree-children')) throw new Error('collapsed node must hide its children')
+if (!found.classes.includes('pm-tree-caret')) throw new Error('collapsed node still needs its caret')
+found = renderView({ view: { name: 'dicts' }, trees: treesReady, sideCollapsed: true })
+assertClasses(found, 'side collapsed', ['pm-tree-side-collapsed', 'pm-tree-side-toggle'])
+if (found.classes.includes('pm-tree-list')) throw new Error('collapsed sidebar must hide the tree list')
 
 // The sibling tab shows the other tree; its empty list uses the tree copy.
 found = renderView({ view: { name: 'taxonomy' }, trees: treesReady })
