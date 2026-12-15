@@ -3,13 +3,14 @@
  *
  * Registers a right-Sidebar page type ("论文管理") with a guide entry, and its
  * body: the library (search, filters, grid/list views, paging), one paper's
- * detail and edit form, the A-track dictionary manager, the B-track taxonomy
- * browser, and the PDF-root settings.
+ * detail and edit form, the two hierarchical category trees ("我的文献" and
+ * "UQMR文献": a tree sidebar beside the papers attached to the selected
+ * node), and the PDF-root settings.
  *
  * Everything is read from the Host over document-relative JSON routes served
  * by the same web server, so the panel works in the served Web page and in
  * the Desktop window (whose protocol handler forwards unknown paths to its
- * Host). Library/dictionary/settings changes made elsewhere — including by
+ * Host). Library/tree/settings changes made elsewhere — including by
  * the paper-watch panel and the `paper_library` tool — arrive over the
  * plugin's event stream and refresh the visible view.
  *
@@ -37,8 +38,8 @@ window.__ModuleLoader__.load({
       'status.error': '读取失败',
       'status.problem': '提示',
       'tab.library': '文献库',
-      'tab.dicts': '字典',
-      'tab.taxonomy': '分类',
+      'tab.dicts': '我的文献',
+      'tab.taxonomy': 'UQMR文献',
       'tab.settings': '设置',
       'action.add': '添加论文',
       'action.adding': '添加中…',
@@ -96,17 +97,18 @@ window.__ModuleLoader__.load({
       'dup.byTitle': '库中已有同标题论文',
       'dup.bySourceRef': '库中已有同来源论文',
       'dup.existing': '已有',
-      'dicts.title': '方向与算法字典',
-      'dicts.lead': 'A 轨分类字典：录入论文时填写的方向与算法名会自动收录到这里，也可以手动维护。',
-      'dicts.direction': '方向',
-      'dicts.algorithm': '算法',
-      'dicts.addPlaceholder': '输入名称后回车添加',
-      'dicts.empty': '暂无条目',
-      'dicts.confirmRemove': '确定删除字典项「{name}」吗？已有论文上保存的名称不受影响。',
-      'dicts.count': '{count} 项',
-      'taxonomy.title': 'UQMRLab 分类体系',
-      'taxonomy.lead': 'B 轨对齐 uqmrlib 五方向 29 子类别。在论文表单里选择一个子类别，即完成与算法库的对齐；留空表示暂不对齐。',
-      'taxonomy.count': '{count} 个子类别',
+      'tree.all': '全部文献',
+      'tree.uncategorized': '未分类',
+      'tree.addRoot': '新建分类',
+      'tree.addChild': '新建子分类',
+      'tree.rename': '重命名',
+      'tree.remove': '删除分类',
+      'tree.promptName': '分类名称：',
+      'tree.confirmRemove': '删除分类「{name}」？其子分类将一并删除，相关文献的此归属会被移除（论文本身保留）。',
+      'tree.empty': '这里还没有文献。',
+      'tree.none': '暂无分类',
+      'form.categories': '分类归属',
+      'form.categoriesHint': '在两棵分类树中勾选（可多选）；全部留空时，新增论文会按方向与算法名自动挂载',
       'settings.title': '设置',
       'settings.pdfRoot': 'PDF 存储根目录',
       'settings.pdfRootHint': 'PDF 文件存放在此目录下（以 <论文ID>.pdf 命名）。留空使用默认位置；修改立即生效，已有记录的相对路径不变。',
@@ -140,8 +142,8 @@ window.__ModuleLoader__.load({
       'status.error': 'Failed to load',
       'status.problem': 'Notice',
       'tab.library': 'Library',
-      'tab.dicts': 'Dictionaries',
-      'tab.taxonomy': 'Taxonomy',
+      'tab.dicts': 'My papers',
+      'tab.taxonomy': 'UQMR papers',
       'tab.settings': 'Settings',
       'action.add': 'Add paper',
       'action.adding': 'Adding…',
@@ -199,17 +201,18 @@ window.__ModuleLoader__.load({
       'dup.byTitle': 'A paper with the same title is already in the library',
       'dup.bySourceRef': 'A paper from the same source is already in the library',
       'dup.existing': 'Existing',
-      'dicts.title': 'Direction and algorithm dictionaries',
-      'dicts.lead': 'Track A: the direction and algorithm names typed into papers are collected here automatically, and you can maintain them by hand.',
-      'dicts.direction': 'Direction',
-      'dicts.algorithm': 'Algorithm',
-      'dicts.addPlaceholder': 'Type a name and press Enter to add',
-      'dicts.empty': 'No entries yet',
-      'dicts.confirmRemove': 'Remove dictionary entry "{name}"? Names already saved on papers are unaffected.',
-      'dicts.count': '{count} entries',
-      'taxonomy.title': 'UQMRLab taxonomy',
-      'taxonomy.lead': 'Track B aligns with the uqmrlib five directions and 29 sub-categories. Pick one on a paper to align it with the algorithm library; leave it empty to skip alignment.',
-      'taxonomy.count': '{count} sub-categories',
+      'tree.all': 'All papers',
+      'tree.uncategorized': 'Uncategorized',
+      'tree.addRoot': 'New category',
+      'tree.addChild': 'New sub-category',
+      'tree.rename': 'Rename',
+      'tree.remove': 'Delete category',
+      'tree.promptName': 'Category name:',
+      'tree.confirmRemove': 'Delete "{name}"? Its sub-categories are removed too, and papers lose this attachment (the papers stay).',
+      'tree.empty': 'No papers here yet.',
+      'tree.none': 'No categories yet',
+      'form.categories': 'Categories',
+      'form.categoriesHint': 'Pick from both trees (multi-select); leaving all unchecked lets a new paper auto-attach by its direction and algorithm names',
       'settings.title': 'Settings',
       'settings.pdfRoot': 'PDF storage root',
       'settings.pdfRootHint': 'PDF files live under this directory (named <paper id>.pdf). Empty means the default location; changes take effect immediately and stored relative paths stay valid.',
@@ -325,21 +328,6 @@ window.__ModuleLoader__.load({
 .pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
 .pm-dup-existing { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
 .pm-dup-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.pm-dict-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-@media (max-width: 420px) { .pm-dict-grid { grid-template-columns: 1fr; } }
-.pm-dict-col { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
-.pm-input-box { box-sizing: border-box; width: 100%; height: 30px; padding: 0 9px; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); outline: none; transition: border-color 120ms ease; }
-.pm-input-box:focus { border-color: var(--dsw-alias-state-business-primary); }
-.pm-input-box::placeholder { color: var(--dsw-alias-label-dimmed); }
-.pm-dict-list { display: flex; flex-direction: column; gap: 1px; }
-.pm-dict-item { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
-.pm-dict-name { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 20px; overflow-wrap: anywhere; }
-.pm-tax-group { margin-bottom: 14px; }
-.pm-tax-dir { display: flex; align-items: baseline; gap: 6px; margin-bottom: 6px; color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
-.pm-tax-count { color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 400; font-variant-numeric: tabular-nums; }
-.pm-tax-items { display: flex; flex-wrap: wrap; gap: 5px; }
-.pm-tax-chip { padding: 2px 9px; font-size: 11px; line-height: 18px; color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 999px; transition: color 120ms ease, border-color 120ms ease; }
-@media (hover: hover) { .pm-tax-chip:hover { color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l3); } }
 .pm-notice { box-sizing: border-box; padding: 6px 9px; font-size: 12px; line-height: 18px; border-radius: var(--dsw-radius-md); border: 0.5px solid transparent; }
 .pm-notice-note { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l1); }
 .pm-notice-error { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-interactive-bg-hover-danger); border-color: var(--dsw-alias-state-error-secondary); }
@@ -347,6 +335,27 @@ window.__ModuleLoader__.load({
 .pm-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
 .pm-kv-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pm-kv-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
+.pm-tree-layout { display: flex; gap: 12px; align-items: flex-start; }
+.pm-tree-side { flex: 0 0 172px; min-width: 0; position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; }
+@media (max-width: 420px) { .pm-tree-side { flex-basis: 140px; } }
+.pm-tree-main { flex: 1 1 auto; min-width: 0; }
+.pm-tree-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+.pm-tree-head-label { color: var(--dsw-alias-label-tertiary); font-size: 11px; font-weight: 600; letter-spacing: .02em; }
+.pm-tree-list { display: flex; flex-direction: column; gap: 1px; }
+.pm-tree-item { display: flex; align-items: center; gap: 2px; min-width: 0; padding: 2px 4px 2px 0; border-radius: var(--dsw-radius-md); cursor: pointer; color: var(--dsw-alias-label-secondary); transition: background-color 120ms ease, color 120ms ease; }
+@media (hover: hover) { .pm-tree-item:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
+.pm-tree-item[aria-selected='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-selected, var(--dsw-alias-interactive-bg-hover)); font-weight: 500; }
+.pm-tree-name { flex: 1 1 auto; min-width: 0; font: inherit; font-size: 12px; line-height: 22px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; background: none; border: none; padding: 0; cursor: pointer; color: inherit; }
+.pm-tree-count { flex: none; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; font-variant-numeric: tabular-nums; }
+.pm-tree-item-actions { display: none; align-items: center; gap: 0; flex: none; }
+@media (hover: hover) { .pm-tree-item:hover .pm-tree-item-actions, .pm-tree-item:focus-within .pm-tree-item-actions { display: inline-flex; } }
+.pm-tree-children { margin-left: 11px; padding-left: 5px; border-left: 0.5px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 1px; }
+.pm-tree-form { display: flex; flex-direction: column; gap: 10px; }
+.pm-cat-group { display: flex; flex-direction: column; gap: 2px; }
+.pm-cat-group + .pm-cat-group { margin-top: 8px; }
+.pm-cat-node { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
+.pm-cat-node input { width: auto; margin: 0; }
+.pm-cat-node label { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 `
 
     /** Insert the style element once per page. */
@@ -462,13 +471,22 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M9.5 3.5 5 8l4.5 4.5', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
     }
 
-    function IconTag() {
+    /** Category-tree glyph: one parent node branching into two children. */
+    function IconTree() {
       return h('svg', { viewBox: '0 0 16 16', width: 13, height: 13, 'aria-hidden': true },
         h('path', {
-          d: 'M2.5 8.2V3a.5.5 0 0 1 .5-.5h5.2a1 1 0 0 1 .7.3l4.6 4.6a1 1 0 0 1 0 1.4l-3.9 3.9a1 1 0 0 1-1.4 0L2.8 8.9a1 1 0 0 1-.3-.7Z',
+          d: 'M5.5 3.2h5a1 1 0 0 1 1 1v1.6a1 1 0 0 1-1 1h-5a1 1 0 0 1-1-1V4.2a1 1 0 0 1 1-1Z',
           fill: 'none', stroke: 'currentColor', 'stroke-width': 1.2, 'stroke-linejoin': 'round',
         }),
-        h('circle', { cx: 5.4, cy: 5.4, r: 0.9, fill: 'currentColor' }))
+        h('path', {
+          d: 'M3.5 9.2h4a1 1 0 0 1 1 1v1.6a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1Z',
+          fill: 'none', stroke: 'currentColor', 'stroke-width': 1.2, 'stroke-linejoin': 'round',
+        }),
+        h('path', {
+          d: 'M9.5 9.2h3a1 1 0 0 1 1 1v1.6a1 1 0 0 1-1 1h-3a1 1 0 0 1-1-1v-1.6a1 1 0 0 1 1-1Z',
+          fill: 'none', stroke: 'currentColor', 'stroke-width': 1.2, 'stroke-linejoin': 'round',
+        }),
+        h('path', { d: 'M8 7v2.2', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linecap': 'round' }))
     }
 
     function IconSettings() {
@@ -503,10 +521,37 @@ window.__ModuleLoader__.load({
     }
 
     /**
+     * Render one category-tree branch as indented checkboxes. `depth` only
+     * drives the left inset; the whole tree stays expanded.
+     */
+    function CategoryChecks({ nodes, byParent, depth, draft, setDraft }) {
+      const children = byParent.get('') ?? []
+      const own = depth === 0 ? children : nodes
+      return own.map((node) => h('div', { key: node.id },
+        h('div', { className: 'pm-cat-node', style: { paddingLeft: `${depth * 14}px` } },
+          h('input', {
+            type: 'checkbox', id: `pm-cat-${node.id}`,
+            checked: draft.categoryIds.includes(node.id),
+            onChange: (event) => {
+              setDraft((previous) => ({
+                ...previous,
+                categoryIds: event.target.checked
+                  ? [...previous.categoryIds, node.id]
+                  : previous.categoryIds.filter((id) => id !== node.id),
+              }))
+            },
+          }),
+          h('label', { htmlFor: `pm-cat-${node.id}`, title: node.name }, node.name)),
+        h(CategoryChecks, {
+          nodes: byParent.get(node.id) ?? [], byParent, depth: depth + 1, draft, setDraft,
+        })))
+    }
+
+    /**
      * The add/edit form. Both uses share one component: `initial` carries the
      * stored document for an edit, absent for an add.
      */
-    function PaperForm({ t, dictNames, taxonomy, initial, pending, error, onSubmit, onCancel }) {
+    function PaperForm({ t, dictNames, taxonomy, treeNodes, initial, pending, error, onSubmit, onCancel }) {
       const isEdit = initial !== null && initial !== undefined
       const [draft, setDraft] = React.useState(() => ({
         title: initial?.title ?? '',
@@ -520,6 +565,9 @@ window.__ModuleLoader__.load({
         authors: Array.isArray(initial?.authors) ? initial.authors.join(', ') : '',
         publicationDate: initial?.publicationDate ?? '',
         notes: initial?.notes ?? '',
+        // null = the user never touched the picker: the field stays absent
+        // (add then matches by name; edit keeps the stored attachments).
+        categoryIds: Array.isArray(initial?.categoryIds) ? [...initial.categoryIds] : null,
       }))
       const set = (name) => (event) => {
         const value = event.target.value
@@ -529,7 +577,7 @@ window.__ModuleLoader__.load({
       const submit = () => {
         if (titleMissing || pending) return
         const splitList = (text) => text.split(/[,，;；]/).map((item) => item.trim()).filter((item) => item !== '')
-        onSubmit({
+        const input = {
           title: draft.title.trim(),
           link: draft.link.trim(),
           codeLink: draft.codeLink.trim(),
@@ -541,7 +589,11 @@ window.__ModuleLoader__.load({
           authors: splitList(draft.authors),
           publicationDate: draft.publicationDate.trim(),
           notes: draft.notes,
-        })
+        }
+        // An untouched picker omits the field entirely; a touched one wins
+        // (an explicit empty list clears the attachments).
+        if (draft.categoryIds !== null) input.categoryIds = draft.categoryIds
+        onSubmit(input)
       }
       const directionOptions = dictNames.direction ?? []
       const algorithmOptions = dictNames.algorithm ?? []
@@ -581,6 +633,26 @@ window.__ModuleLoader__.load({
               ...(taxonomy?.categories ?? [])
                 .filter((category) => category.path.startsWith(`${direction.id}/`))
                 .map((category) => h('option', { key: category.path, value: category.path }, `${category.path} ${category.zh}`)))))),
+        treeNodes !== null
+          ? h('div', { className: 'pm-form-row' },
+            h('label', { className: 'pm-label' }, t('form.categories')),
+            h('div', { className: 'pm-tree-form' },
+              ['mine', 'uqmr'].map((tree) => {
+                const nodes = treeNodes[tree] ?? []
+                const byParent = new Map()
+                for (const node of nodes) {
+                  const list = byParent.get(node.parentId) ?? []
+                  list.push(node)
+                  byParent.set(node.parentId, list)
+                }
+                return h('div', { key: tree, className: 'pm-cat-group' },
+                  h('div', { className: 'pm-section-label' }, t(`tab.${tree === 'mine' ? 'dicts' : 'taxonomy'}`)),
+                  nodes.length === 0
+                    ? h('div', { className: 'pm-hint' }, t('tree.none'))
+                    : h(CategoryChecks, { nodes: byParent.get('') ?? [], byParent, depth: 0, draft, setDraft }))
+              })),
+            h('div', { className: 'pm-hint' }, t('form.categoriesHint')))
+          : null,
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.authors')),
           h('input', { type: 'text', value: draft.authors, placeholder: t('form.authorsHint'), onChange: set('authors') })),
@@ -611,11 +683,12 @@ window.__ModuleLoader__.load({
      * whole card opens the detail; the icon buttons stop the propagation so
      * they never double-fire the open.
      */
-    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false }) {
+    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [] }) {
       const chips = []
       if (doc.direction !== '') chips.push(h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction))
       if (doc.algorithmName !== '') chips.push(h('span', { key: 'alg', className: 'pm-chip', title: doc.algorithmName }, doc.algorithmName))
       if (doc.taxonomyRef !== '') chips.push(h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef))
+      categoryNames.forEach((name) => chips.push(h('span', { key: `cat:${name}`, className: 'pm-chip' }, name)))
       const metaBits = []
       if (doc.authors.length > 0) metaBits.push(doc.authors.join('、'))
       if (doc.publicationDate !== '') metaBits.push(doc.publicationDate)
@@ -646,7 +719,7 @@ window.__ModuleLoader__.load({
      * The library view: search and filters, the grid/list switch, the page
      * window, the add entry point, and the illustrated empty state.
      */
-    function LibraryView({ t, library, filters, setFilters, onAdd, onOpen, onEdit, onDelete }) {
+    function LibraryView({ t, library, filters, setFilters, onAdd, onOpen, onEdit, onDelete, categoryNames }) {
       const data = library.phase === 'ready' ? library.data : null
       const total = data?.total ?? 0
       const page = filters.page
@@ -698,6 +771,7 @@ window.__ModuleLoader__.load({
                 : h('div', { className: filters.mode === 'grid' ? 'pm-grid' : 'pm-stack' },
                   cards.map((doc) => h(PaperCard, {
                     key: doc.id, t, doc, compact: filters.mode === 'list',
+                    categoryNames: categoryNames(doc),
                     onOpen: () => onOpen(doc),
                     onEdit: () => onEdit(doc),
                     onDelete: () => onDelete(doc),
@@ -730,7 +804,7 @@ window.__ModuleLoader__.load({
      * The PDF actions sit beside the edit ones: open streams the stored file
      * into a new tab, upload picks a local file and posts the raw bytes.
      */
-    function DetailView({ t, doc, busy, onEdit, onDelete, onBack, onOpenPdf, onUploadPdf }) {
+    function DetailView({ t, doc, busy, onEdit, onDelete, onBack, onOpenPdf, onUploadPdf, categoryNames }) {
       const linkOf = (value) => /^https?:\/\//.test(value)
         ? h('a', { href: value, target: '_blank', rel: 'noreferrer' }, value)
         : value
@@ -751,6 +825,7 @@ window.__ModuleLoader__.load({
         { key: 'updatedAt', label: t('paper.updatedAt'), value: formatDate(doc.updatedAt) },
       ].filter((row) => row.value !== null && row.value !== '')
         .map((row) => h(DetailRow, { key: row.key, label: row.label }, row.value))
+      const categoryChips = categoryNames(doc).map((name) => h('span', { key: name, className: 'pm-chip' }, name))
       return h('div', null,
         h('div', { className: 'pm-toolbar' },
           h('button', { type: 'button', className: 'pm-btn', onClick: onBack }, h(IconBack), t('action.back')),
@@ -773,6 +848,11 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pm-detail-title' }, doc.title),
           h('div', { className: 'pm-detail-chips' }, chips),
           h('div', { className: 'pm-detail-section' }, infoRows),
+          categoryChips.length > 0
+            ? h('div', { className: 'pm-detail-section' },
+              h('div', { className: 'pm-section-label' }, t('form.categories')),
+              h('div', { className: 'pm-detail-chips' }, categoryChips))
+            : null,
           doc.abstract !== ''
             ? h('div', { className: 'pm-detail-section' },
               h('div', { className: 'pm-section-label' }, t('detail.section.abstract')),
@@ -791,71 +871,131 @@ window.__ModuleLoader__.load({
             : null))
     }
 
-    /** One A-track dictionary column with its add field. */
-    function DictColumn({ t, kind, label, entries, disabled, onAdd, onRemove }) {
-      const [draft, setDraft] = React.useState('')
-      const submit = () => {
-        const name = draft.trim()
-        if (name === '') return
-        setDraft('')
-        onAdd(kind, name)
+    /**
+     * The category-tree sidebar for one tree: the two fixed rows ("all
+     * papers" and "uncategorized") above the fully expanded node tree, and
+     * the head "+" to create a top-level category. Each node row shows its
+     * direct-mount count and, on hover, the add/rename/remove actions.
+     * `selected` names the active row: a category id, `''` for all papers,
+     * `'?'` for uncategorized (no category id can collide with it).
+     */
+    function CategoryTree({ t, label, ready, selected, busy, onSelect, onCreate, onRename, onRemove }) {
+      const byParent = new Map()
+      for (const node of ready.nodes) {
+        const list = byParent.get(node.parentId) ?? []
+        list.push(node)
+        byParent.set(node.parentId, list)
       }
-      return h('div', { className: 'pm-dict-col' },
-        h('div', { className: 'pm-form-title' }, label),
-        h('input', {
-          type: 'text', className: 'pm-input-box', value: draft,
-          placeholder: t('dicts.addPlaceholder'),
-          onChange: (event) => setDraft(event.target.value),
-          onKeyDown: (event) => { if (event.key === 'Enter') { event.preventDefault(); submit() } },
-        }),
-        entries.length === 0
-          ? h('div', { className: 'pm-status' }, t('dicts.empty'))
-          : h('div', { className: 'pm-dict-list' }, entries.map((entry) => h('div', { key: `${entry.kind}:${entry.name}`, className: 'pm-dict-item' },
-            h('span', { className: 'pm-dict-name' }, entry.name),
-            h('button', {
-              type: 'button', className: 'pm-icon-btn', title: t('action.delete'), 'aria-label': t('action.delete'), disabled,
-              onClick: () => onRemove(entry),
-            }, h(IconTrash))))),
-        h('div', { className: 'pm-status' }, fill(t('dicts.count'), { count: entries.length })))
+      const actions = (node) => h('span', { className: 'pm-tree-item-actions' },
+        h('button', {
+          type: 'button', className: 'pm-icon-btn', disabled: busy,
+          title: t('tree.addChild'), 'aria-label': t('tree.addChild'),
+          onClick: (event) => { event.stopPropagation(); onCreate(node) },
+        }, h(IconAdd)),
+        h('button', {
+          type: 'button', className: 'pm-icon-btn', disabled: busy,
+          title: t('tree.rename'), 'aria-label': t('tree.rename'),
+          onClick: (event) => { event.stopPropagation(); onRename(node) },
+        }, h(IconEdit)),
+        h('button', {
+          type: 'button', className: 'pm-icon-btn', disabled: busy,
+          title: t('tree.remove'), 'aria-label': t('tree.remove'),
+          onClick: (event) => { event.stopPropagation(); onRemove(node) },
+        }, h(IconTrash)))
+      const row = (key, name, active, count) => h('div', {
+        className: 'pm-tree-item', 'aria-selected': active, key,
+        onClick: () => onSelect(key),
+      },
+      h('span', { className: 'pm-tree-name', title: name }, name),
+      count > 0 ? h('span', { className: 'pm-tree-count' }, String(count)) : null)
+      const branch = (node) => h('div', { key: node.id },
+        h('div', {
+          className: 'pm-tree-item', 'aria-selected': selected === node.id,
+          onClick: () => onSelect(node.id),
+        },
+        h('span', { className: 'pm-tree-name', title: node.name }, node.name),
+        (ready.counts[node.id] ?? 0) > 0
+          ? h('span', { className: 'pm-tree-count' }, String(ready.counts[node.id]))
+          : null,
+        actions(node)),
+        (byParent.get(node.id) ?? []).length > 0
+          ? h('div', { className: 'pm-tree-children' }, (byParent.get(node.id) ?? []).map((child) => branch(child)))
+          : null)
+      return h('aside', { className: 'pm-tree-side' },
+        h('div', { className: 'pm-tree-head' },
+          h('span', { className: 'pm-tree-head-label' }, label),
+          h('button', {
+            type: 'button', className: 'pm-icon-btn', disabled: busy,
+            title: t('tree.addRoot'), 'aria-label': t('tree.addRoot'),
+            onClick: () => onCreate(null),
+          }, h(IconAdd))),
+        h('div', { className: 'pm-tree-list' },
+          row('', t('tree.all'), selected === '', 0),
+          row('?', t('tree.uncategorized'), selected === '?', ready.uncategorized),
+          (byParent.get('') ?? []).map((node) => branch(node))))
     }
 
-    /** The A-track dictionary manager. */
-    function DictsView({ t, dicts, busy, onAdd, onRemove }) {
-      const entries = dicts.phase === 'ready' ? dicts.data.entries : []
-      const of = (kind) => entries.filter((entry) => entry.kind === kind)
-      return h('div', null,
-        h('div', { className: 'pm-status', style: { marginBottom: '10px' } }, t('dicts.lead')),
-        dicts.phase === 'error'
-          ? h('div', { className: 'pm-error' }, `${t('status.error')}: ${dicts.message}`)
-          : h('div', { className: 'pm-dict-grid' },
-            h(DictColumn, {
-              t, kind: 'direction', label: t('dicts.direction'), entries: of('direction'), disabled: busy,
-              onAdd, onRemove,
-            }),
-            h(DictColumn, {
-              t, kind: 'algorithm', label: t('dicts.algorithm'), entries: of('algorithm'), disabled: busy,
-              onAdd, onRemove,
-            })))
-    }
-
-    /** The B-track taxonomy browser. */
-    function TaxonomyView({ t, taxonomy }) {
-      if (taxonomy === null) return h('div', { className: 'pm-status' }, t('status.loading'))
-      return h('div', null,
-        h('div', { className: 'pm-status', style: { marginBottom: '10px' } }, t('taxonomy.lead')),
-        taxonomy.directions.map((direction) => {
-          const items = taxonomy.categories
-            .filter((category) => category.path.startsWith(`${direction.id}/`))
-          return h('div', { key: direction.id, className: 'pm-tax-group' },
-            h('div', { className: 'pm-tax-dir' },
-              `${direction.zh}（${direction.en}）`,
-              h('span', { className: 'pm-tax-count' }, fill(t('taxonomy.count'), { count: items.length }))),
-            h('div', { className: 'pm-tax-items' },
-              items.map((category) => h('span', {
-                key: category.path, className: 'pm-tax-chip',
-                title: `${category.path} ${category.en}`,
-              }, `${category.zh}`))))
-        }))
+    /**
+     * One category-tree tab: the sticky sidebar beside the papers under the
+     * current selection — all papers, uncategorized, or one category subtree
+     * (the server aggregates descendants). The right column keeps the
+     * search, the compact card list, and the pager.
+     */
+    function TreeBrowseView({ t, label, ready, papers, browse, onBrowse, busy, onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames }) {
+      const selected = browse.uncategorized ? '?' : browse.node
+      const select = (key) => {
+        if (key === '?') onBrowse({ node: '', uncategorized: true, page: 0 })
+        else onBrowse({ node: key, uncategorized: false, page: 0 })
+      }
+      const total = papers.phase === 'ready' ? papers.data.total : 0
+      const page = browse.page
+      const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
+      const cards = papers.phase === 'ready' ? papers.data.papers : []
+      const searching = browse.q.trim() !== ''
+      return h('div', { className: 'pm-tree-layout' },
+        ready !== null
+          ? h(CategoryTree, { t, label, ready, selected, busy, onSelect: select, onCreate, onRename, onRemove })
+          : null,
+        h('main', { className: 'pm-tree-main' },
+          h('div', { className: 'pm-toolbar' },
+            h('div', { className: 'pm-field' },
+              h('input', {
+                type: 'search', className: 'pm-input', value: browse.q,
+                placeholder: t('search.placeholder'),
+                onChange: (event) => onBrowse({ q: event.target.value, page: 0 }),
+              }))),
+          papers.phase === 'loading'
+            ? h('div', { className: 'pm-status' }, t('status.loading'))
+            : papers.phase === 'error'
+              ? h('div', { className: 'pm-error' }, `${t('status.error')}: ${papers.message}`)
+              : h('div', null,
+                h('div', { className: 'pm-list-head' },
+                  h('span', null, fill(t('paper.count'), { total })),
+                  h('span', null, `${page + 1} / ${pageCount}`)),
+                cards.length === 0
+                  ? h('div', { className: 'pm-empty' },
+                    h('div', { className: 'pm-empty-title' }, searching
+                      ? fill(t('paper.searchEmpty'), { query: browse.q.trim() })
+                      : t('tree.empty')))
+                  : h('div', { className: 'pm-stack' },
+                    cards.map((doc) => h(PaperCard, {
+                      key: doc.id, t, doc, compact: true, categoryNames: categoryNames(doc),
+                      onOpen: () => onOpen(doc),
+                      onEdit: () => onEdit(doc),
+                      onDelete: () => onDelete(doc),
+                    }))),
+                total > PAGE_SIZE
+                  ? h('div', { className: 'pm-pager' },
+                    h('button', {
+                      type: 'button', className: 'pm-btn', disabled: page === 0,
+                      onClick: () => onBrowse({ page: page - 1 }),
+                    }, '‹'),
+                    h('span', null, `${page + 1} / ${pageCount}`),
+                    h('button', {
+                      type: 'button', className: 'pm-btn', disabled: page + 1 >= pageCount,
+                      onClick: () => onBrowse({ page: page + 1 }),
+                    }, '›'))
+                  : null)))
     }
 
     /** The PDF-root settings view. */
@@ -913,6 +1053,12 @@ window.__ModuleLoader__.load({
       const [filters, setFilters] = React.useState({ q: '', source: '', page: 0, mode: 'grid' })
       const [dicts, setDicts] = React.useState({ phase: 'loading' })
       const [taxonomy, setTaxonomy] = React.useState(null)
+      const [trees, setTrees] = React.useState({ phase: 'loading' })
+      const [treeViews, setTreeViews] = React.useState({
+        mine: { node: '', uncategorized: false, page: 0, q: '' },
+        uqmr: { node: '', uncategorized: false, page: 0, q: '' },
+      })
+      const [treePapers, setTreePapers] = React.useState({ phase: 'loading' })
       const [settings, setSettings] = React.useState({ phase: 'loading' })
       const [busy, setBusy] = React.useState(false)
       const [notice, setNotice] = React.useState(null)
@@ -955,6 +1101,44 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
+      // The tree tab under the current view; each tab keeps its own selection.
+      const activeTree = view.name === 'taxonomy' ? 'uqmr' : 'mine'
+      const browse = treeViews[activeTree]
+      const setBrowse = React.useCallback((patch) => {
+        setTreeViews((current) => ({ ...current, [activeTree]: { ...current[activeTree], ...patch } }))
+      }, [activeTree])
+
+      const treeQuery = React.useMemo(() => {
+        const params = new URLSearchParams()
+        if (browse.node !== '') params.set('category', browse.node)
+        else if (browse.uncategorized) params.set('uncategorized', activeTree)
+        if (browse.q.trim() !== '') params.set('q', browse.q.trim())
+        params.set('offset', String(browse.page * PAGE_SIZE))
+        params.set('limit', String(PAGE_SIZE))
+        return params.toString()
+      }, [browse, activeTree])
+
+      const loadTrees = React.useCallback(async () => {
+        try {
+          const [mine, uqmr] = await Promise.all([
+            requestJson(`${routeUrl('tree')}?which=mine`),
+            requestJson(`${routeUrl('tree')}?which=uqmr`),
+          ])
+          if (alive.current) setTrees({ phase: 'ready', data: { mine, uqmr } })
+        } catch (error) {
+          if (alive.current) setTrees({ phase: 'error', message: String(error?.message ?? error) })
+        }
+      }, [])
+
+      const loadTreePapers = React.useCallback(async () => {
+        try {
+          const data = await requestJson(`${routeUrl('papers')}?${treeQuery}`)
+          if (alive.current) setTreePapers({ phase: 'ready', data })
+        } catch (error) {
+          if (alive.current) setTreePapers({ phase: 'error', message: String(error?.message ?? error) })
+        }
+      }, [treeQuery])
+
       const loadSettings = React.useCallback(async () => {
         try {
           const data = await requestJson(routeUrl('settings'))
@@ -992,25 +1176,33 @@ window.__ModuleLoader__.load({
           if (event.kind === 'papers') {
             void loadLibrary()
             void loadSummary()
+            void loadTreePapers()
           } else if (event.kind === 'dicts') {
             void loadDicts()
+          } else if (event.kind === 'tree') {
+            void loadTrees()
+            void loadTreePapers()
           } else if (event.kind === 'settings') {
             void loadSettings()
           }
         }
         return () => { stream.close() }
-      }, [loadLibrary, loadSummary, loadDicts, loadSettings])
+      }, [loadLibrary, loadSummary, loadDicts, loadSettings, loadTrees, loadTreePapers])
 
-      // (Re)load on mount and whenever the library query changes.
+      // (Re)load on mount and whenever one of the list queries changes.
       React.useEffect(() => {
         void loadLibrary()
       }, [loadLibrary])
+      React.useEffect(() => {
+        void loadTreePapers()
+      }, [loadTreePapers])
       React.useEffect(() => {
         void loadSummary()
         void loadDicts()
         void loadSettings()
         void ensureTaxonomy()
-      }, [loadSummary, loadDicts, loadSettings, ensureTaxonomy])
+        void loadTrees()
+      }, [loadSummary, loadDicts, loadSettings, ensureTaxonomy, loadTrees])
 
       const dictNames = React.useMemo(() => ({
         direction: (dicts.phase === 'ready' ? dicts.data.entries : [])
@@ -1018,6 +1210,24 @@ window.__ModuleLoader__.load({
         algorithm: (dicts.phase === 'ready' ? dicts.data.entries : [])
           .filter((entry) => entry.kind === 'algorithm').map((entry) => entry.name),
       }), [dicts])
+
+      // Category id → name for the card and detail chips, and the form's
+      // checkbox groups; treeNodes stays null (picker hidden) while loading.
+      const categoryMap = React.useMemo(() => {
+        const map = new Map()
+        if (trees.phase === 'ready') {
+          for (const tree of ['mine', 'uqmr']) {
+            for (const node of trees.data[tree].nodes) map.set(node.id, node.name)
+          }
+        }
+        return map
+      }, [trees])
+      const treeNodes = trees.phase === 'ready'
+        ? { mine: trees.data.mine.nodes, uqmr: trees.data.uqmr.nodes }
+        : null
+      const categoryNames = (doc) => (doc.categoryIds ?? [])
+        .map((id) => categoryMap.get(id))
+        .filter((name) => name !== undefined)
 
       const openDetail = React.useCallback((doc) => {
         setNotice(null)
@@ -1141,25 +1351,64 @@ window.__ModuleLoader__.load({
         }
       }, [loadLibrary, loadSummary, t])
 
-      /** Add or remove one dictionary entry. */
-      const mutateDict = React.useCallback(async (action, kind, name) => {
+      /** Create one category (an empty parentId creates a root node). */
+      const createCategory = React.useCallback(async (tree, parentId) => {
+        const name = window.prompt(t('tree.promptName'))
+        if (name === null) return
+        const trimmed = name.trim()
+        if (trimmed === '') return
         setBusy(true)
         try {
-          if (action === 'add') {
-            await requestJson(routeUrl('dicts'), {
-              method: 'POST',
-              headers: { 'content-type': 'application/json' },
-              body: JSON.stringify({ kind, name }),
-            })
-          } else {
-            await requestJson(`${routeUrl('dicts')}/${encodeURIComponent(kind)}/${encodeURIComponent(name)}`, { method: 'DELETE' })
-          }
+          await requestJson(routeUrl('tree'), {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ tree, parentId, name: trimmed }),
+          })
         } catch (error) {
           if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [])
+      }, [t])
+
+      /** Rename one category in place (the move half of PUT stays an API action). */
+      const renameCategory = React.useCallback(async (tree, node) => {
+        const name = window.prompt(t('tree.promptName'), node.name)
+        if (name === null) return
+        const trimmed = name.trim()
+        if (trimmed === '' || trimmed === node.name) return
+        setBusy(true)
+        try {
+          await requestJson(`${routeUrl('tree')}/${encodeURIComponent(node.id)}`, {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ name: trimmed }),
+          })
+        } catch (error) {
+          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
+        } finally {
+          if (alive.current) setBusy(false)
+        }
+      }, [t])
+
+      /** Delete one category subtree after the browser confirm. */
+      const removeCategory = React.useCallback(async (tree, node) => {
+        if (!window.confirm(fill(t('tree.confirmRemove'), { name: node.name }))) return
+        setBusy(true)
+        try {
+          await requestJson(`${routeUrl('tree')}/${encodeURIComponent(node.id)}`, { method: 'DELETE' })
+          if (!alive.current) return
+          // The removed subtree may hold the selection; fall back to "all".
+          setTreeViews((current) => ({
+            ...current,
+            [tree]: { ...current[tree], node: '', uncategorized: false, page: 0 },
+          }))
+        } catch (error) {
+          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
+        } finally {
+          if (alive.current) setBusy(false)
+        }
+      }, [t])
 
       /** Store or reset the PDF-root override. */
       const mutateSettings = React.useCallback(async (action, value) => {
@@ -1207,8 +1456,8 @@ window.__ModuleLoader__.load({
 
       const tabs = [
         { id: 'library', label: t('tab.library'), icon: IconBook },
-        { id: 'dicts', label: t('tab.dicts'), icon: IconTag },
-        { id: 'taxonomy', label: t('tab.taxonomy'), icon: IconTag },
+        { id: 'dicts', label: t('tab.dicts'), icon: IconTree },
+        { id: 'taxonomy', label: t('tab.taxonomy'), icon: IconTree },
         { id: 'settings', label: t('tab.settings'), icon: IconSettings },
       ]
       const activeTab = ['detail', 'edit', 'add'].includes(view.name) ? 'library' : view.name
@@ -1235,7 +1484,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-body' },
           view.name === 'library'
             ? h(LibraryView, {
-              t, library, filters, setFilters,
+              t, library, filters, setFilters, categoryNames,
               onAdd: () => { setDupPrompt(null); setFormError(null); setView({ name: 'add' }) },
               onOpen: openDetail,
               onEdit: openDocEdit,
@@ -1243,13 +1492,13 @@ window.__ModuleLoader__.load({
             })
             : view.name === 'detail'
               ? h(DetailView, {
-                t, doc: view.doc, busy, onEdit: openEdit, onDelete: () => removePaper(view.doc),
+                t, doc: view.doc, busy, categoryNames, onEdit: openEdit, onDelete: () => removePaper(view.doc),
                 onBack: () => setView({ name: 'library' }),
                 onOpenPdf: openPdf, onUploadPdf: uploadPdf,
               })
               : view.name === 'edit'
                 ? h(PaperForm, {
-                  t, dictNames, taxonomy, initial: view.doc, pending: busy, error: formError,
+                  t, dictNames, taxonomy, treeNodes, initial: view.doc, pending: busy, error: formError,
                   onSubmit: submitEdit,
                   onCancel: () => setView({ name: 'detail', doc: view.doc }),
                 })
@@ -1271,23 +1520,22 @@ window.__ModuleLoader__.load({
                           }, t('action.stillAdd'))))
                       : null,
                     h(PaperForm, {
-                      t, dictNames, taxonomy, initial: null, pending: busy, error: formError,
+                      t, dictNames, taxonomy, treeNodes, initial: null, pending: busy, error: formError,
                       onSubmit: (input) => { setDupPrompt((current) => (current === null ? { input } : current)); submitAdd(input, false) },
                       onCancel: () => setView({ name: 'library' }),
                     }))
-                  : view.name === 'dicts'
-                    ? h(DictsView, {
-                      t, dicts, busy,
-                      onAdd: (kind, name) => mutateDict('add', kind, name),
-                      onRemove: (entry) => {
-                        if (window.confirm(fill(t('dicts.confirmRemove'), { name: entry.name }))) {
-                          mutateDict('remove', entry.kind, entry.name)
-                        }
-                      },
+                  : view.name === 'dicts' || view.name === 'taxonomy'
+                    ? h(TreeBrowseView, {
+                      t, busy, categoryNames,
+                      label: t(view.name === 'dicts' ? 'tab.dicts' : 'tab.taxonomy'),
+                      ready: trees.phase === 'ready' ? trees.data[activeTree] : null,
+                      papers: treePapers, browse, onBrowse: setBrowse,
+                      onCreate: (parent) => createCategory(activeTree, parent?.id ?? ''),
+                      onRename: (node) => renameCategory(activeTree, node),
+                      onRemove: (node) => removeCategory(activeTree, node),
+                      onOpen: openDetail, onEdit: openDocEdit, onDelete: removePaper,
                     })
-                    : view.name === 'taxonomy'
-                      ? h(TaxonomyView, { t, taxonomy })
-                      : view.name === 'settings'
+                    : view.name === 'settings'
                         ? h(SettingsView, {
                           t, settings, busy, notice,
                           onSave: (value) => mutateSettings('save', value),

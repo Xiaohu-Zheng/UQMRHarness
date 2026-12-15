@@ -4,7 +4,7 @@
  * It evaluates client.js against a stand-in `window.__ModuleLoader__` and a
  * minimal React shim, then checks that `apply` registers the panel type, that
  * the locale dictionaries shipped, and that the body renders every view
- * (loading, empty library, dicts, taxonomy, settings) without throwing.
+ * (loading, empty library, the two category trees, settings) without throwing.
  */
 import { readFileSync } from 'node:fs'
 
@@ -86,7 +86,7 @@ mod.apply(context)
 // Both dictionaries registered, with the panel-facing keys present.
 const ns = dictionaries.paperManagement
 if (ns === undefined) throw new Error('locale dictionaries not registered')
-for (const key of ['type.title', 'tab.library', 'tab.dicts', 'tab.taxonomy', 'tab.settings', 'detail.openPdf', 'detail.uploadPdf', 'settings.migrate', 'settings.migrated']) {
+for (const key of ['type.title', 'tab.library', 'tab.dicts', 'tab.taxonomy', 'tab.settings', 'tree.all', 'tree.uncategorized', 'form.categories', 'detail.openPdf', 'detail.uploadPdf', 'settings.migrate', 'settings.migrated']) {
   if (typeof ns.zh[key] !== 'string' || ns.zh[key].length === 0) throw new Error(`missing zh key ${key}`)
   if (typeof ns.en[key] !== 'string' || ns.en[key].length === 0) throw new Error(`missing en key ${key}`)
 }
@@ -136,25 +136,39 @@ function collect(node, into) {
 let found = { classes: [], text: [] }
 collect(body, found)
 if (!found.classes.includes('pm-page')) throw new Error('body missing page container')
-for (const tab of ['文献库', '字典', '分类', '设置']) {
+for (const tab of ['文献库', '我的文献', 'UQMR文献', '设置']) {
   if (!found.text.includes(tab)) throw new Error(`body missing tab ${tab}`)
 }
 if (!found.text.includes('论文管理')) throw new Error('body missing title')
 if (!found.text.includes('正在读取文献库…')) throw new Error('body missing loading state')
 
 // Every view renders from a scripted state. Hook order: view, summary,
-// library, filters, dicts, taxonomy, settings, busy, notice, dup, form error.
+// library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings,
+// busy, notice, dup, form error.
 const paper = (over = {}) => ({
   id: 'p1', title: 'Test paper', link: 'https://example.com', codeLink: '',
   direction: '可靠性', algorithmName: 'MC', taxonomyRef: 'multiscale/xxx',
-  abstract: 'Abstract text', keywords: ['kw1', 'kw2'], authors: ['Alice', 'Bob'],
-  publicationDate: '2024-01-01', notes: '', source: 'manual', sourceRef: '',
-  archiveStatus: 'none', pdfPath: '', createdAt: 0, updatedAt: 0, ...over,
+  categoryIds: [], abstract: 'Abstract text', keywords: ['kw1', 'kw2'],
+  authors: ['Alice', 'Bob'], publicationDate: '2024-01-01', notes: '',
+  source: 'manual', sourceRef: '', archiveStatus: 'none', pdfPath: '',
+  createdAt: 0, updatedAt: 0, ...over,
 })
 const ready = { phase: 'ready', data: { entries: [] } }
-const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, settings = ready, dupPrompt = null }) => {
+const freshBrowse = { node: '', uncategorized: false, page: 0, q: '' }
+const treeNodes = [
+  { id: 'mine:root', parentId: '', name: '监测收藏', position: 0 },
+  { id: 'mine:leaf', parentId: 'mine:root', name: '结构可靠性', position: 0 },
+]
+const treesReady = {
+  phase: 'ready',
+  data: {
+    mine: { tree: 'mine', nodes: treeNodes, counts: { 'mine:root': 1 }, uncategorized: 2 },
+    uqmr: { tree: 'uqmr', nodes: [], counts: {}, uncategorized: 0 },
+  },
+}
+const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, trees = { phase: 'loading' }, treeViews = { mine: freshBrowse, uqmr: freshBrowse }, treePapers = { phase: 'ready', data: { total: 0, papers: [] } }, settings = ready, dupPrompt = null }) => {
   const found = { classes: [], text: [] }
-  collect(renderBody([view, ready, library, filters, dicts, taxonomy, settings, false, null, dupPrompt, null]), found)
+  collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null]), found)
   return found
 }
 const assertClasses = (found, label, expected) => {
@@ -189,13 +203,21 @@ if (!found.text.includes('Abstract text') || !found.text.includes('kw1')) throw 
 found = renderView({ view: { name: 'detail', doc: paper({ abstract: '', keywords: [], notes: '', link: '', codeLink: '', authors: [], publicationDate: '', direction: '', algorithmName: '', taxonomyRef: '', createdAt: undefined, updatedAt: undefined }) } })
 if (found.text.includes('无')) throw new Error('detail must not render "none" placeholders')
 
-// Dict columns carry visible input boxes and the entry list.
-found = renderView({ view: { name: 'dicts' }, dicts: { phase: 'ready', data: { entries: [{ kind: 'direction', name: '可靠性' }] } } })
-assertClasses(found, 'dicts', ['pm-dict-grid', 'pm-dict-col', 'pm-input-box', 'pm-dict-list', 'pm-dict-item'])
+// The detail view lists the paper's category attachments by name.
+found = renderView({ view: { name: 'detail', doc: paper({ categoryIds: ['mine:leaf'] }) }, trees: treesReady })
+if (!found.text.includes('分类归属') || !found.text.includes('结构可靠性')) throw new Error('detail category chips missing')
 
-// Taxonomy groups carry their per-direction sub-category counts.
-found = renderView({ view: { name: 'taxonomy' }, taxonomy: { directions: [{ id: 'reliability', zh: '可靠性', en: 'Reliability' }], categories: [{ path: 'reliability/struct', zh: '结构可靠性', en: 'Structural' }] } })
-assertClasses(found, 'taxonomy', ['pm-tax-group', 'pm-tax-dir', 'pm-tax-count', 'pm-tax-items', 'pm-tax-chip'])
+// Each tree tab renders the sticky sidebar (all/uncategorized rows, the
+// expanded nodes with their counts) beside the selected subtree's papers.
+found = renderView({ view: { name: 'dicts' }, trees: treesReady, treePapers: { phase: 'ready', data: { total: 1, papers: [paper({ categoryIds: ['mine:root'] })] } } })
+assertClasses(found, 'dicts', ['pm-tree-layout', 'pm-tree-side', 'pm-tree-head', 'pm-tree-head-label', 'pm-tree-list', 'pm-tree-item', 'pm-tree-name', 'pm-tree-count', 'pm-tree-children', 'pm-tree-main', 'pm-stack', 'pm-list-card', 'pm-card'])
+if (!found.text.includes('全部文献') || !found.text.includes('未分类')) throw new Error('tree sidebar fixed rows missing')
+if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('tree nodes missing')
+
+// The sibling tab shows the other tree; its empty list uses the tree copy.
+found = renderView({ view: { name: 'taxonomy' }, trees: treesReady })
+assertClasses(found, 'taxonomy', ['pm-tree-side', 'pm-tree-item', 'pm-tree-main', 'pm-empty'])
+if (!found.text.includes('这里还没有文献。')) throw new Error('tree empty copy missing')
 
 // The settings current-root line sits on one row.
 found = renderView({ view: { name: 'settings' }, settings: { phase: 'ready', data: { pdfRoot: 'D:/Papers', pdfRootSource: 'user', previousPdfRoot: null } } })
