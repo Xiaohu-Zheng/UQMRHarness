@@ -18,7 +18,7 @@ import Storage from '@deepseek-ai/dsh-storage'
 import * as StorageDomain from '@deepseek-ai/dsh-storage-domain'
 import * as StorageSqlite from '@deepseek-ai/dsh-storage-sqlite'
 import PaperLibraryService from '../index.js'
-import { CATEGORY_MAX_DEPTH, categoryKey } from '../src/spec.js'
+import { CATEGORY_MAX_DEPTH, categoryKey, dictKey } from '../src/spec.js'
 import { saveUserSettings } from '../src/store.js'
 
 /** Fake tools seam: captures tool registrations. */
@@ -151,7 +151,7 @@ try {
 
   // Add: inserted, deduplicated by normalized title, then by sourceRef.
   const a1 = await h.service.addPaper({
-    title: 'Robust Estimation', direction: '不确定性量化', algorithmName: 'MCMC',
+    title: 'Robust Estimation', direction: '不确定性量化',
     source: 'monitor', sourceRef: 'watch:item-1', link: 'https://a',
   })
   assert.equal(a1.status, 'added')
@@ -166,10 +166,10 @@ try {
   assert.equal(forced.status, 'added')
   assert.equal((await h.service.addPaper({})).error, 'title-required')
 
-  // A-track dictionary entries grew from the paper fields.
+  // A-track dictionary entry grew from the paper field.
   const dicts = h.service.listDicts('')
   assert.ok(dicts.some((e) => e.kind === 'direction' && e.name === '不确定性量化'))
-  assert.ok(dicts.some((e) => e.kind === 'algorithm' && e.name === 'MCMC'))
+  assert.ok(dicts.every((e) => e.kind === 'direction'))
 
   // List: totals, newest-change order, word search, filters, paging.
   const all = h.service.listPapers({})
@@ -258,13 +258,16 @@ try {
   assert.equal((await h.web.dispatch('DELETE', `/paper-management/paper/${routeId}`)).json.status, 'removed')
   assert.equal((await h.web.dispatch('DELETE', `/paper-management/paper/${routeId}`)).json.status, 'not-found')
 
-  // Dictionary routes, including a percent-encoded Chinese name.
-  assert.equal((await h.web.dispatch('POST', '/paper-management/dicts', { kind: 'algorithm', name: '子空间方法' })).json.status, 'added')
-  const dictList = await h.web.dispatch('GET', '/paper-management/dicts?kind=algorithm')
+  // Dictionary routes, including a percent-encoded Chinese name. The
+  // retired kind is rejected.
+  assert.equal((await h.web.dispatch('POST', '/paper-management/dicts', { kind: 'algorithm', name: '子空间方法' })).json.error,
+    'kind must be direction')
+  assert.equal((await h.web.dispatch('POST', '/paper-management/dicts', { kind: 'direction', name: '子空间方法' })).json.status, 'added')
+  const dictList = await h.web.dispatch('GET', '/paper-management/dicts?kind=direction')
   assert.ok(dictList.json.entries.some((e) => e.name === '子空间方法'))
   const encoded = encodeURIComponent('子空间方法')
-  assert.equal((await h.web.dispatch('DELETE', `/paper-management/dicts/algorithm/${encoded}`)).json.status, 'removed')
-  assert.equal((await h.web.dispatch('DELETE', '/paper-management/dicts/algorithm/none')).json.status, 'not-found')
+  assert.equal((await h.web.dispatch('DELETE', `/paper-management/dicts/direction/${encoded}`)).json.status, 'removed')
+  assert.equal((await h.web.dispatch('DELETE', '/paper-management/dicts/direction/none')).json.status, 'not-found')
 
   // PDF lifecycle: uploads stream into the root in effect, reads serve the
   // exact bytes back, and every failure has a specific reason.
@@ -353,16 +356,13 @@ try {
     const seededRoot = seeded.nodes.find((node) => node.sourcePath === 'data_tools')
 
     // addPaper derives the initial attachments: the B-track path names a
-    // seeded node; A-track names match the mine tree (the algorithm inside
-    // the direction's subtree). Unknown explicit ids are dropped; unmatched
-    // fields attach nothing.
+    // seeded node; the direction matches a same-named mine-tree node.
+    // Unknown explicit ids are dropped; unmatched fields attach nothing.
     const b1 = await t.addPaper({ title: 'Seed Match', taxonomyRef: 'data_tools/data_analysis' })
     assert.deepEqual(b1.paper.categoryIds, [seededLeaf.id])
     const dirNode = await t.createCategory({ tree: 'mine', name: '不确定性量化' })
     assert.equal(dirNode.status, 'created')
     const algNode = await t.createCategory({ tree: 'mine', parentId: dirNode.category.id, name: 'MCMC' })
-    const b2 = await t.addPaper({ title: 'Mine Match', direction: '不确定性量化', algorithmName: 'MCMC' })
-    assert.deepEqual(b2.paper.categoryIds, [algNode.category.id])
     const b3 = await t.addPaper({ title: 'Direction Only', direction: '不确定性量化' })
     assert.deepEqual(b3.paper.categoryIds, [dirNode.category.id])
     const b4 = await t.addPaper({ title: 'Unmatched', direction: '无此方向' })
@@ -374,27 +374,26 @@ try {
     const mineView = t.tree('mine')
     assert.equal(mineView.nodes.length, 2)
     assert.equal(mineView.counts[dirNode.category.id], 2)
-    assert.equal(mineView.counts[algNode.category.id], 1)
     assert.equal(mineView.uncategorized, 2)
-    assert.equal(mineView.mounted, 3)
-    assert.equal(t.tree('uqmr').uncategorized, 4)
+    assert.equal(mineView.mounted, 2)
+    assert.equal(t.tree('uqmr').uncategorized, 3)
     assert.equal(t.tree('uqmr').mounted, 1)
 
     // Paper filters: a node id aggregates its subtree; uncategorized names
     // a tree; an unknown node answers an empty page.
     const underDir = t.listPapers({ category: dirNode.category.id })
-    assert.equal(underDir.total, 3)
+    assert.equal(underDir.total, 2)
     assert.deepEqual(underDir.papers.map((paper) => paper.title).sort(),
-      ['Direction Only', 'Explicit', 'Mine Match'])
-    assert.equal(t.listPapers({ category: algNode.category.id }).total, 1)
+      ['Direction Only', 'Explicit'])
+    assert.equal(t.listPapers({ category: algNode.category.id }).total, 0)
     assert.equal(t.listPapers({ uncategorized: 'mine' }).total, 2)
-    assert.equal(t.listPapers({ uncategorized: 'uqmr' }).total, 4)
+    assert.equal(t.listPapers({ uncategorized: 'uqmr' }).total, 3)
     assert.equal(t.listPapers({ category: 'cat_none' }).total, 0)
     // A bare tree name lists everything attached anywhere in that tree.
     const inMine = t.listPapers({ tree: 'mine' })
-    assert.equal(inMine.total, 3)
+    assert.equal(inMine.total, 2)
     assert.deepEqual(inMine.papers.map((paper) => paper.title).sort(),
-      ['Direction Only', 'Explicit', 'Mine Match'])
+      ['Direction Only', 'Explicit'])
     assert.equal(t.listPapers({ tree: 'uqmr' }).total, 1)
     assert.equal(t.listPapers({ tree: 'other' }).total, 0)
 
@@ -436,13 +435,13 @@ try {
 
     // Removing a node unbinds its whole subtree from every paper and keeps
     // their updatedAt: attachment bookkeeping is not a content edit.
-    const beforeRemove = t.getPaper(b2.paper.id).updatedAt
+    const beforeRemove = t.getPaper(b3.paper.id).updatedAt
     const removed = await t.removeCategory(dirNode.category.id)
     assert.equal(removed.status, 'removed')
     assert.equal(removed.removed, 9) // dir + algorithm + the depth chain
-    assert.equal(removed.unbound, 3) // b2, b3, b5
-    assert.equal(t.getPaper(b2.paper.id).updatedAt, beforeRemove)
-    assert.deepEqual(t.getPaper(b2.paper.id).categoryIds, [])
+    assert.equal(removed.unbound, 2) // b3, b5
+    assert.equal(t.getPaper(b3.paper.id).updatedAt, beforeRemove)
+    assert.deepEqual(t.getPaper(b3.paper.id).categoryIds, [])
     assert.equal(t.tree('mine').nodes.length, 2) // the group and its twin
 
     // Tree routes: create, composed rename+move, method and error paths.
@@ -470,7 +469,7 @@ try {
       `/paper-management/paper-category/${b1.paper.id}/${group.category.id}`)
     assert.equal(routeDetach.json.status, 'detached')
     const routeUncategorized = await ht1.web.dispatch('GET', '/paper-management/papers?uncategorized=mine')
-    assert.equal(routeUncategorized.json.total, 5)
+    assert.equal(routeUncategorized.json.total, 4)
     const routeCategory = await ht1.web.dispatch('GET', `/paper-management/papers?category=${group.category.id}`)
     assert.equal(routeCategory.json.total, 0)
 
@@ -502,8 +501,8 @@ try {
         const freshLeaf = reseeded.nodes.find((node) => node.sourcePath === 'data_tools/data_analysis')
         assert.notEqual(freshLeaf.id, seededLeaf.id)
         assert.deepEqual(t3.getPaper(b1.paper.id).categoryIds, [freshLeaf.id])
-        assert.deepEqual(t3.getPaper(b2.paper.id).categoryIds, [])
-        assert.equal(t3.getPaper(b2.paper.id).updatedAt, beforeRemove)
+        assert.deepEqual(t3.getPaper(b3.paper.id).categoryIds, [])
+        assert.equal(t3.getPaper(b3.paper.id).updatedAt, beforeRemove)
       } finally {
         await ht3.dispose()
       }
@@ -512,6 +511,30 @@ try {
     }
   } finally {
     await ht1.dispose()
+  }
+
+  // Reopening a library carrying the retired algorithm dictionary kind
+  // drops those entries; papers keep parsing (the retired field strips on
+  // read) and the live direction dictionary survives.
+  const legacyRoot = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-legacy-'))
+  const hl1 = await setup(legacyRoot)
+  try {
+    await hl1.service.addPaper({ title: 'Legacy Paper', direction: '旧方向' })
+    const now = Date.now()
+    await hl1.service.requireDicts().put(dictKey('algorithm', '旧算法'),
+      { kind: 'algorithm', name: '旧算法', createdAt: now, updatedAt: now })
+    await hl1.ctx.fiber.dispose()
+    delete process.env.DSH_HOME
+    const hl2 = await setup(legacyRoot)
+    try {
+      const entries = hl2.service.listDicts('')
+      assert.ok(entries.some((e) => e.kind === 'direction' && e.name === '旧方向'))
+      assert.ok(entries.every((e) => e.kind === 'direction'))
+    } finally {
+      await hl2.dispose()
+    }
+  } finally {
+    await hl1.dispose()
   }
 
   console.log('service.test: ok')

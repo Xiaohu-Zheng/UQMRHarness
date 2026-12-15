@@ -16,7 +16,7 @@ import { Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { CATEGORIES, DIRECTIONS } from '@deepseek-ai/dsh-paper-taxonomy'
 import {
-  ARCHIVE_STATUSES, CATEGORY_MAX_DEPTH, CATEGORY_NAME_MAX, CATEGORY_TREES, DICT_KINDS,
+  ARCHIVE_STATUSES, CATEGORY_MAX_DEPTH, CATEGORY_NAME_MAX, CATEGORY_TREES, DICT_KIND_ACTIVE,
   PAPER_SOURCES, TITLE_MAX,
   categoryKey, dictKey, newCategoryId, newPaperId, normalizeTitle, paperKey, paperLibraryDomainSpec,
 } from './spec.js'
@@ -129,7 +129,6 @@ function cleanPaperInput(raw, { requireTitle = true, withSourceRef = true } = {}
   if (raw.pdfPath !== undefined) value.pdfPath = cleanText(raw.pdfPath, 300)
   if (raw.codeLink !== undefined) value.codeLink = cleanText(raw.codeLink, 2000)
   if (raw.direction !== undefined) value.direction = cleanText(raw.direction, 100)
-  if (raw.algorithmName !== undefined) value.algorithmName = cleanText(raw.algorithmName, 200)
   if (raw.taxonomyRef !== undefined) value.taxonomyRef = cleanText(raw.taxonomyRef, 300)
   if (raw.abstract !== undefined) value.abstract = cleanText(raw.abstract, 20000)
   if (raw.notes !== undefined) value.notes = cleanText(raw.notes, 20000)
@@ -253,6 +252,11 @@ export class PaperLibraryService extends Service {
     this.dicts = domain.table('dicts')
     this.categories = domain.table('categories')
     await this.ensureCategorySeed()
+    // Retired dictionary kind: stale algorithm entries left by older media
+    // would inflate the state count and keep answering the dicts routes.
+    for (const entry of this.dictEntries()) {
+      if (entry.kind === 'algorithm') await this.dicts.delete(dictKey(entry.kind, entry.name))
+    }
     this.registerTools()
     this.registerRoutes()
     this.startHeartbeat()
@@ -293,7 +297,7 @@ export class PaperLibraryService extends Service {
     const doc = {
       id: newPaperId(now),
       title: cleaned.value.title,
-      link: '', pdfPath: '', codeLink: '', direction: '', algorithmName: '',
+      link: '', pdfPath: '', codeLink: '', direction: '',
       taxonomyRef: '', abstract: '', keywords: [], authors: [], publicationDate: '',
       createdAt: now, updatedAt: now,
       source: 'manual', sourceRef: '', archiveStatus: 'none', notes: '',
@@ -311,7 +315,6 @@ export class PaperLibraryService extends Service {
     await this.requirePapers().put(paperKey(doc.id), doc)
     let dictAdded = false
     dictAdded = (await this.ensureDict('direction', doc.direction)) || dictAdded
-    dictAdded = (await this.ensureDict('algorithm', doc.algorithmName)) || dictAdded
     this.broadcast({ kind: 'papers' })
     if (dictAdded) this.broadcast({ kind: 'dicts' })
     return { status: 'added', paper: doc }
@@ -361,7 +364,7 @@ export class PaperLibraryService extends Service {
       if (treeIds !== null && !(doc.categoryIds ?? []).some((id) => treeIds.has(id))) return false
       if (words.length > 0) {
         const haystack = [
-          doc.title, doc.abstract, doc.notes, doc.direction, doc.algorithmName,
+          doc.title, doc.abstract, doc.notes, doc.direction,
           doc.authors.join(' '), doc.keywords.join(' '),
         ].join(' ').toLowerCase()
         if (!words.every((word) => haystack.includes(word))) return false
@@ -414,7 +417,6 @@ export class PaperLibraryService extends Service {
     await this.requirePapers().put(key, doc)
     let dictAdded = false
     dictAdded = (await this.ensureDict('direction', doc.direction)) || dictAdded
-    dictAdded = (await this.ensureDict('algorithm', doc.algorithmName)) || dictAdded
     this.broadcast({ kind: 'papers' })
     if (dictAdded) this.broadcast({ kind: 'dicts' })
     return { status: 'updated', paper: doc }
@@ -444,7 +446,7 @@ export class PaperLibraryService extends Service {
 
   /**
    * List the A-track dictionary, optionally one kind, name-sorted.
-   * @param kind - `'direction'`, `'algorithm'`, or `''` for both.
+   * @param kind - `'direction'` to filter, or `''` for everything stored.
    * @returns the sorted entries.
    */
   listDicts(kind = '') {
@@ -456,13 +458,13 @@ export class PaperLibraryService extends Service {
 
   /**
    * Add one dictionary entry; a same-kind duplicate is reported, not written.
-   * @param kind - `'direction'` or `'algorithm'`.
+   * @param kind - the dictionary kind, `'direction'`.
    * @param name - the entry name.
    * @returns `{ status: 'added', entry }`, `{ status: 'duplicated', entry }`, or `{ error }`.
    */
   async addDict(kind, name) {
-    if (!DICT_KINDS.includes(kind)) {
-      return { error: `kind must be one of ${DICT_KINDS.join('|')}` }
+    if (kind !== DICT_KIND_ACTIVE) {
+      return { error: `kind must be ${DICT_KIND_ACTIVE}` }
     }
     const clean = typeof name === 'string' ? name.trim().slice(0, 200) : ''
     if (clean === '') return { error: 'name-required' }
@@ -478,12 +480,12 @@ export class PaperLibraryService extends Service {
 
   /**
    * Remove one dictionary entry.
-   * @param kind - `'direction'` or `'algorithm'`.
+   * @param kind - the dictionary kind, `'direction'`.
    * @param name - the entry name.
    * @returns whether an entry was removed.
    */
   async removeDict(kind, name) {
-    if (!DICT_KINDS.includes(kind) || typeof name !== 'string') return false
+    if (kind !== DICT_KIND_ACTIVE || typeof name !== 'string') return false
     const removed = await this.requireDicts().delete(dictKey(kind, name.trim()))
     if (removed) this.broadcast({ kind: 'dicts' })
     return removed
@@ -897,10 +899,8 @@ export class PaperLibraryService extends Service {
    * Derive a paper's initial attachments from its A/B-track fields by
    * name. The UQMR tree matches the stored `taxonomyRef` against the
    * seeded nodes' `sourcePath` (the B-track vocabulary); the mine tree
-   * matches a same-named node for the direction, then a same-named node
-   * inside that direction's subtree for the algorithm (A-track names as
-   * the user created them). Nothing is created automatically: a paper
-   * matching nothing stays uncategorized.
+   * matches a same-named node for the direction. Nothing is created
+   * automatically: a paper matching nothing stays uncategorized.
    * @param doc - the cleaned paper about to be stored.
    * @returns the deduplicated attachment ids.
    */
@@ -915,13 +915,7 @@ export class PaperLibraryService extends Service {
       : this.categoryDocs()
         .filter((node) => node.tree === 'mine' && node.name === doc.direction)
         .sort(categoryOrder)[0]
-    if (mine !== undefined) {
-      const descendants = this.descendantIdsOf(mine.id)
-      const algorithmNode = doc.algorithmName === ''
-        ? undefined
-        : this.categoryDocs().find((node) => node.name === doc.algorithmName && descendants.has(node.id))
-      matched.push(algorithmNode?.id ?? mine.id)
-    }
+    if (mine !== undefined) matched.push(mine.id)
     return [...new Set(matched)]
   }
 
@@ -1067,9 +1061,9 @@ export class PaperLibraryService extends Service {
   }
 
   /**
-   * Add a dictionary entry only when absent; used to grow the A track from
-   * the direction/algorithm names papers arrive with.
-   * @param kind - `'direction'` or `'algorithm'`.
+   * Add a dictionary entry only when absent; used to grow the direction
+   * dictionary as papers arrive.
+   * @param kind - the dictionary kind, `'direction'`.
    * @param rawName - the name from the paper fields.
    * @returns whether an entry was newly added.
    */
@@ -1137,7 +1131,6 @@ export class PaperLibraryService extends Service {
             link: { type: 'string', description: 'Abs/page URL, optional for add.' },
             codeLink: { type: 'string', description: 'Code repository URL, optional for add.' },
             direction: { type: 'string', description: 'A-track direction name, optional for add.' },
-            algorithmName: { type: 'string', description: 'A-track algorithm name, optional for add.' },
             taxonomyRef: { type: 'string', description: 'B-track sub-category path from the taxonomy action, optional for add.' },
             abstract: { type: 'string', description: 'Abstract text, optional for add.' },
             keywords: { type: 'array', items: { type: 'string' }, description: 'Keyword list, optional for add.' },
@@ -1228,7 +1221,6 @@ export class PaperLibraryService extends Service {
   renderPaperLine(doc) {
     const meta = []
     if (doc.direction !== '') meta.push(doc.direction)
-    if (doc.algorithmName !== '') meta.push(doc.algorithmName)
     if (doc.taxonomyRef !== '') meta.push(doc.taxonomyRef)
     meta.push(doc.source)
     if (doc.archiveStatus !== 'none') meta.push(`归档:${doc.archiveStatus}`)
@@ -1247,7 +1239,6 @@ export class PaperLibraryService extends Service {
     if (doc.link !== '') lines.push(`  链接：${doc.link}`)
     if (doc.codeLink !== '') lines.push(`  代码：${doc.codeLink}`)
     if (doc.direction !== '') lines.push(`  方向：${doc.direction}`)
-    if (doc.algorithmName !== '') lines.push(`  算法：${doc.algorithmName}`)
     if (doc.taxonomyRef !== '') lines.push(`  归档类别：${doc.taxonomyRef}`)
     if (doc.publicationDate !== '') lines.push(`  发表：${doc.publicationDate}`)
     if (doc.keywords.length > 0) lines.push(`  关键词：${doc.keywords.join('、')}`)

@@ -6,13 +6,13 @@ A personal paper library: every paper is one JSON record in the `paper_managemen
 
 ## The library record
 
-One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `algorithmName`, `taxonomyRef`, `categoryIds`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
+One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `taxonomyRef`, `categoryIds`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
 
-The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction` or `algorithm`. Writing a paper with a `direction` or `algorithmName` adds the matching dictionary entry automatically. The third table, `categories`, holds the two category trees under `category:<id>`.
+The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction`. Writing a paper with a `direction` adds the matching dictionary entry automatically. The third table, `categories`, holds the two category trees under `category:<id>`.
 
 ## Two-track categories
 
-- **A track — free dictionaries.** `direction` and `algorithmName` are plain strings backed by a dictionary that fills itself in as papers arrive, so the library can carry any category scheme a user already has (imported libraries arrive this way).
+- **A track — free dictionary.** `direction` is a plain string backed by a dictionary that fills itself in as papers arrive, so the library can carry any category scheme a user already has (imported libraries arrive this way).
 - **B track — the UQMRLab taxonomy.** `taxonomyRef` is a sub-category path from the shared `@deepseek-ai/dsh-paper-taxonomy` package (five directions, 29 sub-categories), served verbatim by the `/paper-management/taxonomy` route; the UQMR文献 tree's seeded nodes carry the same vocabulary.
 
 The two tracks are independent: a record may carry either, both, or neither. A `taxonomyRef` is stored as given — the panel picks from the real taxonomy, but the store does not re-validate the path.
@@ -21,7 +21,7 @@ The two tracks are independent: a record may carry either, both, or neither. A `
 
 Every paper can also attach to any number of nodes across two persistent trees — the `categoryIds` field (at most 200 per paper). **我的文献** is free-form; **UQMR文献** is seeded on first open with the taxonomy's five directions and 29 sub-categories, so its names are the B-track vocabulary. Trees grow to 8 levels; the tree routes create nodes, rename and move them (same tree, cycle- and depth-checked), and remove a node together with its subtree — the removal detaches exactly those attachments, so the papers fall into the tree's 未分类 row.
 
-Saving a paper derives its initial attachments by exact name: a `taxonomyRef` matches the seeded UQMR node carrying that path, and a `direction` matches a same-named 我的文献 node — an `algorithmName` then matches a same-named node inside that direction's subtree. Nothing is created automatically — a paper matching nothing stays uncategorized, and the paper form then attaches it to any set of nodes by saving the full `categoryIds` list. The panel reads one tree as a snapshot (`GET /paper-management/tree?which=mine|uqmr`) with per-node direct-mount counts, lists a subtree's or the uncategorized papers through the papers route's `category`/`uncategorized` filters, and `/paper-management/paper-category` attaches or detaches one node at a time.
+Saving a paper derives its initial attachments by exact name: a `taxonomyRef` matches the seeded UQMR node carrying that path, and a `direction` matches a same-named 我的文献 node. Nothing is created automatically — a paper matching nothing stays uncategorized, and the paper form then attaches it to any set of nodes by saving the full `categoryIds` list. The panel reads one tree as a snapshot (`GET /paper-management/tree?which=mine|uqmr`) with per-node direct-mount counts, lists a subtree's or the uncategorized papers through the papers route's `category`/`uncategorized` filters, and `/paper-management/paper-category` attaches or detaches one node at a time.
 
 ## Duplicate handling
 

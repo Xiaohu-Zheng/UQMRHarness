@@ -16,8 +16,14 @@ import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 export const PAPER_SOURCES = ['manual', 'monitor', 'search', 'pending']
 /** Per-paper archive bookkeeping against the UQMRLab taxonomy. */
 export const ARCHIVE_STATUSES = ['none', 'pending', 'archived']
-/** The two free-form dictionary kinds of the A track. */
+/**
+ * Dictionary kinds the storage schema accepts. `algorithm` is retired with
+ * the algorithmName field: writes reject it, and stale entries left by older
+ * media are dropped when the service opens the domain.
+ */
 export const DICT_KINDS = ['direction', 'algorithm']
+/** The dictionary kind still written. */
+export const DICT_KIND_ACTIVE = 'direction'
 /** The two hierarchical category trees a paper can attach to. */
 export const CATEGORY_TREES = ['mine', 'uqmr']
 
@@ -42,7 +48,6 @@ export const paperDocSchema = z.object({
   pdfPath: optionalText(300),
   codeLink: optionalText(2000),
   direction: optionalText(100),
-  algorithmName: optionalText(200),
   taxonomyRef: optionalText(300),
   abstract: optionalText(20000),
   keywords: stringListSchema.default([]),

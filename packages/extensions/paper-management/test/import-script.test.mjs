@@ -71,7 +71,6 @@ if (first.link !== 'https://example.org/a') throw new Error('link lost')
 if (first.codeLink !== 'https://github.com/x/y') throw new Error('codeLink lost')
 if (first.direction !== '不确定性量化') throw new Error('category did not become the direction')
 if (first.taxonomyRef !== '') throw new Error('taxonomyRef must stay empty (no approximate backfill)')
-if (first.algorithmName !== '') throw new Error('iLumR has no algorithm names')
 if (JSON.stringify(first.keywords) !== JSON.stringify(['cs.LG', 'stat.ML'])) {
   throw new Error(`keywords not split: ${JSON.stringify(first.keywords)}`)
 }

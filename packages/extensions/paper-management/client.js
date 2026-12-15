@@ -83,8 +83,6 @@ window.__ModuleLoader__.load({
       'form.codeLink': '代码链接',
       'form.direction': '我的文献 · 方向',
       'form.directionHint': '自由填写；与「我的文献」树分类同名时自动挂载，已有方向自动进字典',
-      'form.algorithmName': '我的文献 · 算法',
-      'form.algorithmNameHint': '选填；在方向分类的子分类中同名时自动挂到该子分类',
       'form.taxonomyRef': 'UQMR文献',
       'form.taxonomyRefHint': '选「UQMR文献」树的预置类别，保存时自动挂载',
       'form.taxonomyNone': '未对齐',
@@ -116,7 +114,7 @@ window.__ModuleLoader__.load({
       'tree.empty': '这里还没有文献。',
       'tree.none': '暂无分类',
       'form.categories': '分类归属',
-      'form.categoriesHint': '在两棵分类树中勾选（可多选）；全部留空时，新增论文会按方向与算法名自动挂载',
+      'form.categoriesHint': '在两棵分类树中勾选（可多选）；全部留空时，新增论文会按方向名自动挂载',
       'settings.title': '设置',
       'settings.pdfRoot': 'PDF 存储根目录',
       'settings.pdfRootHint': 'PDF 文件存放在此目录下（以 <论文ID>.pdf 命名）。留空使用默认位置；修改立即生效，已有记录的相对路径不变。',
@@ -195,8 +193,6 @@ window.__ModuleLoader__.load({
       'form.codeLink': 'Code link',
       'form.direction': 'My papers · direction',
       'form.directionHint': 'Free text; auto-attached when it matches a category in the My papers tree; known names grow the dictionary',
-      'form.algorithmName': 'My papers · algorithm',
-      'form.algorithmNameHint': 'Optional; auto-attached to the matching sub-category under the direction',
       'form.taxonomyRef': 'UQMR papers',
       'form.taxonomyRefHint': 'Pick a preset category in the UQMR papers tree; attached on save',
       'form.taxonomyNone': 'Unaligned',
@@ -228,7 +224,7 @@ window.__ModuleLoader__.load({
       'tree.empty': 'No papers here yet.',
       'tree.none': 'No categories yet',
       'form.categories': 'Categories',
-      'form.categoriesHint': 'Pick from both trees (multi-select); leaving all unchecked lets a new paper auto-attach by its direction and algorithm names',
+      'form.categoriesHint': 'Pick from both trees (multi-select); leaving all unchecked lets a new paper auto-attach by its direction name',
       'settings.title': 'Settings',
       'settings.pdfRoot': 'PDF storage root',
       'settings.pdfRootHint': 'PDF files live under this directory (named <paper id>.pdf). Empty means the default location; changes take effect immediately and stored relative paths stay valid.',
@@ -582,7 +578,6 @@ window.__ModuleLoader__.load({
         link: initial?.link ?? '',
         codeLink: initial?.codeLink ?? '',
         direction: initial?.direction ?? '',
-        algorithmName: initial?.algorithmName ?? '',
         taxonomyRef: initial?.taxonomyRef ?? '',
         abstract: initial?.abstract ?? '',
         keywords: Array.isArray(initial?.keywords) ? initial.keywords.join(', ') : '',
@@ -606,7 +601,6 @@ window.__ModuleLoader__.load({
           link: draft.link.trim(),
           codeLink: draft.codeLink.trim(),
           direction: draft.direction.trim(),
-          algorithmName: draft.algorithmName.trim(),
           taxonomyRef: draft.taxonomyRef,
           abstract: draft.abstract.trim(),
           keywords: splitList(draft.keywords),
@@ -620,7 +614,6 @@ window.__ModuleLoader__.load({
         onSubmit(input)
       }
       const directionOptions = dictNames.direction ?? []
-      const algorithmOptions = dictNames.algorithm ?? []
       return h('form', { className: 'pm-form', onSubmit: (event) => { event.preventDefault(); submit() } },
         h('div', { className: 'pm-form-title' }, isEdit ? t('form.editTitle') : t('form.addTitle')),
         h('div', { className: 'pm-form-row' },
@@ -642,14 +635,6 @@ window.__ModuleLoader__.load({
           h('datalist', { id: 'pm-dict-direction' },
             directionOptions.map((name) => h('option', { key: name, value: name }))),
           h('div', { className: 'pm-hint' }, t('form.directionHint'))),
-        h('div', { className: 'pm-form-row' },
-          h('label', { className: 'pm-label' }, t('form.algorithmName')),
-          h('input', {
-            type: 'text', value: draft.algorithmName, onChange: set('algorithmName'), list: 'pm-dict-algorithm',
-          }),
-          h('datalist', { id: 'pm-dict-algorithm' },
-            algorithmOptions.map((name) => h('option', { key: name, value: name }))),
-          h('div', { className: 'pm-hint' }, t('form.algorithmNameHint'))),
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.taxonomyRef')),
           h('select', { value: draft.taxonomyRef, onChange: set('taxonomyRef') },
@@ -712,7 +697,6 @@ window.__ModuleLoader__.load({
     function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [] }) {
       const chips = []
       if (doc.direction !== '') chips.push(h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction))
-      if (doc.algorithmName !== '') chips.push(h('span', { key: 'alg', className: 'pm-chip', title: doc.algorithmName }, doc.algorithmName))
       if (doc.taxonomyRef !== '') chips.push(h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef))
       categoryNames.forEach((name) => chips.push(h('span', { key: `cat:${name}`, className: 'pm-chip' }, name)))
       const metaBits = []
@@ -837,7 +821,6 @@ window.__ModuleLoader__.load({
       const archiveLabel = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
       const chips = [
         ...(doc.direction !== '' ? [h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction)] : []),
-        ...(doc.algorithmName !== '' ? [h('span', { key: 'alg', className: 'pm-chip', title: doc.algorithmName }, doc.algorithmName)] : []),
         ...(doc.taxonomyRef !== '' ? [h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef)] : []),
         h('span', { key: 'arch', className: 'pm-chip pm-chip-muted' }, archiveLabel),
       ]

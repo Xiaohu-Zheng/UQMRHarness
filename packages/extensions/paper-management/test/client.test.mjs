@@ -147,7 +147,7 @@ if (!found.text.includes('正在读取文献库…')) throw new Error('body miss
 // busy, notice, dup, form error, tree editor, side collapsed.
 const paper = (over = {}) => ({
   id: 'p1', title: 'Test paper', link: 'https://example.com', codeLink: '',
-  direction: '可靠性', algorithmName: 'MC', taxonomyRef: 'multiscale/xxx',
+  direction: '可靠性', taxonomyRef: 'multiscale/xxx',
   categoryIds: [], abstract: 'Abstract text', keywords: ['kw1', 'kw2'],
   authors: ['Alice', 'Bob'], publicationDate: '2024-01-01', notes: '',
   source: 'manual', sourceRef: '', archiveStatus: 'none', pdfPath: '',
@@ -200,7 +200,7 @@ if (found.classes.includes('pm-empty-text')) throw new Error('search-empty must 
 found = renderView({ view: { name: 'detail', doc: paper() } })
 assertClasses(found, 'detail', ['pm-detail-title', 'pm-detail-chips', 'pm-detail-section', 'pm-section-label', 'pm-abstract', 'pm-row'])
 if (!found.text.includes('Abstract text') || !found.text.includes('kw1')) throw new Error('detail section content missing')
-found = renderView({ view: { name: 'detail', doc: paper({ abstract: '', keywords: [], notes: '', link: '', codeLink: '', authors: [], publicationDate: '', direction: '', algorithmName: '', taxonomyRef: '', createdAt: undefined, updatedAt: undefined }) } })
+found = renderView({ view: { name: 'detail', doc: paper({ abstract: '', keywords: [], notes: '', link: '', codeLink: '', authors: [], publicationDate: '', direction: '', taxonomyRef: '', createdAt: undefined, updatedAt: undefined }) } })
 if (found.text.includes('无')) throw new Error('detail must not render "none" placeholders')
 
 // The detail view lists the paper's category attachments by name.
