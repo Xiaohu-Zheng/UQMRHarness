@@ -114,8 +114,6 @@ window.__ModuleLoader__.load({
       'tree.confirmRemove': '删除分类「{name}」？其子分类将一并删除，相关文献的此归属会被移除（论文本身保留）。',
       'tree.empty': '这里还没有文献。',
       'tree.none': '暂无分类',
-      'form.categories': '分类归属',
-      'form.categoriesHint': '在两棵分类树中勾选（可多选）；全部留空时，新增论文会按方向名自动挂载',
       'settings.title': '设置',
       'settings.pdfRoot': 'PDF 存储根目录',
       'settings.pdfRootHint': 'PDF 文件存放在此目录下（以 <论文ID>.pdf 命名）。留空使用默认位置；修改立即生效，已有记录的相对路径不变。',
@@ -131,6 +129,7 @@ window.__ModuleLoader__.load({
       'settings.migrate': '从原位置搬移 PDF',
       'settings.migrateHint': '把上一个根目录中仍被引用的 PDF 复制到当前生效根目录；原文件保留。',
       'settings.migrated': '搬移完成：{moved} 个已复制，{skipped} 个已存在，{missing} 个缺失。',
+      'detail.categories': '分类归属',
       'detail.openPdf': '打开 PDF',
       'detail.uploadPdf': '上传 PDF',
       'detail.uploading': '上传中…',
@@ -225,8 +224,6 @@ window.__ModuleLoader__.load({
       'tree.confirmRemove': 'Delete "{name}"? Its sub-categories are removed too, and papers lose this attachment (the papers stay).',
       'tree.empty': 'No papers here yet.',
       'tree.none': 'No categories yet',
-      'form.categories': 'Categories',
-      'form.categoriesHint': 'Pick from both trees (multi-select); leaving all unchecked lets a new paper auto-attach by its direction name',
       'settings.title': 'Settings',
       'settings.pdfRoot': 'PDF storage root',
       'settings.pdfRootHint': 'PDF files live under this directory (named <paper id>.pdf). Empty means the default location; changes take effect immediately and stored relative paths stay valid.',
@@ -242,6 +239,7 @@ window.__ModuleLoader__.load({
       'settings.migrate': 'Migrate PDFs from the previous root',
       'settings.migrateHint': 'Copy the PDFs still referenced from the previous root into the root now in effect; the old files are kept.',
       'settings.migrated': 'Migration done: {moved} copied, {skipped} already present, {missing} missing.',
+      'detail.categories': 'Categories',
       'detail.openPdf': 'Open PDF',
       'detail.uploadPdf': 'Upload PDF',
       'detail.uploading': 'Uploading…',
@@ -382,9 +380,6 @@ window.__ModuleLoader__.load({
 .pm-tree-editor input { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 22px; padding: 0 6px; }
 .pm-tree-editor .pm-icon-btn { flex: none; }
 .pm-tree-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 1px; }
-.pm-tree-form { display: flex; flex-direction: column; gap: 10px; }
-.pm-cat-group { display: flex; flex-direction: column; gap: 2px; }
-.pm-cat-group + .pm-cat-group { margin-top: 8px; }
 .pm-cat-node { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
 .pm-cat-node input { width: auto; margin: 0; }
 .pm-cat-node label { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
@@ -553,36 +548,6 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * Render one category-tree branch as indented checkboxes. `depth` only
-     * drives the left inset; the whole tree stays expanded.
-     */
-    function CategoryChecks({ nodes, byParent, depth, draft, setDraft }) {
-      const children = byParent.get('') ?? []
-      const own = depth === 0 ? children : nodes
-      return own.map((node) => h('div', { key: node.id },
-        h('div', { className: 'pm-cat-node', style: { paddingLeft: `${depth * 14}px` } },
-          h('input', {
-            type: 'checkbox', id: `pm-cat-${node.id}`,
-            checked: (draft.categoryIds ?? draft.initialCategoryIds).includes(node.id),
-            onChange: (event) => {
-              setDraft((previous) => {
-                const current = previous.categoryIds ?? previous.initialCategoryIds
-                return {
-                  ...previous,
-                  categoryIds: event.target.checked
-                    ? [...current, node.id]
-                    : current.filter((id) => id !== node.id),
-                }
-              })
-            },
-          }),
-          h('label', { htmlFor: `pm-cat-${node.id}`, title: node.name }, node.name)),
-        h(CategoryChecks, {
-          nodes: byParent.get(node.id) ?? [], byParent, depth: depth + 1, draft, setDraft,
-        })))
-    }
-
-    /**
      * The select-style chevron for the direction tree toggle; flips when
      * the picker is open.
      */
@@ -648,12 +613,6 @@ window.__ModuleLoader__.load({
         authors: Array.isArray(initial?.authors) ? initial.authors.join(', ') : '',
         publicationDate: initial?.publicationDate ?? '',
         notes: initial?.notes ?? '',
-        // null = the user never touched the picker: the field stays absent on
-        // submit, so a changed direction/UQMR ref re-derives the name-based
-        // attachments on the server (the add path already did this).
-        categoryIds: null,
-        // The picker reads this until the user touches it.
-        initialCategoryIds: Array.isArray(initial?.categoryIds) ? [...initial.categoryIds] : [],
       }))
       const set = (name) => (event) => {
         const value = event.target.value
@@ -676,10 +635,8 @@ window.__ModuleLoader__.load({
           publicationDate: draft.publicationDate.trim(),
           notes: draft.notes,
         }
-        // An untouched picker omits the field entirely, so a changed
-        // direction or UQMR ref re-derives the attachments by name; a touched
-        // one wins (an explicit empty list clears the attachments).
-        if (draft.categoryIds !== null) input.categoryIds = draft.categoryIds
+        // The form never sends categoryIds: the server re-derives the
+        // attachments by name from direction and UQMR ref on every save.
         onSubmit(input)
       }
       const directionOptions = dictNames.direction ?? []
@@ -722,26 +679,6 @@ window.__ModuleLoader__.load({
                 .filter((category) => category.path.startsWith(`${direction.id}/`))
                 .map((category) => h('option', { key: category.path, value: category.path }, `${category.path} ${category.zh}`))))),
           h('div', { className: 'pm-hint' }, t('form.taxonomyRefHint'))),
-        treeNodes !== null
-          ? h('div', { className: 'pm-form-row' },
-            h('label', { className: 'pm-label' }, t('form.categories')),
-            h('div', { className: 'pm-tree-form' },
-              ['mine', 'uqmr'].map((tree) => {
-                const nodes = treeNodes[tree] ?? []
-                const byParent = new Map()
-                for (const node of nodes) {
-                  const list = byParent.get(node.parentId) ?? []
-                  list.push(node)
-                  byParent.set(node.parentId, list)
-                }
-                return h('div', { key: tree, className: 'pm-cat-group' },
-                  h('div', { className: 'pm-section-label' }, t(`tab.${tree === 'mine' ? 'dicts' : 'taxonomy'}`)),
-                  nodes.length === 0
-                    ? h('div', { className: 'pm-hint' }, t('tree.none'))
-                    : h(CategoryChecks, { nodes: byParent.get('') ?? [], byParent, depth: 0, draft, setDraft }))
-              })),
-            h('div', { className: 'pm-hint' }, t('form.categoriesHint')))
-          : null,
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.authors')),
           h('input', { type: 'text', value: draft.authors, placeholder: t('form.authorsHint'), onChange: set('authors') })),
@@ -937,7 +874,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pm-detail-section' }, infoRows),
           categoryChips.length > 0
             ? h('div', { className: 'pm-detail-section' },
-              h('div', { className: 'pm-section-label' }, t('form.categories')),
+              h('div', { className: 'pm-section-label' }, t('detail.categories')),
               h('div', { className: 'pm-detail-chips' }, categoryChips))
             : null,
           doc.abstract !== ''
