@@ -1398,26 +1398,39 @@ window.__ModuleLoader__.load({
         return params.toString()
       }, [browse, activeTree])
 
+      // Mutation responses and stream notifications may trigger overlapping reads.
+      const treeRequest = React.useRef(0)
+      const treePapersRequest = React.useRef(0)
       const loadTrees = React.useCallback(async () => {
+        const request = ++treeRequest.current
         try {
           const [mine, uqmr] = await Promise.all([
             requestJson(`${routeUrl('tree')}?which=mine`),
             requestJson(`${routeUrl('tree')}?which=uqmr`),
           ])
-          if (alive.current) setTrees({ phase: 'ready', data: { mine, uqmr } })
+          if (alive.current && request === treeRequest.current) setTrees({ phase: 'ready', data: { mine, uqmr } })
         } catch (error) {
-          if (alive.current) setTrees({ phase: 'error', message: String(error?.message ?? error) })
+          if (alive.current && request === treeRequest.current) setTrees({ phase: 'error', message: String(error?.message ?? error) })
         }
       }, [])
 
       const loadTreePapers = React.useCallback(async () => {
+        const request = ++treePapersRequest.current
         try {
           const data = await requestJson(`${routeUrl('papers')}?${treeQuery}`)
-          if (alive.current) setTreePapers({ phase: 'ready', data })
+          if (alive.current && request === treePapersRequest.current) setTreePapers({ phase: 'ready', data })
         } catch (error) {
-          if (alive.current) setTreePapers({ phase: 'error', message: String(error?.message ?? error) })
+          if (alive.current && request === treePapersRequest.current) setTreePapers({ phase: 'error', message: String(error?.message ?? error) })
         }
       }, [treeQuery])
+
+      // Paper edits change both trees' counts even when no category node changes.
+      const refreshPapers = React.useCallback(() => {
+        void loadLibrary()
+        void loadSummary()
+        void loadTrees()
+        void loadTreePapers()
+      }, [loadLibrary, loadSummary, loadTrees, loadTreePapers])
 
       const loadSettings = React.useCallback(async () => {
         try {
@@ -1454,9 +1467,7 @@ window.__ModuleLoader__.load({
           let event = null
           try { event = JSON.parse(message.data) } catch { return }
           if (event.kind === 'papers') {
-            void loadLibrary()
-            void loadSummary()
-            void loadTreePapers()
+            refreshPapers()
           } else if (event.kind === 'dicts') {
             void loadDicts()
           } else if (event.kind === 'tree') {
@@ -1467,7 +1478,7 @@ window.__ModuleLoader__.load({
           }
         }
         return () => { stream.close() }
-      }, [loadLibrary, loadSummary, loadDicts, loadSettings, loadTrees, loadTreePapers])
+      }, [refreshPapers, loadDicts, loadSettings, loadTrees, loadTreePapers])
 
       // (Re)load on mount and whenever one of the list queries changes.
       React.useEffect(() => {
@@ -1581,15 +1592,14 @@ window.__ModuleLoader__.load({
           setDupPrompt(null)
           setView({ name: 'library' })
           setNotice(null)
-          void loadLibrary()
-          void loadSummary()
+          refreshPapers()
           void loadDicts()
         } catch (error) {
           if (alive.current) setFormError(String(error?.message ?? error))
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [loadLibrary, loadSummary, loadDicts])
+      }, [refreshPapers, loadDicts])
 
       /** PUT the edit form back to the Host. */
       const submitEdit = React.useCallback(async (input) => {
@@ -1606,8 +1616,7 @@ window.__ModuleLoader__.load({
           if (!alive.current) return
           if (result.status === 'updated') {
             setView({ name: 'detail', doc: result.paper })
-            void loadLibrary()
-            void loadSummary()
+            refreshPapers()
             void loadDicts()
           } else if (result.status === 'duplicated') {
             setFormError(`${t('dup.title')}: ${result.field === 'sourceRef' ? t('dup.bySourceRef') : t('dup.byTitle')} — ${result.existing.title}`)
@@ -1619,7 +1628,7 @@ window.__ModuleLoader__.load({
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [view, loadLibrary, loadSummary, loadDicts, t])
+      }, [view, refreshPapers, loadDicts, t])
 
       /** DELETE one paper after the browser confirm. */
       const removePaper = React.useCallback(async (doc) => {
@@ -1629,14 +1638,13 @@ window.__ModuleLoader__.load({
           await requestJson(`${routeUrl('paper')}/${encodeURIComponent(doc.id)}`, { method: 'DELETE' })
           if (!alive.current) return
           setView({ name: 'library' })
-          void loadLibrary()
-          void loadSummary()
+          refreshPapers()
         } catch (error) {
           if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [loadLibrary, loadSummary, t])
+      }, [refreshPapers, t])
 
       /** Open the inline editor: create under `parentId` or rename `node`. */
       const openTreeEditor = React.useCallback((mode, parentId, node) => {

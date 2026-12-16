@@ -6,7 +6,9 @@
  * the locale dictionaries shipped, and that the body renders every view
  * (loading, empty library, the two category trees, settings) without throwing.
  */
+import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { setImmediate } from 'node:timers/promises'
 
 const source = readFileSync(new URL('../client.js', import.meta.url), 'utf8')
 
@@ -284,6 +286,54 @@ for (const view of [{ name: 'add' }, { name: 'edit', doc: paper({ direction: 'ç»
 // The nav glyph expands to an svg element.
 const glyphElement = panel.icon().type(panel.icon().props)
 if (glyphElement.type !== 'svg') throw new Error('nav glyph must be an svg')
+
+// A local save must refresh both trees without SSE. A later external edit
+// must also refresh them, even if the older requests finish last.
+const effects = []
+const updates = []
+const useState = React.useState
+React.useState = (initial) => {
+  const slot = hookIndex
+  const state = useState(initial)
+  return slot === 6 ? [state[0], value => updates.push(value)] : state
+}
+React.useEffect = effect => effects.push(effect)
+let stream
+class EventSource {
+  constructor() { stream = this }
+  close() {}
+}
+const pending = []
+const fetch = async (url, init) => {
+  if (url.startsWith('paper-management/tree?')) {
+    return new Promise(resolve => pending.push({
+      tree: new URLSearchParams(url.split('?')[1]).get('which'),
+      finish: count => resolve({ ok: true, json: async () => ({ mounted: count }) }),
+    }))
+  }
+  return { ok: true, json: async () => init.method === 'PUT' ? { status: 'updated', paper: paper() } : {} }
+}
+const edit = { classes: [], text: [], elements: [] }
+collect(renderBody([{ name: 'edit', doc: paper() }]), edit)
+const disposers = effects.map(effect => effect())
+const takeRequests = () => {
+  const requests = pending.splice(0)
+  assert.deepEqual(requests.map(request => request.tree).sort(), ['mine', 'uqmr'])
+  return count => requests.forEach(request => request.finish(count))
+}
+const finishInitial = takeRequests()
+edit.elements.find(el => el.type === 'form').props.onSubmit({ preventDefault() {} })
+await setImmediate()
+const finishSave = takeRequests()
+stream.onmessage({ data: JSON.stringify({ kind: 'papers' }) })
+const finishExternal = takeRequests()
+finishExternal(0)
+await setImmediate()
+finishSave(1)
+finishInitial(2)
+await setImmediate()
+assert.deepEqual(updates, [{ phase: 'ready', data: { mine: { mounted: 0 }, uqmr: { mounted: 0 } } }])
+for (const dispose of disposers) dispose?.()
 
 // Disposal runs cleanly.
 for (const dispose of cleanups) dispose?.()
