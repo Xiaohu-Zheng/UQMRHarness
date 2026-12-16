@@ -103,7 +103,14 @@ async function readPart(candidate, limit, signal, range) {
           || (range.total && (range.total !== total || range.etag !== etag))) throw new Error('pdf-range')
         expected = end - start + 1
       } else if (response.statusCode !== 200 || range?.start) {
-        throw new Error(range && [200, 416].includes(response.statusCode) ? 'pdf-range' : 'pdf-http')
+        if (range && [200, 416].includes(response.statusCode)) throw new Error('pdf-range')
+        if ([408, 425, 429].includes(response.statusCode) || response.statusCode >= 500) {
+          const error = new Error('pdf-temporary')
+          const after = response.headers['retry-after']
+          if (after) error.retryAt = /^\d+$/.test(after) ? Date.now() + Number(after) * 1000 : Date.parse(after)
+          throw error
+        }
+        throw new Error('pdf-http')
       }
       if (Number(response.headers['content-length']) > limit) throw new Error('pdf-too-large')
       const chunks = []
@@ -143,7 +150,7 @@ async function readAsset(candidate, limit, signal) {
       next += CHUNK
       const range = { start, end: Math.min(total, next) - 1, total, etag }
       const part = await readPart(target, limit, group, range).catch(error => {
-        if (group.aborted || ['pdf-range', 'pdf-http', 'pdf-too-large'].includes(error.message)) throw error
+        if (group.aborted || ['pdf-range', 'pdf-http', 'pdf-temporary', 'pdf-too-large', 'private-address'].includes(error.message)) throw error
         return readPart(target, limit, group, range)
       })
       part.bytes.copy(file, start)

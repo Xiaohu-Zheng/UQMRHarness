@@ -367,6 +367,8 @@ try {
     assert.equal((await action({ action: 'source', sourceRef: input.sourceRef })).json.local, local)
     assert.equal((await action({ action: 'pdf', id })).json.local, local)
     assert.equal((await h.service.addPaper(input, options)).status, 'duplicated')
+    const preview = await h.service.previewPdf({ key: 'sample', url: input.link, pdf: url })
+    assert.deepEqual(preview.bytes, valid)
     assert.deepEqual(calls, [url])
     const forced = await h.service.addPaper(input, { ...options, force: true })
     assert.equal(forced.pdfStatus, 'saved')
@@ -416,6 +418,47 @@ try {
     assert.equal(unwritable.paper.pdfPath, '')
     await h.service.setPdfRoot(nextRoot)
     assert.ok((await action({ action: 'pdf', id: unwritable.paper.id })).json.local)
+
+    // Watch saves, manual downloads and read-only previews share retry and
+    // mirror selection. Permanent errors stop without repeated requests.
+    let outcomes = []
+    const attempts = []
+    https.get = (target, opts, respond) => {
+      attempts.push(target)
+      const request = Object.assign(new EventEmitter(), { setTimeout() {} })
+      const status = outcomes.shift()
+      if (!status) {
+        queueMicrotask(() => request.emit('error', new Error('connection reset')))
+        return request
+      }
+      const stream = Readable.from([valid])
+      stream.statusCode = status
+      stream.headers = {}
+      respond(stream)
+      return request
+    }
+    outcomes = [null, 503, 200]
+    const recovered = await h.service.addPaper({ title: 'Retry watch' }, options)
+    assert.equal(recovered.pdfStatus, 'saved')
+    assert.deepEqual(attempts.splice(0), [url, url, url])
+    await rm(path.join(nextRoot, recovered.paper.pdfPath))
+    outcomes = [502, 200]
+    const retry = await action({ action: 'pdf', id: recovered.paper.id })
+    assert.equal(retry.json.local, path.join(nextRoot, recovered.paper.pdfPath))
+    assert.deepEqual(attempts.splice(0), [url, url])
+    outcomes = [404]
+    assert.equal((await h.service.fetchRemotePdf({ pdfUrl: url })).pdfError, 'network')
+    assert.deepEqual(attempts.splice(0), [url])
+    outcomes = [503, 503, 503]
+    assert.equal((await h.service.fetchRemotePdf({ pdfUrl: url })).pdfError, 'network')
+    assert.deepEqual(attempts.splice(0), [url, url, url])
+    const before = h.service.paperDocs().length
+    const remote = 'https://raw.githubusercontent.com/mlresearch/v335/main/assets/sample/sample.pdf'
+    outcomes = [503, 200]
+    const unsaved = await h.service.previewPdf({ key: 'new-paper', pdf: remote })
+    assert.deepEqual(unsaved.bytes, valid)
+    assert.deepEqual(attempts, [remote, 'https://cdn.jsdelivr.net/gh/mlresearch/v335@main/assets/sample/sample.pdf'])
+    assert.equal(h.service.paperDocs().length, before)
 
     // Raw GitHub serves PDFs as octet streams. A reset in one range
     // should retry only that range. Never join bytes from two revisions.

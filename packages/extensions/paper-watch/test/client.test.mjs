@@ -120,7 +120,7 @@ const renderBody = () => {
 if (typeof renderBody() !== 'object' || renderBody() === null) throw new Error('missing body element')
 
 const t = context.locale.bind('paperWatch')
-for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.mirror', 'pdf.unreachable', 'pending.lead', 'pending.sent', 'pending.planButton', 'pending.viewPlan', 'pending.executeButton', 'pending.planMissing', 'library.add', 'library.saved', 'library.unavailable', 'library.dupTitle', 'library.stillAdd']) {
+for (const key of ['type.title', 'search.placeholder', 'updates.empty', 'action.check', 'sources.title', 'action.pdf', 'pdf.preview', 'pending.lead', 'pending.sent', 'pending.planButton', 'pending.viewPlan', 'pending.executeButton', 'pending.planMissing', 'library.add', 'library.saved', 'library.unavailable', 'library.dupTitle', 'library.stillAdd']) {
   if (t(key).startsWith('«')) throw new Error(`missing dictionary key ${key}`)
 }
 console.log('dictionary namespaces:', Object.keys(dictionaries).join(','))
@@ -186,12 +186,12 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, savingLib, libDup, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
+/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
-  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, pdfBusy = {}, savingLib = {}, libDup = {}, pending = { phase: 'idle' }, agentBusy = null,
+  view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, savingLib = {}, libDup = {}, pending = { phase: 'idle' }, agentBusy = null,
 }) {
-  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, pdfBusy, savingLib, libDup, pending, agentBusy)
+  hookQueue.push(state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy)
 }
 
 // 1. loading
@@ -208,10 +208,11 @@ console.log('auth failure explains the Host check')
 
 // 3. the watch tab: tabs, a labelled scan button, and the update list
 seed({ state: { phase: 'ready', data: READY } })
-const updatesText = JSON.stringify(expand(renderBody()))
+const updatesTree = expand(renderBody())
+const updatesText = JSON.stringify(updatesTree)
 if (!updatesText.includes('FairCert')) throw new Error('update list did not render the paper')
 if (!updatesText.includes('https://proceedings.mlr.press/v350/sikder26a.html')) throw new Error('abs link missing')
-// The PDF address is no longer inlined: the control probes and mirrors it at click time.
+// The preview control resolves a stored paper by key.
 if (!updatesText.includes(t('action.pdf'))) throw new Error('PDF control missing')
 if (!/pw-card/.test(updatesText)) throw new Error('card did not render')
 if (!/pw-body/.test(updatesText)) throw new Error('scrolling body missing')
@@ -265,7 +266,8 @@ seed({
     },
   },
 })
-const searched = JSON.stringify(expand(renderBody()))
+const searchTree = expand(renderBody())
+const searched = JSON.stringify(searchTree)
 if (!searched.includes(t('action.pdf'))) throw new Error('search result has no PDF control')
 if (!searched.includes(t('action.abstract'))) throw new Error('search result has no abstract toggle')
 if (!searched.includes('匹配 2 篇')) throw new Error('search result count missing')
@@ -600,55 +602,29 @@ if (!agentLine.includes('paper_search')) throw new Error('agent activity line lo
 if (!agentLine.includes(t('agent.busy').replace('{tool}', 'paper_search'))) throw new Error('agent activity copy missing')
 console.log('the agent activity line renders with the running tool')
 
-// 19. the PDF control probes the official address, then falls back to the mirror
-const realFetch = globalThis.fetch
+// Open in the click handler, before any async work can lose user activation.
+// The Host gets only a key, never a caller-supplied download URL.
 const realWindow = globalThis.window
 const opened = []
-globalThis.window = { open: (url) => { opened.push(url) } }
+globalThis.window = { open: (...args) => { opened.push(args) } }
 try {
-  const probed = []
-  globalThis.fetch = async (url) => {
-    probed.push(String(url))
-    if (String(url).includes('cdn.jsdelivr.net')) return { ok: true }
-    throw new Error('connection reset')
+  for (const [tree, key, pending] of [
+    [updatesTree, PAPER.id, false],
+    [searchTree, 'pmlr\u0000v350/sikder26a', false],
+    [pendingTree, 'pmlr\u0000v306/lin26b', true],
+  ]) {
+    const button = findButton(tree, t('action.pdf'))
+    if (!button) throw new Error('missing watch PDF control')
+    button.props.onClick()
+    const [href, target, features] = opened.shift()
+    const url = new URL(href, 'http://localhost/')
+    if (url.pathname !== '/paper-watch/pdf' || url.searchParams.get('key') !== key
+      || url.searchParams.has('pending') !== pending || target !== '_blank' || features !== 'noopener') {
+      throw new Error('incorrect preview navigation: ' + href)
+    }
   }
-  seed({ state: { phase: 'ready', data: READY } })
-  const pdfButton = findButton(expand(renderBody()), t('action.pdf'))
-  if (pdfButton === undefined) throw new Error('the card has no PDF control')
-  await pdfButton.props.onClick()
-  if (probed.length !== 2 || !probed[0].includes('raw.githubusercontent.com') || !probed[1].includes('cdn.jsdelivr.net')) {
-    throw new Error(`the mirror fallback probed in the wrong order: ${probed.join(' -> ')}`)
-  }
-  if (opened.length !== 1 || !opened[0].includes('cdn.jsdelivr.net/gh/mlresearch/v350@main/assets/sikder26a/sikder26a.pdf')) {
-    throw new Error(`the fallback did not open the mirror (${JSON.stringify(opened)})`)
-  }
-  console.log('an unreachable official PDF opens the jsDelivr mirror')
-
-  // 20. a reachable official address opens directly, without the mirror
-  opened.length = 0
-  probed.length = 0
-  globalThis.fetch = async (url) => {
-    probed.push(String(url))
-    return { ok: true }
-  }
-  seed({ state: { phase: 'ready', data: READY } })
-  const directButton = findButton(expand(renderBody()), t('action.pdf'))
-  await directButton.props.onClick()
-  if (probed.length !== 1 || opened.length !== 1 || !opened[0].includes('raw.githubusercontent.com')) {
-    throw new Error(`a reachable official address went astray (probed ${probed.length}, opened ${JSON.stringify(opened)})`)
-  }
-  console.log('a reachable official PDF opens without the mirror')
-
-  // 21. when both routes fail, nothing opens
-  opened.length = 0
-  globalThis.fetch = async () => { throw new Error('connection reset') }
-  seed({ state: { phase: 'ready', data: READY } })
-  const deadButton = findButton(expand(renderBody()), t('action.pdf'))
-  await deadButton.props.onClick()
-  if (opened.length !== 0) throw new Error(`both routes failed but something opened (${JSON.stringify(opened)})`)
-  console.log('when both routes fail, the panel stays put and reports it')
+  console.log('watch, search and pending PDF previews use synchronous same-origin navigation')
 } finally {
-  globalThis.fetch = realFetch
   globalThis.window = realWindow
 }
 

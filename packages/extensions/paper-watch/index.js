@@ -29,6 +29,42 @@ import {
 } from './lib/pending-archive.js'
 import { PLAN_MAX_BYTES, PlanError, readPlanFile, resolvePlanFile, writePlanFile } from './lib/plan.js'
 
+/** Leave a status page visible while the browser waits for the PDF navigation. */
+function previewPage(req, res, status, reason, paper) {
+  const zh = !/^en/i.test(req.headers['accept-language'] ?? '')
+  const messages = {
+    loading: ['正在加载论文 PDF…', 'Loading the paper PDF…'],
+    missing: ['当前列表中未找到这篇论文的 PDF。', 'This paper has no PDF in the current list.'],
+    unavailable: ['PDF 预览服务未启用。', 'The PDF preview service is unavailable.'],
+    invalid: ['来源返回的文件不完整或不是 PDF。', 'The source returned an incomplete or invalid PDF.'],
+    tooLarge: ['文件超过 64 MiB 的预览上限。', 'The file exceeds the 64 MiB preview limit.'],
+    network: ['暂时无法从论文来源或镜像获取 PDF。', 'The PDF source and mirrors are currently unavailable.'],
+  }
+  const message = (messages[reason] ?? messages.network)[zh ? 0 : 1]
+  let original = ''
+  try {
+    const url = new URL(paper?.url || paper?.pdf)
+    if (['http:', 'https:'].includes(url.protocol) && !url.username && !url.password) {
+      const href = url.href.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+      original = '<a rel="noreferrer" href="' + href + '">' + (zh ? '前往原文' : 'Open original') + '</a>'
+    }
+  } catch { /* No usable publisher link. */ }
+  const loading = reason === 'loading'
+  if (loading) {
+    const params = new URL(req.url, 'http://localhost').searchParams
+    params.delete('loading')
+    res.setHeader('refresh', '0; url=?' + params)
+  }
+  res.writeHead(status, {
+    'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store',
+    'content-security-policy': "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'",
+  })
+  res.end('<!doctype html><meta charset="utf-8"><title>UQMR · PDF</title>'
+    + '<style>body{font:16px system-ui;max-width:36em;margin:18vh auto;padding:20px;color:#383447}'
+    + 'a{color:#6546c4;margin-right:24px}progress{accent-color:#6546c4}</style><h2>' + message + '</h2>'
+    + (loading ? '<progress></progress>' : '<a href="">' + (zh ? '重试' : 'Retry') + '</a>' + original))
+}
+
 /** The index file's path, for the tool's status report. */
 const indexPathLabel = (file) => indexPath(file)
 import {
@@ -37,6 +73,7 @@ import {
 import { sweep, backfillAbstracts } from './lib/watch.js'
 
 /** Routes owned by this plugin. */
+const ROUTE_PDF = '/paper-watch/pdf'
 const ROUTE_STATE = '/paper-watch/state.json'
 const ROUTE_REFRESH = '/paper-watch/refresh'
 const ROUTE_SEARCH = '/paper-watch/search'
@@ -831,6 +868,44 @@ export function apply(ctx, config) {
         sendJson(res, 502, { error: String(error instanceof Error ? error.message : error) })
       }
     }
+
+    // Resolve stored records only. No caller-supplied URL is fetched. The
+    // pending snapshot can outlive its index entry or its original source.
+    registerRoute('exact', ROUTE_PDF, async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' })
+      const params = new URL(req.url, 'http://localhost').searchParams
+      const key = params.get('key')
+      if (!key) return sendJson(res, 400, { error: 'paper-key-required' })
+      if (params.get('loading') === '1') return previewPage(req, res, 200, 'loading')
+      const controller = new AbortController()
+      res.once('close', () => controller.abort())
+      let paper
+      try {
+        if (params.get('pending') === '1') {
+          paper = (await loadPending(file)).entries.find(entry => entry.key === key)
+        } else {
+          const { state } = await loadState(file)
+          paper = state.events.find(event => event?.key === key || event?.id === key)
+        }
+        paper ??= await paperByKey(key)
+        if (!paper?.pdf) return previewPage(req, res, 404, 'missing', paper)
+        const library = lookup('paperLibrary')
+        if (!library?.previewPdf) return previewPage(req, res, 503, 'unavailable', paper)
+        const { bytes, pdfError } = await library.previewPdf({ ...paper, key }, controller.signal)
+        if (controller.signal.aborted) return
+        if (!bytes) return previewPage(req, res, 502, pdfError, paper)
+        res.writeHead(200, {
+          'content-type': 'application/pdf',
+          'content-disposition': 'inline; filename="paper.pdf"',
+          'content-length': bytes.length,
+          'x-content-type-options': 'nosniff',
+          'cache-control': 'private, no-store',
+        })
+        res.end(bytes)
+      } catch {
+        if (!controller.signal.aborted && !res.headersSent) previewPage(req, res, 502, 'network', paper)
+      }
+    }, 'paper-watch: PDF preview')
 
     registerRoute('exact', ROUTE_STATE, stateHandler, 'paper-watch: state route')
     registerRoute('exact', ROUTE_REFRESH, refreshHandler, 'paper-watch: refresh route')

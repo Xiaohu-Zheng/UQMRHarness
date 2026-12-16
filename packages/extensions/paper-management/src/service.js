@@ -13,6 +13,7 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
 import { downloadPdf, pdfCandidates, webUrl } from './pdf.js'
 import { readLibraryPlan } from './plan.js'
 import { Service } from '@deepseek-ai/cordis'
@@ -652,34 +653,65 @@ export class PaperLibraryService extends Service {
     return task
   }
 
-  async cacheRemotePdf(doc) {
-    const candidates = pdfCandidates(doc)
-    if (!candidates.length) return { local: null, pdfError: 'noSource' }
-    const deadline = AbortSignal.timeout(120000)
-    let pdfError = 'network'
-    for (const url of candidates) {
-      if (deadline.aborted) break
-      let bytes
-      try {
-        // Reserve time for another source when one host is slow.
-        const signal = candidates.length > 1 ? AbortSignal.any([deadline, AbortSignal.timeout(60000)]) : deadline
-        bytes = await downloadPdf(url, this.pdfMaxBytes, signal)
-      } catch (error) {
-        if (error.message === 'pdf-too-large') pdfError = 'tooLarge'
-        else if (pdfError === 'network' && ['pdf-invalid', 'pdf-incomplete'].includes(error.message)) pdfError = 'invalid'
-        continue
-      }
-      try {
-        await this.savePdf(doc.id, bytes, { automatic: true })
-      } catch (error) {
-        // A concurrent manual upload may have already published a good copy.
-        if (error.code !== 'EEXIST') return { local: null, pdfError: 'storage' }
-      }
-      const current = this.getPaper(doc.id)
-      const local = current && await this.localPdf(current)
-      return local ? { local } : { local: null, pdfError: 'storage' }
+  /** Preview a watch record without adding it to the library or saving a new file. */
+  async previewPdf({ key, url, pdf }, signal) {
+    const link = webUrl(url)
+    const pdfUrl = webUrl(pdf)
+    const saved = this.paperDocs().filter(doc => doc.pdfPath && (
+      doc.sourceRef === 'watch:' + key || (link && doc.link === link) || (pdfUrl && doc.pdfUrl === pdfUrl)))
+    for (const doc of saved) {
+      const result = await this.readPdf(doc.id, true).catch(() => null)
+      if (result?.status === 'found') return { bytes: result.bytes }
     }
-    return { local: null, pdfError }
+    return this.fetchRemotePdf({ link, pdfUrl }, signal)
+  }
+
+  /** Use the same size limits, validation and mirror fallback for previews and saves. */
+  async fetchRemotePdf(doc, cancellation) {
+    let candidates = pdfCandidates(doc).map(url => ({ url, retryAt: 0 }))
+    if (!candidates.length) return { pdfError: 'noSource' }
+    const expires = Date.now() + 120000
+    const timeout = AbortSignal.timeout(120000)
+    const deadline = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout
+    let pdfError = 'network'
+    // Visit every mirror before repeating a transient failure. A publisher's
+    // Retry-After applies only to that URL, never to the other sources.
+    for (const backoff of [0, 600, 1600]) {
+      if (!candidates.length || deadline.aborted) break
+      const next = []
+      const roundStart = Date.now() + backoff
+      for (const { url, retryAt } of candidates.sort((a, b) => a.retryAt - b.retryAt)) {
+        const start = Math.max(roundStart, retryAt)
+        if (start >= expires || deadline.aborted) break
+        try {
+          if (start > Date.now()) await delay(start - Date.now(), undefined, { signal: deadline })
+          const signal = AbortSignal.any([deadline, AbortSignal.timeout(60000)])
+          return { bytes: await downloadPdf(url, this.pdfMaxBytes, signal) }
+        } catch (error) {
+          if (error.message === 'pdf-too-large') return { pdfError: 'tooLarge' }
+          if (['pdf-invalid', 'pdf-incomplete'].includes(error.message)) pdfError = 'invalid'
+          if (!['pdf-http', 'pdf-invalid', 'pdf-unavailable', 'private-address'].includes(error.message)) {
+            next.push({ url, retryAt: error.retryAt || 0 })
+          }
+        }
+      }
+      candidates = next
+    }
+    return { pdfError }
+  }
+
+  async cacheRemotePdf(doc) {
+    const { bytes, pdfError } = await this.fetchRemotePdf(doc)
+    if (!bytes) return { local: null, pdfError }
+    try {
+      await this.savePdf(doc.id, bytes, { automatic: true })
+    } catch (error) {
+      // A concurrent manual upload may have already published a good copy.
+      if (error.code !== 'EEXIST') return { local: null, pdfError: 'storage' }
+    }
+    const current = this.getPaper(doc.id)
+    const local = current && await this.localPdf(current)
+    return local ? { local } : { local: null, pdfError: 'storage' }
   }
 
   /**

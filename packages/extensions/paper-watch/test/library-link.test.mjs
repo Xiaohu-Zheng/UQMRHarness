@@ -8,6 +8,10 @@
  * Run: node test/library-link.test.mjs
  */
 import { EventEmitter } from 'node:events'
+import assert from 'node:assert/strict'
+import { rm } from 'node:fs/promises'
+import { emptyState, saveIndex, saveState } from '../lib/store.js'
+import { savePending } from '../lib/pending-archive.js'
 import { apply } from '../index.js'
 import os from 'node:os'
 import path from 'node:path'
@@ -177,6 +181,54 @@ ctx.get = (name) => (name === 'paperLibrary'
     throw new Error(`a service crash lost its message (${crashed.body})`)
   }
   console.log('with the library plugin: a service crash answers 500 with its message')
+}
+
+// The preview URL only accepts stored keys. Pending entries survive pruning.
+const preview = routes.get('exact:/paper-watch/pdf')
+const sendPreview = async (query, method = 'GET') => {
+  const res = new EventEmitter()
+  res.setHeader = (name, value) => { res[name] = value }
+  res.writeHead = (status, headers) => Object.assign(res, { status, headers })
+  res.end = body => { res.body = body }
+  await preview({ method, url: '/paper-watch/pdf?' + query, headers: {} }, res)
+  return res
+}
+const paper = { key: 'pmlr\0v335/lu26b', title: 'NeuroMAS', url: 'https://example.org/paper', pdf: 'https://example.org/doc.pdf' }
+const query = new URLSearchParams({ key: paper.key }).toString()
+const pdf = Buffer.from('%PDF-1.7\nTest\n%%EOF')
+const records = []
+ctx.get = () => ({
+  async previewPdf(record) {
+    records.push(record.pdf)
+    return { bytes: pdf }
+  },
+})
+try {
+  await saveState(statePath, { ...emptyState(), events: [{ ...paper, id: 'event' }] })
+  await saveIndex(statePath, { hit: { ...paper, key: 'hit' } })
+  await savePending(statePath, [{ ...paper, key: 'orphan' }])
+  const loading = await sendPreview(query + '&loading=1')
+  assert.equal(loading.refresh, '0; url=?' + query)
+  assert.match(loading.body, /<progress>/)
+  for (const params of [query, 'key=hit', 'pending=1&key=orphan']) {
+    const res = await sendPreview(params + '&url=https://example.org/other')
+    assert.equal(res.status, 200)
+    assert.equal(res.headers['content-type'], 'application/pdf')
+    assert.match(res.headers['content-disposition'], /^inline/)
+    assert.deepEqual(res.body, pdf)
+  }
+  assert.equal((await sendPreview('url=https://example.org/other')).status, 400)
+  assert.equal((await sendPreview('key=missing')).status, 404)
+  assert.equal((await sendPreview(query, 'POST')).status, 405)
+  assert.deepEqual(records, [paper.pdf, paper.pdf, paper.pdf])
+  ctx.get = () => ({ previewPdf: async () => ({ pdfError: 'invalid' }) })
+  const failed = await sendPreview(query)
+  assert.equal(failed.status, 502)
+  assert.match(failed.body, /重试/)
+  assert.ok(failed.body.includes(paper.url))
+  assert.equal(failed.headers.location, undefined)
+} finally {
+  await rm(root, { recursive: true, force: true })
 }
 
 console.log('\nLIBRARY LINK OK')
