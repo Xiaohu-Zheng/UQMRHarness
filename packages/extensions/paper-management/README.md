@@ -35,7 +35,7 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 
 ## PDF files
 
-When you add a paper from Paper Watch, the library saves the record first. It then tries to download the PDF into the current root as `<paperId>.pdf`. A failed download leaves the record and links intact. Click **PDF** to check the current and previous roots, retry the download and access the online source if needed. You can also upload a copy in paper details. The `paper_library` tool’s `get` action reports the verified absolute path when available and includes fallback links.
+When you add a paper from Paper Watch, the library saves the record first. It then tries to download the PDF into the current root as `<paperId>.pdf`. A failed download leaves the record and links intact. Click **View local PDF** to open the saved file in a new tab. Paper details also show its local path. If the PDF has not been saved, click **Download PDF** to retry. The library checks the current and previous roots before downloading and offers online links if needed. You can also upload a copy in paper details. The `paper_library` tool’s `get` action reports the verified absolute path when available and includes fallback links.
 
 - **Upload** — `POST /paper-management/pdf?paper=<id>` carries the raw bytes (content-type `application/pdf`, at most 64 MiB). The file is written to the PDF root in effect as `<paperId>.pdf` before the record changes, so a failed write leaves the library untouched.
 - **Open** — `GET /paper-management/pdf/<id>` streams the stored file back as `application/pdf`; the panel opens it in a new tab. A paper without a PDF, and a recorded file missing from disk, answer a 404 with a reason — never a silent fallback. A stored `pdfPath` that escapes the root is refused.
@@ -44,7 +44,7 @@ When you add a paper from Paper Watch, the library saves the record first. It th
 
 ## Where to use it
 
-Each card and detail page offers **PDF**, **Draft plan**, **View plan** and **Approve**. Returning from details restores the original tab, category, search, page and scroll positions. Drafting sends a task to the current conversation with the local PDF path when available. The plan lives under `ArchReproPlan/` in the current workspace. Papers added from the archive queue reuse its plan file. Read the plan before approving it. Library approval applies to the reviewed revision in this workspace. Click **Send for execution** separately to start the task.
+Each card and detail page offers **View local PDF** or **Download PDF**, **Draft plan**, **View plan** and **Approve**. Returning from details restores the original tab, category, search, page and scroll positions. Drafting sends a task to the current conversation with the local PDF path when available. The plan lives under `ArchReproPlan/` in the current workspace. Papers added from the archive queue reuse its plan file. Read the plan before approving it. Library approval applies to the reviewed revision in this workspace. Click **Send for execution** separately to start the task.
 
 - **Papers** opens in the right sidebar. The plugin’s event stream refreshes the active tab when another client, including Paper watch or the `paper_library` tool, changes the library, categories, or settings.
   - **Library** lets you search titles, abstracts, authors, and keywords, filter by source, and switch between a grid and a compact list with 30 papers per page. Each grid card shows the source, title, authors when available, and archive status. The grid switches to one column in a narrow sidebar.

@@ -154,6 +154,9 @@ window.__ModuleLoader__.load({
       'settings.migrated': '搬移完成：{moved} 个已复制，{skipped} 个已存在，{missing} 个缺失。',
       'detail.categories': '分类归属',
       'detail.openPdf': '打开 PDF',
+      'pdf.local': '查看本地 PDF',
+      'pdf.download': '下载 PDF',
+      'pdf.path': '本地文件',
       'detail.uploadPdf': '上传 PDF',
       'detail.uploading': '上传中…',
       'detail.section.abstract': '摘要',
@@ -287,6 +290,9 @@ window.__ModuleLoader__.load({
       'settings.migrated': 'Migration done: {moved} copied, {skipped} already present, {missing} missing.',
       'detail.categories': 'Categories',
       'detail.openPdf': 'Open PDF',
+      'pdf.local': 'View local PDF',
+      'pdf.download': 'Download PDF',
+      'pdf.path': 'Local file',
       'detail.uploadPdf': 'Upload PDF',
       'detail.uploading': 'Uploading…',
       'detail.section.abstract': 'Abstract',
@@ -420,13 +426,19 @@ window.__ModuleLoader__.load({
 .pm-archive::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-caption); }
 .pm-archive[data-state="archived"]::before { background: var(--dsw-alias-state-success-primary); }
 .pm-archive[data-state="pending"]::before { background: var(--dsw-alias-state-warn-primary); }
-.pm-pdf { font-size: 10px; font-weight: 600; color: var(--pm-accent); padding: 1px 5px; border: 1px solid var(--pm-edge); border-radius: 5px; }
 .pm-list-card { flex-flow: row wrap; align-items: center; gap: 7px 10px; padding: 12px 13px 7px; }
-.pm-paper-tools { width: 100%; min-width: 0; grid-column: 1 / -1; padding-top: 5px; border-top: 1px solid var(--pm-line); cursor: default; }
+.pm-paper-tools { container: pm-tools / inline-size; width: 100%; min-width: 0; grid-column: 1 / -1; padding-top: 5px; border-top: 1px solid var(--pm-line); cursor: default; }
 .pm-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-inline: -5px; }
 .pm-tool-row .pm-link-btn { padding: 0 5px; gap: 4px; min-height: 27px; font-weight: 500; border-radius: 7px; }
 .pm-page .pm-tool-row svg { width: 14px; height: 14px; }
-.pm-tool-row [data-action="pdf"] svg { color: var(--dsw-alias-state-error-primary); }
+.pm-page .pm-tool-row .pm-pdf-file { width: 18px; height: 18px; color: #dc343c; }
+.pm-tool-row [data-local="false"] svg { color: var(--dsw-alias-state-error-primary); }
+.pm-tool-row [data-local="true"] { padding-inline: 8px; background: var(--pm-soft); color: var(--pm-accent); font-weight: 600; }
+.pm-page .pm-tool-row [data-local="true"]:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--pm-accent); }
+.pm-paper-tools .pm-row { margin-top: 6px; user-select: text; }
+@container pm-tools (max-width: 304px) {
+  .pm-tool-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; gap: 3px 6px; }
+}
 .pm-tool-row [data-action="run"] { color: var(--pm-accent); background: var(--pm-soft); }
 .pm-tool-status, .pm-plan { font-size: 12px; line-height: 1.6; color: var(--pm-muted); margin-block: 5px; overflow-wrap: anywhere; }
 .pm-tool-status a { margin-inline: 5px; color: var(--pm-accent); }
@@ -643,6 +655,16 @@ window.__ModuleLoader__.load({
       }
       return h('svg', { viewBox: '0 0 20 20', 'aria-hidden': true, fill: 'none', stroke: 'currentColor', strokeWidth: 1.65, strokeLinecap: 'round', strokeLinejoin: 'round' },
         h('path', { d: paths[name] }))
+    }
+
+    function IconPdfFile() {
+      return h('svg', { className: 'pm-pdf-file', viewBox: '0 0 20 20', 'aria-hidden': true },
+        h('path', { fill: 'currentColor', d: 'M4 1h8l6 6v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V3a2 2 0 0 1 2-2Z' }),
+        h('path', { fill: 'white', opacity: .65, d: 'M12 1v4a2 2 0 0 0 2 2h4Z' }),
+        h('path', {
+          fill: 'none', stroke: 'white', strokeWidth: 1.2, strokeLinecap: 'round', strokeLinejoin: 'round',
+          d: 'M4.4 15v-5H6a1.4 1.4 0 0 1 0 2.8H4.4M9 10v5h1a2 2 0 0 0 2-2v-1a2 2 0 0 0-2-2ZM13.8 15v-5h2.5m-2.5 2.3h2',
+        }))
     }
 
     function IconAdd() {
@@ -940,15 +962,30 @@ window.__ModuleLoader__.load({
     }
 
     /** Shared actions for grid, list, tree and detail. Resolve the session on each click. */
-    function PaperActions({ t, doc, sessions }) {
+    function PaperActions({ t, doc, sessions, detailRefresh }) {
       const [plan, setPlan] = React.useState(null)
       const [busy, setBusy] = React.useState('')
       const [message, setMessage] = React.useState('')
       const [links, setLinks] = React.useState([])
-      const request = (action, extra = {}) => requestJson(routeUrl('actions'), {
+      const [local, setLocal] = React.useState(doc.pdfPath)
+      const request = React.useCallback((action, extra = {}) => requestJson(routeUrl('actions'), {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, id: doc.id, ...extra }),
-      })
+      }), [doc.id])
+
+      // Cards use the saved filename. Resolve the absolute path only for the
+      // open detail, including when a Watch download finishes in the meantime.
+      React.useEffect(() => {
+        if (!detailRefresh) {
+          setLocal(doc.pdfPath)
+          return
+        }
+        let active = true
+        request('source').then(source => {
+          if (active) setLocal(source.local)
+        }).catch(() => { /* Keep the stored filename if the host is unavailable. */ })
+        return () => { active = false }
+      }, [request, doc.pdfPath, detailRefresh])
 
       const act = async (action) => {
         if (busy) return
@@ -957,10 +994,11 @@ window.__ModuleLoader__.load({
         setLinks([])
         try {
           if (action === 'pdf') {
-            const { local, remote, link } = await request('pdf')
-            const url = local ? routeUrl('pdf/' + encodeURIComponent(doc.id) + '?resolved=1') : remote
-            if (!local) setMessage(t(url ? 'plan.remote' : 'plan.noPdf'))
-            setLinks([...new Set([url, link].filter(Boolean))])
+            const source = await request('pdf')
+            setLocal(source.local)
+            const url = source.local ? routeUrl('pdf/' + encodeURIComponent(doc.id) + '?resolved=1') : source.remote
+            if (!source.local) setMessage(t(url ? 'plan.remote' : 'plan.noPdf'))
+            setLinks([...new Set([url, source.link].filter(Boolean))])
             if (url) window.open(url, '_blank', 'noopener')
             return
           }
@@ -1006,15 +1044,20 @@ window.__ModuleLoader__.load({
       const button = (action, icon) => h('button', {
         type: 'button', className: 'pm-link-btn', disabled: !!busy,
         onClick: () => act(action), 'data-action': action,
-      }, icon && h(PaperIcon, { name: icon }), action === 'pdf' ? 'PDF' : t('plan.' + action))
+      }, icon && h(PaperIcon, { name: icon }), t('plan.' + action))
       return h('div', { className: 'pm-paper-tools', onClick: event => event.stopPropagation() },
         h('div', { className: 'pm-tool-row' },
-          button('pdf', 'download'), button('make', 'chat'), button('view'),
-          plan?.approved ? button('run') : button('approve')),
+          h('button', {
+            type: 'button', className: 'pm-link-btn', disabled: !!busy,
+            'data-action': 'pdf', 'data-local': String(!!local), title: local || t('pdf.download'),
+            onClick: () => act('pdf'),
+          }, local ? h(IconPdfFile) : h(PaperIcon, { name: 'download' }), t(local ? 'pdf.local' : 'pdf.download')),
+          button('make', 'chat'), button('view'), plan?.approved ? button('run') : button('approve')),
+        detailRefresh && local ? h(DetailRow, { label: t('pdf.path') }, local) : null,
         busy || message || links.length ? h('div', { className: 'pm-tool-status', role: 'status' },
           busy ? t('plan.loading') : message,
           links.map((href, i) => h('a', { key: href, href, target: '_blank', rel: 'noopener noreferrer' },
-            i || !doc.pdfPath && href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
+            i || href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
         plan?.content ? h('div', { className: 'pm-plan' },
           h('strong', null, plan.file), h('pre', null, plan.content),
           h('button', { type: 'button', className: 'pm-link-btn', onClick: () => { setPlan(null); setMessage('') } }, t('plan.close'))) : null)
@@ -1058,7 +1101,6 @@ window.__ModuleLoader__.load({
         chips.length > 0 ? h('div', { className: 'pm-card-chips' }, chips) : null,
         h('div', { className: 'pm-card-foot' },
           h('span', { className: 'pm-archive', 'data-state': doc.archiveStatus }, archiveLabel),
-          doc.pdfPath ? h('span', { className: 'pm-pdf' }, 'PDF') : null,
           actions), tools)
     }
 
@@ -1505,7 +1547,7 @@ window.__ModuleLoader__.load({
      * mutation handlers every view shares.
      */
     function Body({ t, sessions }) {
-      const toolsFor = doc => h(PaperActions, { key: doc.id, t, doc, sessions })
+      const toolsFor = (doc, detailRefresh) => h(PaperActions, { key: doc.id, t, doc, sessions, detailRefresh })
       const panel = React.useRef(null)
       const origin = React.useRef({ name: 'library' })
       const alive = React.useRef(true)
@@ -1764,14 +1806,13 @@ window.__ModuleLoader__.load({
           if (!alive.current) return
           setView({ name: 'detail', doc: result.paper })
           setNotice({ tone: 'note', text: t('notice.pdfSaved') })
-          void loadLibrary()
-          void loadSummary()
+          refreshPapers()
         } catch (error) {
           if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
         } finally {
           if (alive.current) setBusy(false)
         }
-      }, [loadLibrary, loadSummary, t])
+      }, [refreshPapers, t])
 
       /** POST the add form; a duplicate opens the explicit force prompt. */
       const submitAdd = React.useCallback(async (input, force = false) => {
@@ -2034,7 +2075,7 @@ window.__ModuleLoader__.load({
             : view.name === 'detail'
               ? h(DetailView, {
                 t, doc: view.doc, busy, categoryNames, onEdit: openEdit, onDelete: () => removePaper(view.doc),
-                onBack: returnToList, tools: toolsFor(view.doc), onUploadPdf: uploadPdf,
+                onBack: returnToList, tools: toolsFor(view.doc, library), onUploadPdf: uploadPdf,
               })
               : view.name === 'edit'
                 ? h(PaperForm, {

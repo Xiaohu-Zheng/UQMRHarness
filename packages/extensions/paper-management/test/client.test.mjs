@@ -191,6 +191,24 @@ for (const name of ['library', 'dicts', 'taxonomy', 'detail']) {
     ['pdf', 'make', 'view', 'approve'], name)
 }
 
+// Opening a saved paper must be visibly distinct from fetching a missing PDF.
+for (const [name, mode] of [['library', 'grid'], ['library', 'list'], ['dicts'], ['taxonomy'], ['detail']]) {
+  for (const pdfPath of ['', 'p1.pdf']) {
+    const doc = paper({ pdfPath })
+    const data = { phase: 'ready', data: { total: 1, papers: [doc] } }
+    const result = renderView({
+      view: { name, doc }, trees: treesReady, filters: { q: '', page: 0, mode },
+      library: data, treePapers: data,
+    })
+    const buttons = result.elements.filter(el => el.props?.['data-action'] === 'pdf')
+    assert.equal(buttons.length, 1)
+    assert.equal(buttons[0].props['data-local'], String(!!pdfPath))
+    assert.equal(result.classes.includes('pm-pdf-file'), !!pdfPath)
+    assert.ok(result.text.includes(pdfPath ? '查看本地 PDF' : '下载 PDF'), name)
+    if (pdfPath && name === 'detail') assert.ok(result.text.includes(pdfPath))
+  }
+}
+
 // Grid cards lead with chips and close with the archive footer and actions.
 found = renderView({ view: { name: 'library' } })
 assertClasses(found, 'grid', ['pm-spacer', 'pm-grid', 'pm-card', 'pm-card-chips', 'pm-card-title', 'pm-card-meta', 'pm-card-foot', 'pm-card-foot-actions', 'pm-icon-btn'])
