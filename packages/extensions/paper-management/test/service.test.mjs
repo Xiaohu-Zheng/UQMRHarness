@@ -13,7 +13,7 @@ import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
 import { Readable } from 'node:stream'
-import { pdfCandidates, webUrl } from '../src/pdf.js'
+import { downloadPdf, pdfCandidates, webUrl } from '../src/pdf.js'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -337,8 +337,10 @@ try {
     assert.equal(webUrl(url), '')
   }
   assert.deepEqual(pdfCandidates({ link: 'https://proceedings.mlr.press/v306/qiao26a.html' }),
-    ['https://proceedings.mlr.press/v306/qiao26a/qiao26a.pdf',
-      'https://cdn.jsdelivr.net/gh/mlresearch/v306@main/assets/qiao26a/qiao26a.pdf'])
+    ['https://raw.githubusercontent.com/mlresearch/v306/main/assets/qiao26a/qiao26a.pdf',
+      'https://cdn.jsdelivr.net/gh/mlresearch/v306@main/assets/qiao26a/qiao26a.pdf',
+      'https://gcore.jsdelivr.net/gh/mlresearch/v306@main/assets/qiao26a/qiao26a.pdf',
+      'https://proceedings.mlr.press/v306/qiao26a/qiao26a.pdf'])
   const get = https.get
   const calls = []
   const valid = Buffer.from('%PDF-1.7\nTest\n%%EOF\n')
@@ -373,6 +375,7 @@ try {
     response = Buffer.from('<html>Not a PDF</html>')
     const missing = await action({ action: 'pdf', id })
     assert.equal(missing.json.local, null)
+    assert.equal(missing.json.pdfError, 'invalid')
     assert.equal(missing.json.remote, url)
     assert.equal(missing.json.link, input.link)
     assert.equal(existsSync(local), false)
@@ -380,6 +383,8 @@ try {
     const failed = await h.service.addPaper({ title: 'Bad redirect' }, options)
     assert.equal(failed.status, 'added')
     assert.equal(failed.pdfStatus, 'unavailable')
+    assert.equal(failed.pdfError, 'network')
+    assert.equal((await h.service.addPaper({ title: 'No URL' }, { cachePdf: true })).pdfError, 'noSource')
     assert.equal(failed.paper.pdfPath, '')
     assert.ok(calls.every(target => target === url))
     response = valid
@@ -399,6 +404,63 @@ try {
     await writeFile(plan, 'Edited')
     assert.equal((await action(approve)).status, 409)
     assert.equal((await action(planRequest)).json.approved, false)
+
+    // A filesystem failure must leave the record usable and must not be
+    // reported as a missing URL or trigger a navigation to the failed source.
+    const blockedRoot = path.join(h.root, 'not-a-directory')
+    await writeFile(blockedRoot, 'file')
+    await h.service.setPdfRoot(blockedRoot)
+    const unwritable = await h.service.addPaper({ title: 'Cannot write' }, options)
+    assert.equal(unwritable.status, 'added')
+    assert.equal(unwritable.pdfError, 'storage')
+    assert.equal(unwritable.paper.pdfPath, '')
+    await h.service.setPdfRoot(nextRoot)
+    assert.ok((await action({ action: 'pdf', id: unwritable.paper.id })).json.local)
+
+    // Raw GitHub serves PDFs as octet streams. A reset in one range
+    // should retry only that range. Never join bytes from two revisions.
+    const buffer = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(820000), Buffer.from('%%EOF')])
+    const raw = 'https://raw.githubusercontent.com/mlresearch/v335/main/assets/wang26c/wang26c.pdf'
+    const ranges = []
+    let changed = false
+    let whole = 0
+    https.get = (target, opts, respond) => {
+      assert.equal(target, raw)
+      const range = opts.headers.range
+      const request = Object.assign(new EventEmitter(), { setTimeout() {} })
+      if (!range) {
+        whole++
+        const stream = Readable.from([buffer])
+        stream.statusCode = 200
+        stream.headers = {}
+        respond(stream)
+        return request
+      }
+      const [, start, end] = /bytes=(\d+)-(\d+)/.exec(range).map(Number)
+      const last = Math.min(end, buffer.length - 1)
+      ranges.push(start)
+      if (start === 262144 && ranges.length === 2) {
+        queueMicrotask(() => request.emit('error', new Error('reset')))
+        return request
+      }
+      if (start) assert.equal(opts.headers['if-range'], '"original"')
+      const stream = Readable.from([buffer.subarray(start, last + 1)])
+      stream.statusCode = 206
+      stream.headers = {
+        'content-range': 'bytes ' + start + '-' + last + '/' + buffer.length,
+        etag: changed && start ? '"replacement"' : '"original"',
+      }
+      respond(stream)
+      return request
+    }
+    const fetchAsset = () => downloadPdf(raw, buffer.length, AbortSignal.timeout(2000))
+    assert.deepEqual(await fetchAsset(), buffer)
+    assert.deepEqual(ranges.sort((a, b) => a - b), [0, 262144, 262144, 524288, 786432])
+    assert.equal(whole, 0)
+    changed = true
+    assert.deepEqual(await fetchAsset(), buffer)
+    assert.equal(whole, 1)
+    await assert.rejects(downloadPdf(raw, buffer.length - 1, AbortSignal.timeout(2000)), /pdf-too-large/)
   } finally {
     https.get = get
   }

@@ -324,8 +324,8 @@ export class PaperLibraryService extends Service {
     if (dictAdded) this.broadcast({ kind: 'dicts' })
     if (cachePdf) {
       // The library commit must survive a broken URL, timeout or unwritable root.
-      const local = await this.ensurePdf(doc).catch(() => null)
-      return { status: 'added', paper: this.getPaper(doc.id) ?? doc, pdfStatus: local ? 'saved' : 'unavailable' }
+      const { local, pdfError } = await this.ensurePdf(doc)
+      return { status: 'added', paper: this.getPaper(doc.id) ?? doc, pdfStatus: local ? 'saved' : 'unavailable', pdfError }
     }
     return { status: 'added', paper: doc }
   }
@@ -642,31 +642,44 @@ export class PaperLibraryService extends Service {
   downloads = new Map()
 
   async ensurePdf(doc) {
-    const local = await this.localPdf(doc)
-    if (local) return local
+    const local = await this.localPdf(doc).catch(() => null)
+    if (local) return { local }
     if (this.downloads.has(doc.id)) return this.downloads.get(doc.id)
-    const task = this.cacheRemotePdf(doc).finally(() => this.downloads.delete(doc.id))
+    const task = this.cacheRemotePdf(doc)
+      .catch(() => ({ local: null, pdfError: 'storage' }))
+      .finally(() => this.downloads.delete(doc.id))
     this.downloads.set(doc.id, task)
     return task
   }
 
   async cacheRemotePdf(doc) {
+    const candidates = pdfCandidates(doc)
+    if (!candidates.length) return { local: null, pdfError: 'noSource' }
     const deadline = AbortSignal.timeout(120000)
-    for (const url of pdfCandidates(doc)) {
+    let pdfError = 'network'
+    for (const url of candidates) {
       if (deadline.aborted) break
       let bytes
       try {
-        bytes = await downloadPdf(url, this.pdfMaxBytes, deadline)
-      } catch {
+        // Reserve time for another source when one host is slow.
+        const signal = candidates.length > 1 ? AbortSignal.any([deadline, AbortSignal.timeout(60000)]) : deadline
+        bytes = await downloadPdf(url, this.pdfMaxBytes, signal)
+      } catch (error) {
+        if (error.message === 'pdf-too-large') pdfError = 'tooLarge'
+        else if (pdfError === 'network' && ['pdf-invalid', 'pdf-incomplete'].includes(error.message)) pdfError = 'invalid'
         continue
       }
       try {
         await this.savePdf(doc.id, bytes, { automatic: true })
-      } catch { /* a concurrent upload may have won, or the root is read-only */ }
+      } catch (error) {
+        // A concurrent manual upload may have already published a good copy.
+        if (error.code !== 'EEXIST') return { local: null, pdfError: 'storage' }
+      }
       const current = this.getPaper(doc.id)
-      return current ? this.localPdf(current) : null
+      const local = current && await this.localPdf(current)
+      return local ? { local } : { local: null, pdfError: 'storage' }
     }
-    return null
+    return { local: null, pdfError }
   }
 
   /**
@@ -1514,8 +1527,8 @@ export class PaperLibraryService extends Service {
             : this.getPaper(id)
           if (!doc) return sendJson(res, 404, { error: 'paper-not-found' })
           if (action === 'source' || action === 'pdf') {
-            const local = await (action === 'pdf' ? this.ensurePdf(doc) : this.localPdf(doc)).catch(() => null)
-            return sendJson(res, 200, { local, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
+            const result = action === 'pdf' ? await this.ensurePdf(doc) : { local: await this.localPdf(doc).catch(() => null) }
+            return sendJson(res, 200, { ...result, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
           }
           if (action !== 'plan' && action !== 'approve') return sendJson(res, 400, { error: 'unknown-action' })
           const plan = await readLibraryPlan(doc, cwd)

@@ -104,7 +104,11 @@ window.__ModuleLoader__.load({
       'library.adding': '入库并下载 PDF…',
       'library.saved': '已加入文献库',
       'library.cached': '已加入文献库，PDF 已保存到本地',
-      'library.uncached': '已加入文献库，PDF 未下载。可在文献库点 PDF 重试，或在详情中上传。',
+      'library.uncached': '已入库，PDF 来源无法访问。请在文献库点击“下载 PDF”重试。',
+      'library.noSource': '已入库，来源未提供 PDF 下载地址。可在详情中上传。',
+      'library.invalid': '已入库，下载内容不完整或不是 PDF。请重试或在详情中上传。',
+      'library.storage': '已入库，PDF 保存失败。请检查 PDF 存储根目录、写入权限或同名文件。',
+      'library.tooLarge': '已入库，PDF 超过 64 MiB 的存储上限，未保存。',
       'library.local': '优先读取本地 PDF。若无法读取，再使用论文链接。',
       'library.unavailable': '文献库服务不可用：paper-management 插件未装配。',
       'library.dupTitle': '文献库中已有同名论文',
@@ -254,7 +258,11 @@ window.__ModuleLoader__.load({
       'library.adding': 'Saving paper and PDF…',
       'library.saved': 'Added to the library',
       'library.cached': 'Added to the library and saved the PDF locally.',
-      'library.uncached': 'Added without a PDF. Click PDF in the library to retry or upload a copy in paper details.',
+      'library.uncached': 'Paper added. The PDF source was unavailable. Click Download PDF in the library to retry.',
+      'library.noSource': 'Paper added without a PDF URL. Upload a copy in paper details.',
+      'library.invalid': 'Paper added. The file was incomplete or was not a PDF. Retry or upload a copy.',
+      'library.storage': 'Paper added. Could not save the PDF. Check the folder, permissions or an existing file with the same name.',
+      'library.tooLarge': 'Paper added. The PDF exceeds the 64 MiB storage limit.',
       'library.local': 'Read this local PDF first. Use the paper link only if the file is unavailable.',
       'library.unavailable': 'The library service is unavailable: the paper-management plugin is not assembled.',
       'library.dupTitle': 'A paper with the same title is already in the library',
@@ -1398,8 +1406,9 @@ window.__ModuleLoader__.load({
             return
           }
           setLibDup((previous) => ({ ...previous, [key]: null }))
+          const failure = ['storage', 'invalid', 'noSource', 'tooLarge'].includes(result.pdfError) ? result.pdfError : 'uncached'
           setNotice(t(result.pdfStatus === 'saved' ? 'library.cached'
-            : result.pdfStatus === 'unavailable' ? 'library.uncached' : 'library.saved'))
+            : result.pdfStatus === 'unavailable' ? 'library.' + failure : 'library.saved'))
         } catch (error) {
           if (!alive.current) return
           if (Number(error?.status) === 503 || error?.message === 'library-unavailable') {

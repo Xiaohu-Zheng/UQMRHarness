@@ -45,8 +45,13 @@ window.__ModuleLoader__.load({
       'plan.sent': '任务已发送到当前会话。',
       'plan.workspace': '请先打开工作区中的会话。',
       'plan.error': '操作失败，请检查工作区或稍后重试。',
-      'plan.noPdf': '未找到可用的 PDF。请在论文详情中上传文件或补充链接。',
-      'plan.remote': '本地 PDF 不可用，可打开在线链接或在详情中上传。',
+      'pdf.noSource': '没有可用的 PDF 下载地址，请在详情中补充 PDF 链接或上传文件。',
+      'pdf.storage': '无法保存 PDF，请检查 PDF 存储根目录、写入权限或同名文件。',
+      'pdf.network': 'PDF 下载失败，来源连接中断或拒绝访问。请稍后重试，或在详情中上传。',
+      'pdf.invalid': '来源返回的文件不完整或不是 PDF，未保存。请重试或手动上传。',
+      'pdf.tooLarge': 'PDF 超过 64 MiB 的存储上限，未保存。',
+      'pdf.downloading': '正在下载并校验 PDF…',
+      'pdf.saved': 'PDF 已保存到本地。',
       'plan.fallback': '打开原文',
       'plan.local': '如有本地 PDF，请优先读取。没有本地文件或无法读取时再尝试备用链接，仍不可用请提示我上传文件，切勿推测论文内容。',
       'plan.lead': '请先通读论文 PDF，分析算法、数据集和实验设置，再把复现与归档方案写入当前工作区下指定的 Markdown 文件（必要时创建目录）。包括复现步骤、数据获取或模拟方法、结果对比标准、目标归档分类和交付文件。只制定方案，等待我审定后再执行。',
@@ -181,8 +186,13 @@ window.__ModuleLoader__.load({
       'plan.sent': 'Sent to the current conversation.',
       'plan.workspace': 'Open a conversation in a workspace first.',
       'plan.error': 'Check the workspace or try again later.',
-      'plan.noPdf': 'No PDF available. Open paper details to upload a file or add a link.',
-      'plan.remote': 'No local PDF. Open an online link or upload a copy in paper details.',
+      'pdf.noSource': 'No PDF download URL. Add a PDF link or upload a file in paper details.',
+      'pdf.storage': 'Could not save the PDF. Check the PDF folder, permissions or an existing file with the same name.',
+      'pdf.network': 'The PDF source was unreachable or denied access. Retry later or upload a copy in paper details.',
+      'pdf.invalid': 'The file was incomplete or was not a PDF. Retry or upload a copy.',
+      'pdf.tooLarge': 'The PDF exceeds the 64 MiB storage limit.',
+      'pdf.downloading': 'Downloading and checking the PDF…',
+      'pdf.saved': 'PDF saved locally.',
       'plan.fallback': 'Open original',
       'plan.local': 'Read the local PDF first when available. Use the fallback links only if needed. Ask for an upload if unavailable. Do not infer the contents.',
       'plan.lead': 'Read the full PDF and analyse the algorithm, datasets and experiments. Write the reproduction and archive plan to the specified workspace Markdown file. Create its directory if needed. Include steps, data acquisition or simulation, comparison criteria, target category and deliverables. Wait for approval before executing.',
@@ -996,10 +1006,19 @@ window.__ModuleLoader__.load({
           if (action === 'pdf') {
             const source = await request('pdf')
             setLocal(source.local)
-            const url = source.local ? routeUrl('pdf/' + encodeURIComponent(doc.id) + '?resolved=1') : source.remote
-            if (!source.local) setMessage(t(url ? 'plan.remote' : 'plan.noPdf'))
-            setLinks([...new Set([url, source.link].filter(Boolean))])
-            if (url) window.open(url, '_blank', 'noopener')
+            if (!source.local) {
+              // Never navigate to a URL the downloader just rejected.
+              setMessage(t('pdf.' + (source.pdfError || 'network')))
+              if (source.link) setLinks([source.link])
+              return
+            }
+            if (!local) {
+              setMessage(t('pdf.saved'))
+              return
+            }
+            const url = routeUrl('pdf/' + encodeURIComponent(doc.id) + '?resolved=1')
+            setLinks([url])
+            window.open(url, '_blank', 'noopener')
             return
           }
           const snapshot = sessions?.list.getSnapshot()
@@ -1055,9 +1074,9 @@ window.__ModuleLoader__.load({
           button('make', 'chat'), button('view'), plan?.approved ? button('run') : button('approve')),
         detailRefresh && local ? h(DetailRow, { label: t('pdf.path') }, local) : null,
         busy || message || links.length ? h('div', { className: 'pm-tool-status', role: 'status' },
-          busy ? t('plan.loading') : message,
-          links.map((href, i) => h('a', { key: href, href, target: '_blank', rel: 'noopener noreferrer' },
-            i || href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
+          busy ? t(busy === 'pdf' && !local ? 'pdf.downloading' : 'plan.loading') : message,
+          links.map(href => h('a', { key: href, href, target: '_blank', rel: 'noopener noreferrer' },
+            href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
         plan?.content ? h('div', { className: 'pm-plan' },
           h('strong', null, plan.file), h('pre', null, plan.content),
           h('button', { type: 'button', className: 'pm-link-btn', onClick: () => { setPlan(null); setMessage('') } }, t('plan.close'))) : null)

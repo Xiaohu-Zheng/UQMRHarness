@@ -30,22 +30,31 @@ export function pdfCandidates(doc) {
   const candidates = new Set([webUrl(doc.pdfUrl)])
   const link = webUrl(doc.link)
   if (link) {
-    const { origin, pathname } = new URL(link)
-    const pmlr = /^\/(v\d+)\/([\w-]+)\.html$/.exec(pathname)
+    const { hostname, pathname } = new URL(link)
+    const pmlr = /^\/(v\d+)\/([\w-]+)\.html$/i.exec(pathname)
     if (/\.pdf$/i.test(pathname) || pathname.includes('/pdf/')) candidates.add(link)
-    else if (origin === 'https://proceedings.mlr.press' && pmlr) {
+    else if (hostname === 'proceedings.mlr.press' && pmlr) {
       const asset = pmlr[2] + '/' + pmlr[2] + '.pdf'
-      candidates.add(origin + '/' + pmlr[1] + '/' + asset)
-      candidates.add('https://cdn.jsdelivr.net/gh/mlresearch/' + pmlr[1] + '@main/assets/' + asset)
-    } else if (origin === 'https://arxiv.org' && pathname.startsWith('/abs/')) {
-      candidates.add(origin + pathname.replace('/abs/', '/pdf/'))
+      // Recent volumes publish their PDFs in mlresearch. Older library
+      // records only have the landing page, without the feed's PDF field.
+      candidates.add('https://raw.githubusercontent.com/mlresearch/' + pmlr[1] + '/main/assets/' + asset)
+      candidates.add('https://proceedings.mlr.press/' + pmlr[1] + '/' + asset)
+    } else if (hostname === 'arxiv.org' && pathname.startsWith('/abs/')) {
+      candidates.add('https://arxiv.org' + pathname.replace('/abs/', '/pdf/'))
     }
   }
-  for (const url of [...candidates]) {
+  const urls = new Set()
+  for (const url of candidates) {
+    if (!url) continue
+    urls.add(url)
     const match = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/([^?#]+)$/.exec(url)
-    if (match) candidates.add('https://cdn.jsdelivr.net/gh/' + match[1] + '/' + match[2] + '@' + match[3] + '/' + match[4])
+    if (match) {
+      const asset = '/gh/' + match[1] + '/' + match[2] + '@' + match[3] + '/' + match[4]
+      urls.add('https://cdn.jsdelivr.net' + asset)
+      urls.add('https://gcore.jsdelivr.net' + asset)
+    }
   }
-  return [...candidates].filter(Boolean)
+  return [...urls]
 }
 
 function publicLookup(host, options, done) {
@@ -56,16 +65,23 @@ function publicLookup(host, options, done) {
   })
 }
 
-export async function downloadPdf(candidate, limit, signal) {
+const CHUNK = 256 * 1024
+
+// A server may ignore the first Range and send the complete file. For
+// subsequent chunks require the exact byte interval and the same revision.
+async function readPart(candidate, limit, signal, range) {
   let target = webUrl(candidate)
+  const headers = { accept: 'application/pdf', 'accept-encoding': 'identity', 'user-agent': 'UQMRHarness/1.0' }
+  if (range) {
+    headers.range = 'bytes=' + range.start + '-' + range.end
+    if (range.etag) headers['if-range'] = range.etag
+  }
   for (let hop = 0; target && hop <= 4; hop++) {
     const transport = target.startsWith('https:') ? https : http
     const response = await new Promise((resolve, reject) => {
       const request = transport.get(target, {
-        family: 4, lookup: publicLookup, signal, agent: false,
-        headers: { accept: 'application/pdf', 'user-agent': 'UQMRHarness/1.0' },
+        family: 4, lookup: publicLookup, signal, agent: false, headers,
       }, resolve).on('error', reject)
-      // Allow slow transfers while promptly trying a mirror if the connection stalls.
       request.setTimeout(12000, () => request.destroy(new Error('pdf-timeout')))
     })
     try {
@@ -73,20 +89,85 @@ export async function downloadPdf(candidate, limit, signal) {
         target = webUrl(new URL(response.headers.location, target))
         continue
       }
-      if (response.statusCode !== 200 || Number(response.headers['content-length']) > limit) break
-      let size = 0
+      let total
+      let expected
+      const etag = response.headers.etag
+      if (response.statusCode === 206 && range) {
+        const match = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(response.headers['content-range'] ?? '')
+        if (!match) throw new Error('pdf-range')
+        const start = Number(match[1])
+        const end = Number(match[2])
+        total = Number(match[3])
+        if (total > limit) throw new Error('pdf-too-large')
+        if (start !== range.start || end !== Math.min(range.end, total - 1) || end < start
+          || (range.total && (range.total !== total || range.etag !== etag))) throw new Error('pdf-range')
+        expected = end - start + 1
+      } else if (response.statusCode !== 200 || range?.start) {
+        throw new Error(range && [200, 416].includes(response.statusCode) ? 'pdf-range' : 'pdf-http')
+      }
+      if (Number(response.headers['content-length']) > limit) throw new Error('pdf-too-large')
       const chunks = []
+      let size = 0
       for await (const chunk of response) {
         size += chunk.length
         if (size > limit) throw new Error('pdf-too-large')
+        if (expected && size > expected) throw new Error('pdf-range')
         chunks.push(chunk)
       }
+      if (expected && size !== expected) throw new Error('pdf-incomplete')
       const bytes = Buffer.concat(chunks)
-      if (bytes.subarray(0, 5).toString() === '%PDF-' && bytes.subarray(-1024).includes('%%EOF')) return bytes
-      break
+      if (!range?.start && bytes.subarray(0, 5).toString() !== '%PDF-') throw new Error('pdf-invalid')
+      return { bytes, total, etag, target }
     } finally {
       response.destroy()
     }
   }
   throw new Error('pdf-unavailable')
+}
+
+// A slow single connection can exhaust the entire mirror budget. Fetch
+// independent ranges of one version and retry only interrupted parts.
+async function readAsset(candidate, limit, signal) {
+  const first = await readPart(candidate, limit, signal, { start: 0, end: CHUNK - 1 })
+  const { bytes, total, etag, target } = first
+  if (!total || total === bytes.length) return bytes
+  if (!etag || etag.startsWith('W/')) throw new Error('pdf-range')
+  const file = Buffer.alloc(total)
+  bytes.copy(file)
+  const controller = new AbortController()
+  const group = AbortSignal.any([signal, controller.signal])
+  let next = bytes.length
+  async function worker() {
+    while (next < total) {
+      const start = next
+      next += CHUNK
+      const range = { start, end: Math.min(total, next) - 1, total, etag }
+      const part = await readPart(target, limit, group, range).catch(error => {
+        if (group.aborted || ['pdf-range', 'pdf-http', 'pdf-too-large'].includes(error.message)) throw error
+        return readPart(target, limit, group, range)
+      })
+      part.bytes.copy(file, start)
+    }
+  }
+  try {
+    await Promise.all(Array.from({ length: 4 }, worker))
+    return file
+  } finally {
+    controller.abort()
+  }
+}
+
+export async function downloadPdf(candidate, limit, signal) {
+  const host = new URL(candidate).hostname
+  let bytes
+  if (host === 'raw.githubusercontent.com') {
+    try {
+      bytes = await readAsset(candidate, limit, signal)
+    } catch (error) {
+      if (error.message !== 'pdf-range') throw error
+    }
+  }
+  bytes ??= (await readPart(candidate, limit, signal)).bytes
+  if (!bytes.subarray(-1024).includes('%%EOF')) throw new Error('pdf-incomplete')
+  return bytes
 }

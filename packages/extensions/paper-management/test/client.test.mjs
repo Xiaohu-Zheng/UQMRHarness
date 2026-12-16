@@ -341,10 +341,12 @@ class EventSource {
 }
 const pending = []
 const calls = []
+let pdfResponse = { local: null, remote: 'https://example.org/broken.pdf', link: 'https://example.org', pdfError: 'network' }
 const fetch = async (url, init) => {
   if (url === 'paper-management/actions') {
     const body = JSON.parse(init.body)
     calls.push(body)
+    if (body.action === 'pdf') return { ok: true, json: async () => pdfResponse }
     const value = body.action === 'source'
       ? { local: '/library/p1.pdf', link: 'https://example.org' }
       : { file: 'ArchReproPlan/p1.md', content: 'Plan', revision: 'v1' }
@@ -399,6 +401,19 @@ await clickAction('approve')
 assert.deepEqual(calls.map(call => call.action), ['source', 'plan', 'plan'])
 assert.equal(calls[2].cwd, '/work')
 assert.equal(sends.length, 1)
+
+// Failed downloads keep the user in the library. Successful downloads
+// offer a separate view action so delayed responses never rely on a popup.
+const opened = []
+globalThis.window.open = url => opened.push(url)
+await clickAction('pdf')
+assert.deepEqual(opened, [])
+pdfResponse = { local: '/library/p1.pdf', remote: 'https://example.org/broken.pdf' }
+await clickAction('pdf')
+assert.deepEqual(opened, [])
+const saved = renderView({ view: { name: 'detail', doc: paper({ pdfPath: 'p1.pdf' }) } })
+await saved.elements.find(el => el.props['data-action'] === 'pdf').props.onClick()
+assert.deepEqual(opened, ['paper-management/pdf/p1?resolved=1'])
 
 // Disposal runs cleanly.
 for (const dispose of cleanups) dispose?.()
