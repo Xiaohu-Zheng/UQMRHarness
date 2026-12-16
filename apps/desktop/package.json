@@ -1,6 +1,6 @@
 {
   "name": "@uqmr/desktop",
-  "description": "UQMR desktop shell: an Electron window over a bundled dsh web runtime",
+  "description": "UQMR desktop shell: an Electron window over a bundled uqmr web runtime",
   "version": "0.1.0-rc.7",
   "publishConfig": {
     "access": "public"

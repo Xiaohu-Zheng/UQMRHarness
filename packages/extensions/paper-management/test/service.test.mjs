@@ -105,7 +105,7 @@ function fakeWebServer() {
 /** Compose the service over the real storage stack with the fake seams. */
 async function setup(existingRoot) {
   const root = existingRoot ?? await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-svc-'))
-  process.env.DSH_HOME = root
+  process.env.UQMR_HOME = root
   const tools = fakeTools()
   const web = fakeWebServer()
   const ctx = new Context()
@@ -118,7 +118,7 @@ async function setup(existingRoot) {
     await ctx.plugin(PaperLibraryService, {})
   } catch (error) {
     await ctx.fiber.dispose()
-    delete process.env.DSH_HOME
+    delete process.env.UQMR_HOME
     await rm(root, { recursive: true, force: true })
     throw error
   }
@@ -127,7 +127,7 @@ async function setup(existingRoot) {
     service: ctx.paperLibrary,
     async dispose() {
       await ctx.fiber.dispose()
-      delete process.env.DSH_HOME
+      delete process.env.UQMR_HOME
       await rm(root, { recursive: true, force: true })
     },
   }
@@ -147,7 +147,7 @@ try {
   const state0 = await h.service.state()
   assert.equal(state0.paperCount, 0)
   assert.equal(state0.pdfRootSource, 'default')
-  assert.equal(state0.pdfRoot, path.join(h.root, 'plugin-data', 'dsh-paper-management', 'pdfs'))
+  assert.equal(state0.pdfRoot, path.join(h.root, 'plugin-data', 'uqmr-paper-management', 'pdfs'))
 
   // Add: inserted, deduplicated by normalized title, then by sourceRef.
   const a1 = await h.service.addPaper({
@@ -291,7 +291,7 @@ try {
   assert.equal(open.status, 200)
   assert.equal(open.headers['content-type'], 'application/pdf')
   assert.ok(open.bytes.equals(pdfBytes), 'read-back bytes match the upload')
-  const defaultRoot = path.join(h.root, 'plugin-data', 'dsh-paper-management', 'pdfs')
+  const defaultRoot = path.join(h.root, 'plugin-data', 'uqmr-paper-management', 'pdfs')
   const pdfName = `${pdfPaper.paper.id}.pdf`
 
   // Root migration: with no recorded previous root there is nothing to copy
@@ -342,7 +342,7 @@ try {
   // A fresh database seeds the UQMR skeleton once: five direction roots,
   // the 29 sub-categories under them, nothing on the mine tree.
   const treeRoot = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-tree-'))
-  process.env.DSH_HOME = treeRoot
+  process.env.UQMR_HOME = treeRoot
   const ht1 = await setup(treeRoot)
   try {
     const t = ht1.service
@@ -491,7 +491,7 @@ try {
     // user edits survive.
     assert.equal((await t.renameCategory(group.category.id, '我的方向组')).status, 'renamed')
     await ht1.ctx.fiber.dispose()
-    delete process.env.DSH_HOME
+    delete process.env.UQMR_HOME
     const ht2 = await setup(treeRoot)
     try {
       const t2 = ht2.service
@@ -505,7 +505,7 @@ try {
         await t2.requireCategories().delete(categoryKey(node.id))
       }
       await ht2.ctx.fiber.dispose()
-      delete process.env.DSH_HOME
+      delete process.env.UQMR_HOME
       const ht3 = await setup(treeRoot)
       try {
         const t3 = ht3.service
@@ -538,7 +538,7 @@ try {
     await hl1.service.requireDicts().put(dictKey('algorithm', '旧算法'),
       { kind: 'algorithm', name: '旧算法', createdAt: now, updatedAt: now })
     await hl1.ctx.fiber.dispose()
-    delete process.env.DSH_HOME
+    delete process.env.UQMR_HOME
     const hl2 = await setup(legacyRoot)
     try {
       const entries = hl2.service.listDicts('')

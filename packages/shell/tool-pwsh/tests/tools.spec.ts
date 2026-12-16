@@ -370,6 +370,9 @@ describe('execution through the bash seam', () => {
       DSH_HOME: dshHome,
       DSH_SHELL: '1',
       DSH_SESSION_ID: 'session-1',
+      UQMR_HOME: dshHome,
+      UQMR_SHELL: '1',
+      UQMR_SESSION_ID: 'session-1',
     })
     expect(bash.specs[0]?.workdir).toBe('/sessions/s1')
   })

@@ -45,6 +45,13 @@ describe('dsh path helpers', () => {
     expect(resolveDshHome(undefined, { DSH_HOME: '   ' })).toBe(defaultDshHome())
   })
 
+  it('prefers UQMR_HOME, honors explicit roots and falls back to the upstream override', () => {
+    const env = { UQMR_HOME: '~/preferred', DSH_HOME: '~/legacy' }
+    expect(resolveDshHome(undefined, env)).toBe(join(homedir(), 'preferred'))
+    expect(resolveDshHome('~/explicit', env)).toBe(join(homedir(), 'explicit'))
+    expect(resolveDshHome(undefined, { ...env, UQMR_HOME: '  ' })).toBe(join(homedir(), 'legacy'))
+  })
+
   it('joins child segments onto the resolved DSH_HOME', () => {
     vi.stubEnv('DSH_HOME', '~/env-dsh')
     expect(dshHomePath()).toBe(join(homedir(), 'env-dsh'))
@@ -53,7 +60,7 @@ describe('dsh path helpers', () => {
 
   it('labels a resolved home by whether it is the default root', () => {
     expect(dshHomeDisplay(resolve(defaultDshHome()))).toBe('~/.uqmr')
-    expect(dshHomeDisplay('/some/other/root')).toBe('$DSH_HOME')
+    expect(dshHomeDisplay('/some/other/root')).toBe('$UQMR_HOME')
   })
 
   it('canonicalizes a watcher ancestor while preserving a missing suffix', async () => {

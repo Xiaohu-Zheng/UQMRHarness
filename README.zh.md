@@ -19,12 +19,12 @@ git clone https://github.com/Xiaohu-Zheng/UQMRHarness.git
 cd UQMRHarness
 pnpm install
 pnpm run build
-pnpm dsh web
+pnpm uqmr web
 ```
 
 该命令会启动 Web UI，默认地址为 `http://127.0.0.1:3080`。详见 [Web UI 指南](docs/user/guide/index.md)。
 
-CLI 命令名沿用上游的 `dsh`。
+命令行使用 `uqmr`，保留 `dsh` 别名。默认数据目录为 `~/.uqmr`（Windows 为 `%USERPROFILE%\.uqmr`）。可通过进程环境变量 `UQMR_HOME` 指定其他目录，旧版 `DSH_HOME` 仍可使用。
 
 ## UQ&MR 领域插件
 

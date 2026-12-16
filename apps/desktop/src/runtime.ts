@@ -4,13 +4,13 @@ import { createServer } from 'node:net'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 
-/** How the desktop shell invokes one `dsh web` process. */
+/** How the desktop shell invokes one `uqmr web` process. */
 export interface RuntimeSpec {
   /** Executable to spawn. */
   command: string
   /** Arguments after the command. */
   args: string[]
-  /** Working directory: the dsh web default workspace root. */
+  /** Working directory: the uqmr web default workspace root. */
   cwd: string
 }
 
@@ -21,15 +21,15 @@ export interface RuntimeSource {
   appPath: string
   /** `process.resourcesPath`: the installed app's resources/ directory. */
   resourcesPath: string
-  /** Free localhost port handed to `dsh web --port`. */
+  /** Free localhost port handed to `uqmr web --port`. */
   port: number
 }
 
 /**
- * Resolve the `dsh web` invocation for the current mode.
+ * Resolve the `uqmr web` invocation for the current mode.
  *
  * dev runs the checkout's TypeScript entry through tsx exactly like the root
- * `pnpm dsh` script, with the checkout as the default workspace root. packaged
+ * `pnpm uqmr` script, with the checkout as the default workspace root. packaged
  * runs the bundled compiled CLI with the Node runtime shipped under
  * extraResources, with the user's home as the default workspace root. The
  * deploy-staged app tree places the compiled CLI at its root (`app/lib/bin.js`),
@@ -39,7 +39,7 @@ export interface RuntimeSource {
  */
 export function resolveRuntimeSpec(source: RuntimeSource): RuntimeSpec {
   if (source.isPackaged) {
-    const runtimeDir = join(source.resourcesPath, 'dsh-runtime')
+    const runtimeDir = join(source.resourcesPath, 'uqmr-runtime')
     return {
       command: join(runtimeDir, 'node.exe'),
       args: [
@@ -68,7 +68,7 @@ export function resolveRuntimeSpec(source: RuntimeSource): RuntimeSpec {
 
 /**
  * Ask the OS for one free localhost port. The port is bound only long enough
- * to observe its availability; dsh web binds it afterwards, so a racing claim
+ * to observe its availability; uqmr web binds it afterwards, so a racing claim
  * surfaces through the runtime's readiness poll instead.
  * @returns A port number that answered as free at call time.
  */
@@ -88,7 +88,7 @@ export function findFreePort(): Promise<number> {
 }
 
 export interface RunningRuntime {
-  /** The spawned `dsh web` process tree root. */
+  /** The spawned `uqmr web` process tree root. */
   child: ChildProcess
   /** Resolves when the served root answers 200; rejects on early exit or timeout. */
   ready: Promise<void>
@@ -101,12 +101,12 @@ const READY_POLL_MS = 500
 const OUTPUT_TAIL_LINES = 40
 
 /**
- * Spawn the `dsh web` process and resolve {@link RunningRuntime.ready} once the
+ * Spawn the `uqmr web` process and resolve {@link RunningRuntime.ready} once the
  * served root answers HTTP 200. Runtime output is captured into a bounded tail
  * that failure paths surface; a runtime that exits before serving or stays
  * silent past the timeout rejects.
  * @param spec - The resolved invocation from {@link resolveRuntimeSpec}.
- * @param port - The port readiness polls; same value passed to `dsh web`.
+ * @param port - The port readiness polls; same value passed to `uqmr web`.
  * @returns The running child with its readiness promise and output tail.
  */
 export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
@@ -132,15 +132,15 @@ export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
     const startedAt = Date.now()
     const fail = (message: string): void => {
       clearInterval(poll)
-      rejectReady(new Error(`${message}\n--- dsh web output ---\n${outputTail()}`))
+      rejectReady(new Error(`${message}\n--- uqmr web output ---\n${outputTail()}`))
     }
     const poll = setInterval(() => {
       if (child.exitCode !== null) {
-        fail(`dsh web exited with code ${child.exitCode} before serving`)
+        fail(`uqmr web exited with code ${child.exitCode} before serving`)
         return
       }
       if (Date.now() - startedAt > READY_TIMEOUT_MS) {
-        fail(`dsh web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`)
+        fail(`uqmr web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`)
         return
       }
       const request = http.get({ host: '127.0.0.1', port, path: '/' }, (response) => {
@@ -160,7 +160,7 @@ export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
 }
 
 /**
- * Kill the runtime and its whole process tree: dsh web spawns helper children
+ * Kill the runtime and its whole process tree: uqmr web spawns helper children
  * (config subprocesses, terminals) that must not outlive the window. Windows
  * needs `taskkill /T` because a plain kill only reaches the direct child.
  * @param child - The runtime process tree root from {@link startRuntime}.

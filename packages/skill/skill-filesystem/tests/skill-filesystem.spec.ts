@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { mkdir, readdir, readFile, rename, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import { tmpdir } from 'node:os'
@@ -168,6 +168,22 @@ describe('dsh-skill-filesystem plugin exports', () => {
 })
 
 describe('FileSystemSkillProvider', () => {
+  it('keeps the upstream user skills separate when desktop opens at the OS home', async () => {
+    const home = await tempDir('skill-desktop')
+    vi.stubEnv(process.platform === 'win32' ? 'USERPROFILE' : 'HOME', home)
+    try {
+      await writeSkill(join(home, '.dsh/skills'), 'legacy', 'other installation')
+      await writeSkill(join(home, '.uqmr/skills'), 'local', 'user skill')
+      const ctx = await setupLocal(home, { dshHome: join(home, '.uqmr') })
+      const skills = await ctx.skills.list({ cwd: home })
+      expect(skills.map(skill => skill.name)).toEqual(['local'])
+      expect(skills[0]?.source).toBe('user-dsh')
+    } finally {
+      vi.unstubAllEnvs()
+      await rm(home, { recursive: true, force: true })
+    }
+  })
+
   it('discovers project, custom, user, and agents skill roots in priority order', async () => {
     const home = await tempDir('skill-home')
     const project = await tempDir('skill-project')
@@ -178,7 +194,8 @@ describe('FileSystemSkillProvider', () => {
     await writeSkill(join(home, '.dsh/skills'), 'same', 'user dsh skill')
     await writeSkill(custom, 'same', 'custom skill')
     await writeSkill(join(project, '.agents/skills'), 'same', 'project agents skill')
-    await writeSkill(join(project, '.dsh/skills'), 'same', 'project dsh skill')
+    await writeSkill(join(project, '.dsh/skills'), 'same', 'legacy project skill')
+    await writeSkill(join(project, '.uqmr/skills'), 'same', 'project uqmr skill')
     await writeSkill(custom, 'custom-only', 'custom only')
     await writeSkill(join(home, '.dsh/skills/.system'), 'hidden-system', 'hidden system')
 
@@ -194,7 +211,7 @@ describe('FileSystemSkillProvider', () => {
       'same',
     ])
     expect(skills.find(skill => skill.name === 'custom-only')?.description).toBe('custom only')
-    expect(skills.find(skill => skill.name === 'same')?.description).toBe('project dsh skill')
+    expect(skills.find(skill => skill.name === 'same')?.description).toBe('project uqmr skill')
     expect(skills.find(skill => skill.name === 'same')?.source).toBe('project-dsh')
     expect(skills.find(skill => skill.name === 'hidden-system')).toBeUndefined()
     expect(skills.find(skill => skill.name === 'bundled-only')).toMatchObject({ source: 'bundled' })

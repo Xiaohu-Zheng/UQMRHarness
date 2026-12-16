@@ -23,6 +23,7 @@
     "README.md"
   ],
   "dependencies": {
+    "@deepseek-ai/dsh-home-paths": "workspace:^",
     "@deepseek-ai/dsh-paper-taxonomy": "workspace:^"
   },
   "dsh": {

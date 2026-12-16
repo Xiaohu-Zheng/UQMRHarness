@@ -31,7 +31,7 @@
 
 - **上传** —— `POST /paper-management/pdf?paper=<id>` 携带原始字节（content-type `application/pdf`，至多 64 MiB）。文件先以 `<paperId>.pdf` 写入当前生效的 PDF 根目录，再改记录，所以写失败不动文献库。
 - **打开** —— `GET /paper-management/pdf/<id>` 把存储的文件以 `application/pdf` 流回；面板在新标签页打开它。没有 PDF 的论文、以及记录了但磁盘上缺失的文件，都以带原因的 404 应答 —— 绝不静默回退。逃逸出根目录的 `pdfPath` 会被拒绝。
-- **根目录** —— PDF 根目录按三步解析：面板设置写入 `<DSH_HOME>/plugin-data/dsh-paper-management/settings.json` 的用户覆盖（下次读取即生效，无需重启），然后是插件 `Config.pdfRoot` 行，最后是 plugin-data 下的默认值。**重置**删除覆盖。
+- **根目录** —— PDF 根目录按三步解析：面板设置写入 `<UQMR_HOME>/plugin-data/uqmr-paper-management/settings.json` 的用户覆盖（下次读取即生效，无需重启），然后是插件 `Config.pdfRoot` 行，最后是 plugin-data 下的默认值。**重置**删除覆盖。
 - **搬移** —— 更改根目录会记录之前的根目录；`POST /paper-management/settings/migrate-pdfs` 把仍然被引用的每个文件从那里复制到当前生效的根目录。复制是增且可重复的：旧文件留在原地，第二次运行只补仍缺失的。结果报告 `moved`、`skipped` 与 `missing`。
 
 ## 在哪里使用
@@ -49,7 +49,7 @@
 - id: paper-management
   name: '@deepseek-ai/dsh-paper-management'
   config:
-    pdfRoot: ''   # optional PDF storage root; unset means <DSH_HOME>/plugin-data/dsh-paper-management/pdfs
+    pdfRoot: ''   # optional PDF storage root; unset means <UQMR_HOME>/plugin-data/uqmr-paper-management/pdfs
 ```
 
 组合默认装配该插件（`cordis.patch.yml`）；`paper_management` SQLite 域由 bundle 的 storage-domain 行路由。

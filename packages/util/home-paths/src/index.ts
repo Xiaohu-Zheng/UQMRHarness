@@ -18,7 +18,10 @@ export const DSH_HOME_DIR_NAME = '.uqmr'
 /** Stable user-facing display form for the default UQMR Harness home. */
 export const DEFAULT_DSH_HOME_DISPLAY = `~/${DSH_HOME_DIR_NAME}`
 
-/** Environment variable that overrides the default UQMR Harness home; the name is kept from the upstream convention. */
+/** Primary environment override for the UQMR Harness home. */
+export const UQMR_HOME_ENV = 'UQMR_HOME'
+
+/** Upstream override retained for existing launchers. */
 export const DSH_HOME_ENV = 'DSH_HOME'
 
 /**
@@ -80,22 +83,22 @@ export function expandHomePath(path: string): string {
 /**
  * Resolve the single-root UQMR Harness home.
  *
- * Precedence, highest first: an explicit configured path, `$DSH_HOME`, then
+ * Precedence, highest first: an explicit configured path, `$UQMR_HOME`, `$DSH_HOME`, then
  * `~/.uqmr`. The harness keeps all user data under one root. An empty or
- * whitespace-only `$DSH_HOME` is treated as unset, so a blank override never
+ * whitespace-only override is treated as unset, so a blank override never
  * resolves the home to the current working directory.
  * @param configured - explicit harness-home override, which has highest precedence.
- * @param env - environment mapping used to read `DSH_HOME`.
+ * @param env - environment mapping used to read the home overrides.
  * @returns the normalized absolute harness home path.
  */
 export function resolveDshHome(configured?: string, env: Record<string, string | undefined> = process.env): string {
-  const fromEnv = env[DSH_HOME_ENV]
+  const fromEnv = env[UQMR_HOME_ENV]?.trim() ? env[UQMR_HOME_ENV] : env[DSH_HOME_ENV]
   const selected = configured ?? (fromEnv !== undefined && fromEnv.trim().length > 0 ? fromEnv : defaultDshHome())
   return resolve(expandHomePath(selected))
 }
 
 /**
- * Join path segments onto the resolved DeepSeek Harness home.
+ * Join path segments onto the resolved UQMR Harness home.
  * @param segments - path segments appended to the Harness home; an empty list returns the home itself.
  * @returns the normalized absolute joined path.
  */
@@ -107,10 +110,10 @@ export function dshHomePath(...segments: string[]): string {
  * Describe a resolved harness home symbolically for user-facing display.
  *
  * It never returns an absolute machine path: the default home is labelled
- * `~/.uqmr`, and any configured home is labelled `$DSH_HOME`.
+ * `~/.uqmr`, and any configured home is labelled `$UQMR_HOME`.
  * @param resolvedHome - the absolute path returned by {@link resolveDshHome}.
- * @returns `~/.uqmr` for the default home, otherwise `$DSH_HOME`.
+ * @returns `~/.uqmr` for the default home, otherwise `$UQMR_HOME`.
  */
 export function dshHomeDisplay(resolvedHome: string): string {
-  return resolvedHome === resolve(defaultDshHome()) ? DEFAULT_DSH_HOME_DISPLAY : `$${DSH_HOME_ENV}`
+  return resolvedHome === resolve(defaultDshHome()) ? DEFAULT_DSH_HOME_DISPLAY : `$${UQMR_HOME_ENV}`
 }

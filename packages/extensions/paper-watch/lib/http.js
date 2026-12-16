@@ -11,7 +11,7 @@ import https from 'node:https'
 import zlib from 'node:zlib'
 
 /** Identify the plugin to every host it reads. */
-const USER_AGENT = 'dsh-paper-watch/2.0 (DeepSeek Harness plugin)'
+const USER_AGENT = 'uqmr-paper-watch/2.0 (UQMR Harness plugin)'
 
 /** Per-request ceiling; a page above this is a failure, not a partial read. */
 const MAX_BYTES = 24 * 1024 * 1024

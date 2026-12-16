@@ -1120,7 +1120,7 @@ describe('the model-facing bash tool builds its request from named args only (no
   it('describes the managed harness environment namespace to the model', async () => {
     const { ctx } = await setupRecording()
     const description = ctx.tools.get('bash')?.description ?? ''
-    expect(description).toContain('$DSH_*')
+    expect(description).toContain('$UQMR_*')
     expect(description).not.toContain('DSH_SESSION_JSONL')
   })
 
@@ -1142,6 +1142,10 @@ describe('the model-facing bash tool builds its request from named args only (no
       DSH_SESSION_ID: 'request-fg',
       DSH_SESSION_JSONL: path,
       DSH_SHELL: '1',
+      UQMR_HOME: recordingDshHome,
+      UQMR_SESSION_ID: 'request-fg',
+      UQMR_SESSION_JSONL: path,
+      UQMR_SHELL: '1',
     })
   })
 
@@ -1169,6 +1173,10 @@ describe('the model-facing bash tool builds its request from named args only (no
       DSH_SESSION_ID: 'request-bg',
       DSH_SESSION_JSONL: path,
       DSH_SHELL: '1',
+      UQMR_HOME: recordingDshHome,
+      UQMR_SESSION_ID: 'request-bg',
+      UQMR_SESSION_JSONL: path,
+      UQMR_SHELL: '1',
     })
   })
 
@@ -1189,6 +1197,9 @@ describe('the model-facing bash tool builds its request from named args only (no
       DSH_HOME: recordingDshHome,
       DSH_SESSION_ID: 'request-id-only',
       DSH_SHELL: '1',
+      UQMR_HOME: recordingDshHome,
+      UQMR_SESSION_ID: 'request-id-only',
+      UQMR_SHELL: '1',
     })
     expect(process.env.DSH_SESSION_ID).toBe(ambient)
   })
@@ -1214,12 +1225,20 @@ describe('the model-facing bash tool builds its request from named args only (no
         DSH_SESSION_ID: 'request-parent',
         DSH_SESSION_JSONL: ctx.sessionPersistence.locate(parent.session.header)?.path,
         DSH_SHELL: '1',
+        UQMR_HOME: recordingDshHome,
+        UQMR_SESSION_ID: 'request-parent',
+        UQMR_SESSION_JSONL: ctx.sessionPersistence.locate(parent.session.header)?.path,
+        UQMR_SHELL: '1',
       },
       {
         DSH_HOME: recordingDshHome,
         DSH_SESSION_ID: 'request-child',
         DSH_SESSION_JSONL: ctx.sessionPersistence.locate(child.session.header)?.path,
         DSH_SHELL: '1',
+        UQMR_HOME: recordingDshHome,
+        UQMR_SESSION_ID: 'request-child',
+        UQMR_SESSION_JSONL: ctx.sessionPersistence.locate(child.session.header)?.path,
+        UQMR_SHELL: '1',
       },
     ])
     expect(bash.requests[0]?.dshEnv?.DSH_SESSION_JSONL).not.toBe(bash.requests[1]?.dshEnv?.DSH_SESSION_JSONL)

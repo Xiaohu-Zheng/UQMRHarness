@@ -1,7 +1,7 @@
 /**
- * Assemble the packaged desktop runtime under `.build/dsh-runtime/`:
+ * Assemble the packaged desktop runtime under `.build/uqmr-runtime/`:
  *
- * - `app/` — the complete `dsh web` closure. pnpm legacy deploy can only
+ * - `app/` — the complete `uqmr web` closure. pnpm legacy deploy can only
  *   deploy one project at a time and never materializes a deployed workspace
  *   dependency's own `workspace:^` dependencies, so the assembly deploys the
  *   CLI and the web bundle separately and merges the two materialized trees.
@@ -30,7 +30,7 @@ import extract from 'extract-zip'
 const desktopRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const repoRoot = resolve(desktopRoot, '..', '..')
 const buildRoot = join(desktopRoot, '.build')
-const runtimeRoot = join(buildRoot, 'dsh-runtime')
+const runtimeRoot = join(buildRoot, 'uqmr-runtime')
 const runtimeApp = join(runtimeRoot, 'app')
 const runtimeNodeExe = join(runtimeRoot, 'node.exe')
 
@@ -418,12 +418,12 @@ function smokeRuntime(): Promise<void> {
         clearInterval(poll)
         if (child.exitCode === null) killTree(child.pid!)
         if (error === undefined) resolveReady()
-        else rejectReady(new Error(`${error.message}\n--- staged dsh web output ---\n${tail.join('\n')}`))
+        else rejectReady(new Error(`${error.message}\n--- staged uqmr web output ---\n${tail.join('\n')}`))
       }
       const poll = setInterval(() => {
-        if (child.exitCode !== null) return finish(new Error(`staged dsh web exited with code ${child.exitCode} before serving`))
+        if (child.exitCode !== null) return finish(new Error(`staged uqmr web exited with code ${child.exitCode} before serving`))
         if (Date.now() - startedAt > READY_TIMEOUT_MS) {
-          return finish(new Error(`staged dsh web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`))
+          return finish(new Error(`staged uqmr web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`))
         }
         const request = http.get({ host: '127.0.0.1', port, path: '/' }, (response) => {
           let body = ''
@@ -433,7 +433,7 @@ function smokeRuntime(): Promise<void> {
           response.on('end', () => {
             if (response.statusCode !== 200) return
             if (!body.includes('UQMR')) {
-              return finish(new Error(`staged dsh web served 200 but the page is not UQMR:\n${body.slice(0, 400)}`))
+              return finish(new Error(`staged uqmr web served 200 but the page is not UQMR:\n${body.slice(0, 400)}`))
             }
             finish()
           })

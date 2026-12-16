@@ -22,6 +22,7 @@
     "icon.svg"
   ],
   "dependencies": {
+    "@deepseek-ai/dsh-home-paths": "workspace:^",
     "@deepseek-ai/dsh-paper-taxonomy": "workspace:^",
     "zod": "^4.4.3"
   },

@@ -40,6 +40,13 @@
 | `packages/client/ui-theme/src/styles/uqmr-overrides.css` | 品牌变量覆盖，由壳层 base 样式最后加载 |
 | `docs/uqmr-customizations.md`、`docs/uqmr-customizations.zh.md` | 本登记文档 |
 
+## 命令与数据目录
+
+- `apps/cli/src/uqmr.ts` 将进程传入的非空 `UQMR_*` 选项映射到上游入口。`uqmr` 和兼容命令 `dsh` 使用同一启动文件。桌面安装包从 `resources/uqmr-runtime` 启动。
+- 主目录由 `packages/util/home-paths` 解析。优先级依次为显式配置、`UQMR_HOME`、`DSH_HOME`、`~/.uqmr`。项目技能优先读取 `.uqmr/skills`，保留 `.dsh/skills` 兼容读取。Shell 同时提供两套受管变量，子进程会过滤两个前缀的环境输入。
+- Web 和桌面启动时，若新目录不存在，则复制旧版的两个论文插件目录到 `plugin-data/uqmr-paper-watch` 和 `plugin-data/uqmr-paper-management`。优先查找当前主目录中的旧名称，默认主目录还会检查 `~/.dsh/plugin-data`。保留原件，跳过链接。自定义 PDF 和监测文件路径继续生效。
+- 同步上游时保留 `@deepseek-ai/dsh-*` 包名、`dsh.client` 与 `dsh.profile` 清单、协议和存储键。复查 CLI 帮助、Shell 环境过滤和 `apps/cli/tests/uqmr.spec.ts`。
+
 ## UI 定制守则
 
 1. **在 token 层换肤。** 编辑 `packages/client/ui-theme/src/styles/uqmr-overrides.css`（内含模板）。token 表绑定在 `body`（亮色）与 `body[data-ds-dark-theme]`（暗色）上——覆盖必须同时命中两个选择器；`:root` 的特异性会被暗色主题压过。CSS Modules 类名经构建 hash，无法从该文件定向覆盖。

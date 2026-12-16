@@ -4103,6 +4103,9 @@ importers:
 
   packages/extensions/paper-management:
     dependencies:
+      '@deepseek-ai/dsh-home-paths':
+        specifier: workspace:^
+        version: link:../../util/home-paths
       '@deepseek-ai/dsh-paper-taxonomy':
         specifier: workspace:^
         version: link:../paper-taxonomy
@@ -4130,6 +4133,9 @@ importers:
 
   packages/extensions/paper-watch:
     dependencies:
+      '@deepseek-ai/dsh-home-paths':
+        specifier: workspace:^
+        version: link:../../util/home-paths
       '@deepseek-ai/dsh-paper-taxonomy':
         specifier: workspace:^
         version: link:../paper-taxonomy

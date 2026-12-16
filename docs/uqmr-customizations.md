@@ -40,6 +40,13 @@ These files carry upstream function, so they are deliberately NOT locked; syncs 
 | `packages/client/ui-theme/src/styles/uqmr-overrides.css` | Brand token overrides, loaded last by the shell base sheet |
 | `docs/uqmr-customizations.md`, `docs/uqmr-customizations.zh.md` | This registry |
 
+## Commands and data directories
+
+- `apps/cli/src/uqmr.ts` maps nonblank inherited `UQMR_*` options to upstream settings. The `uqmr` command and the compatibility alias `dsh` share a launcher. Desktop packages launch from `resources/uqmr-runtime`.
+- `packages/util/home-paths` checks explicit configuration, `UQMR_HOME`, `DSH_HOME`, then `~/.uqmr`. Project skills prefer `.uqmr/skills` and still read `.dsh/skills`. Shell tools expose both managed prefixes. Child processes filter inherited values of both.
+- Web and desktop startup copy the two old paper plugin directories into `plugin-data/uqmr-paper-watch` and `plugin-data/uqmr-paper-management` when their respective destinations are absent. The launcher first checks old names in the active home. The default home also checks `~/.dsh/plugin-data`. Originals stay in place and links are skipped. Explicit PDF and watch file paths still apply.
+- Preserve `@deepseek-ai/dsh-*` package names, `dsh.client` and `dsh.profile` manifests, protocol fields and storage keys during upstream syncs. Check CLI help, shell environment filtering and `apps/cli/tests/uqmr.spec.ts`.
+
 ## UI customization rules
 
 1. **Re-skin at the token layer.** Edit `packages/client/ui-theme/src/styles/uqmr-overrides.css` (templates inside). The token sheets bind on `body` (light) and `body[data-ds-dark-theme]` (dark) — overrides must target both selectors; `:root` loses to the dark-theme specificity. CSS Modules class names are hashed and cannot be targeted from there.

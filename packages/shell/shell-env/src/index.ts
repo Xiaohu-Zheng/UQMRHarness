@@ -27,7 +27,7 @@ export const inject: string[] = []
 
 /** Plugin config (all optional — the built-in facts resolve without defaults). */
 export interface Config {
-  /** DeepSeek Harness home directory exposed as `DSH_HOME`; defaults to `$DSH_HOME` or `~/.dsh`. */
+  /** UQMR Harness home directory exposed as `UQMR_HOME`; defaults to `$UQMR_HOME` or `~/.uqmr`. */
   dshHome?: string
 }
 
@@ -172,7 +172,11 @@ export class ShellEnvRegistry extends Service {
       }
     }
 
-    return Object.freeze(Object.fromEntries(Object.entries(values).sort(([left], [right]) => left.localeCompare(right))))
+    // Derive aliases only after validating the upstream contributor contract.
+    const entries = Object.entries(values).flatMap(([key, value]) => [
+      [key, value], [`UQMR_${key.slice(DSH_ENV_PREFIX.length)}`, value],
+    ] as const)
+    return Object.freeze(Object.fromEntries(entries.sort(([left], [right]) => left.localeCompare(right))))
   }
 
   // TODO(bash-env-list-builtins): Include registry-owned built-ins before diagnostics,

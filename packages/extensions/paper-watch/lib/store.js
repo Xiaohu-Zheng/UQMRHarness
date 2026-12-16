@@ -12,8 +12,8 @@
  */
 
 import { promises as fs } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 
 /**
  * Snapshot format version.
@@ -45,10 +45,7 @@ let indexCache = null
  */
 export function stateFile(configured) {
   if (typeof configured === 'string' && configured.length > 0) return path.resolve(configured)
-  const home = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.length > 0
-    ? process.env.DSH_HOME
-    : path.join(os.homedir(), '.dsh')
-  return path.join(home, 'plugin-data', 'dsh-paper-watch', 'state.json')
+  return dshHomePath('plugin-data', 'uqmr-paper-watch', 'state.json')
 }
 
 /**

@@ -16,7 +16,7 @@ electronLanguages:
 files:
   - package.json
   - lib/**/*.js
-# Copy the staged dsh runtime with a afterPack hook instead of extraResources:
+# Copy the staged uqmr runtime with a afterPack hook instead of extraResources:
 # electron-builder copies extraResources file-by-file, which takes hours for the
 # ~200k-file runtime tree; robocopy with parallel threads finishes in minutes.
 afterPack: scripts/after-pack.mjs

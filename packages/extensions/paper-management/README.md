@@ -31,7 +31,7 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 
 - **Upload** — `POST /paper-management/pdf?paper=<id>` carries the raw bytes (content-type `application/pdf`, at most 64 MiB). The file is written to the PDF root in effect as `<paperId>.pdf` before the record changes, so a failed write leaves the library untouched.
 - **Open** — `GET /paper-management/pdf/<id>` streams the stored file back as `application/pdf`; the panel opens it in a new tab. A paper without a PDF, and a recorded file missing from disk, answer a 404 with a reason — never a silent fallback. A stored `pdfPath` that escapes the root is refused.
-- **Root** — the PDF root resolves in three steps: the user override the panel settings write to `<DSH_HOME>/plugin-data/dsh-paper-management/settings.json` (effective on the next read, no restart), then the plugin `Config.pdfRoot` row, then the default under plugin-data. **Reset** deletes the override.
+- **Root** — the PDF root resolves in three steps: the user override the panel settings write to `<UQMR_HOME>/plugin-data/uqmr-paper-management/settings.json` (effective on the next read, no restart), then the plugin `Config.pdfRoot` row, then the default under plugin-data. **Reset** deletes the override.
 - **Migration** — changing the root records the previous root; `POST /paper-management/settings/migrate-pdfs` copies every still-referenced file from there into the root now in effect. The copy is additive and repeatable: old files stay where they are, and a second run only fills what is still missing. The result reports `moved`, `skipped`, and `missing`.
 
 ## Where to use it
@@ -49,7 +49,7 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 - id: paper-management
   name: '@deepseek-ai/dsh-paper-management'
   config:
-    pdfRoot: ''   # optional PDF storage root; unset means <DSH_HOME>/plugin-data/dsh-paper-management/pdfs
+    pdfRoot: ''   # optional PDF storage root; unset means <UQMR_HOME>/plugin-data/uqmr-paper-management/pdfs
 ```
 
 The bundle's composition inserts the plugin by default (`cordis.patch.yml`); the `paper_management` SQLite domain is routed by the bundle's storage-domain row.

@@ -12,12 +12,12 @@ import {
 } from '../src/store.js'
 
 const home = await mkdtemp(path.join(tmpdir(), 'dsh-paper-mgmt-store-'))
-process.env.DSH_HOME = home
+process.env.UQMR_HOME = home
 try {
-  // Paths follow the paper-watch layout under DSH_HOME.
-  assert.equal(pluginDataDir(), path.join(home, 'plugin-data', 'dsh-paper-management'))
-  assert.equal(defaultPdfRoot(), path.join(home, 'plugin-data', 'dsh-paper-management', 'pdfs'))
-  assert.equal(settingsFile(), path.join(home, 'plugin-data', 'dsh-paper-management', 'settings.json'))
+  // Paths follow the paper-watch layout under UQMR_HOME.
+  assert.equal(pluginDataDir(), path.join(home, 'plugin-data', 'uqmr-paper-management'))
+  assert.equal(defaultPdfRoot(), path.join(home, 'plugin-data', 'uqmr-paper-management', 'pdfs'))
+  assert.equal(settingsFile(), path.join(home, 'plugin-data', 'uqmr-paper-management', 'settings.json'))
 
   // No settings file: everything default, no problem.
   assert.deepEqual(await loadUserSettings(), { settings: {}, problem: null })
@@ -58,7 +58,7 @@ try {
   await clearUserSettings()
   assert.equal(resolvePdfRoot('', {}).source, 'default')
 } finally {
-  delete process.env.DSH_HOME
+  delete process.env.UQMR_HOME
   await rm(home, { recursive: true, force: true })
 }
 

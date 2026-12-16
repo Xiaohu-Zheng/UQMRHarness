@@ -62,7 +62,7 @@ while time.monotonic() < deadline:
             output.extend(chunk)
 
     snapshot = bytes(output)
-    if not termination_sent and b"dsh web: http://127.0.0.1:" in snapshot:
+    if not termination_sent and any(prefix in snapshot for prefix in (b"uqmr web: http://127.0.0.1:", b"dsh web: http://127.0.0.1:")):
         ready_seen = True
         os.kill(pid, signal.SIGTERM)
         termination_sent = True

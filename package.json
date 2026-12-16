@@ -134,6 +134,7 @@
     "release:pack": "tsx scripts/release/pack.ts",
     "release:verify-packed-install": "tsx scripts/release/verify-packed-install.ts",
     "release:publish": "tsx scripts/release/publish.ts",
+    "uqmr": "node --import tsx/esm apps/cli/src/bin.ts",
     "dsh": "node --import tsx/esm apps/cli/src/bin.ts",
     "desktop:dev": "corepack pnpm --filter @uqmr/desktop run dev",
     "desktop:package": "corepack pnpm --filter @uqmr/desktop run package",

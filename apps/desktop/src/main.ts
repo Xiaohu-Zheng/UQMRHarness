@@ -56,7 +56,7 @@ process.on('uncaughtException', reportUnhandled)
 process.on('unhandledRejection', reportUnhandled)
 
 /**
- * Boot sequence: pick a free port, launch the `dsh web` runtime behind it, and
+ * Boot sequence: pick a free port, launch the `uqmr web` runtime behind it, and
  * load the served UI once it answers. A runtime that dies or never serves
  * renders its output in the window instead of a silent blank frame. Every
  * failure is caught here; `boot` itself never rejects.
@@ -82,7 +82,7 @@ async function boot(): Promise<void> {
       const target = window
       if (target === undefined || target.isDestroyed()) return
       const tail = runtime?.outputTail() ?? ''
-      void showRuntimeFailure(target, new Error(`UQMR 运行时已退出 (code: ${code}, signal: ${signal})\n--- dsh web output ---\n${tail}`), 'UQMR 桌面端运行时已停止').catch(() => {
+      void showRuntimeFailure(target, new Error(`UQMR 运行时已退出 (code: ${code}, signal: ${signal})\n--- uqmr web output ---\n${tail}`), 'UQMR 桌面端运行时已停止').catch(() => {
         // The window may be closing concurrently; nothing further to record.
       })
     })

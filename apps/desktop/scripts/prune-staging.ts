@@ -20,7 +20,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const stagingApp = join(repoRoot, 'apps', 'desktop', '.build', 'dsh-runtime', 'app')
+const stagingApp = join(repoRoot, 'apps', 'desktop', '.build', 'uqmr-runtime', 'app')
 
 const log = (message: string): void => {
   console.log(`[prune-staging] ${message}`)

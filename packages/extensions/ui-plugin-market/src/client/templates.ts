@@ -18,4 +18,4 @@ export const OVERLAY_TEMPLATE = `- insert:
 `
 
 /** The launch command that loads the overlay. */
-export const LAUNCH_COMMAND = 'pnpm dsh web --patch ./scratch-plugin/cordis.yml'
+export const LAUNCH_COMMAND = 'pnpm uqmr web --patch ./scratch-plugin/cordis.yml'

@@ -60,7 +60,7 @@ Search semantics: case-insensitive; **every** content word must appear in the ti
 
 The plugin watches PMLR with no configuration. Sites can be managed two ways:
 
-- **From the panel** — the sliders button opens **监测来源**, where adding and removing sites takes effect immediately. That list is stored as `<DSH_HOME>/plugin-data/dsh-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
+- **From the panel** — the sliders button opens **监测来源**, where adding and removing sites takes effect immediately. That list is stored as `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
 - **From configuration** — a `sources` list in the plugin's row, which serves as the default whenever no panel-managed list exists. It replaces the built-in PMLR source entirely, so include a `pmlr` entry if you still want PMLR.
 
 ```yaml
@@ -144,4 +144,4 @@ Every verdict is an independent temperature-0 request sharing only the fixed sys
 - **Large volumes are slow to read.** A PMLR volume's metadata runs from a few kilobytes to over ten megabytes; a sweep reads four at a time with a 120 s per-request deadline, and a timeout is reported as a partial failure and retried next sweep.
 - **The panel needs an authenticated page.** Its routes pass the same browser-trust fence as `/api`, so only the Web GUI page (browser or Desktop window) can read them.
 - **A PDF opens in a new tab, with a mirror fallback.** PMLR's 2026-generation volumes serve PDFs from raw.githubusercontent.com, which some networks cannot reach. The `PDF` button probes the official address first; when it does not answer, the button opens the same file through the jsDelivr CDN mirror and says so in the panel. When neither route answers, the panel reports it and stays put.
-- **Snapshot location.** `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`, or `statePath` when set. Deleting it makes the next sweep re-establish every baseline.
+- **Snapshot location.** `<UQMR_HOME>/plugin-data/uqmr-paper-watch/state.json`, or `statePath` when set. Deleting it makes the next sweep re-establish every baseline.

@@ -40,11 +40,16 @@ describe('ShellEnvRegistry', () => {
     expect(registry.collect(execution())).toEqual({
       DSH_HOME: resolve('./test-dsh-home'),
       DSH_SHELL: '1',
+      UQMR_HOME: resolve('./test-dsh-home'),
+      UQMR_SHELL: '1',
     })
     expect(registry.collect(execution('session-a'))).toEqual({
       DSH_HOME: resolve('./test-dsh-home'),
       DSH_SESSION_ID: 'session-a',
       DSH_SHELL: '1',
+      UQMR_HOME: resolve('./test-dsh-home'),
+      UQMR_SESSION_ID: 'session-a',
+      UQMR_SHELL: '1',
     })
   })
 
@@ -55,7 +60,7 @@ describe('ShellEnvRegistry', () => {
 
     vi.stubEnv('DSH_HOME', undefined)
     const fromDefault = new ShellEnvRegistry(new Context())
-    expect(fromDefault.collect(execution()).DSH_HOME).toBe(join(homedir(), '.dsh'))
+    expect(fromDefault.collect(execution()).DSH_HOME).toBe(join(homedir(), '.uqmr'))
   })
 
   it('collects declared contributor variables and omits unavailable values', () => {

@@ -16,7 +16,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..')
-const stagingNm = join(repoRoot, 'apps', 'desktop', '.build', 'dsh-runtime', 'app', 'node_modules')
+const stagingNm = join(repoRoot, 'apps', 'desktop', '.build', 'uqmr-runtime', 'app', 'node_modules')
 
 const log = (message: string): void => {
   console.log(`[fixup-closure] ${message}`)

@@ -19,12 +19,12 @@ git clone https://github.com/Xiaohu-Zheng/UQMRHarness.git
 cd UQMRHarness
 pnpm install
 pnpm run build
-pnpm dsh web
+pnpm uqmr web
 ```
 
 The command starts the Web UI, served at `http://127.0.0.1:3080` by default. See the [Web UI guide](docs/user/guide/index.md).
 
-The CLI command name remains `dsh`, inherited from upstream.
+Use `uqmr` for the CLI. The `dsh` alias remains available. Data lives under `~/.uqmr` (`%USERPROFILE%\.uqmr` on Windows). Set `UQMR_HOME` in the process environment to override it. The legacy `DSH_HOME` override still works.
 
 ## UQ&MR domain plugins
 

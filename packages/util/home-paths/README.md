@@ -2,15 +2,15 @@
 
 English | [中文](README.zh.md)
 
-Shared filesystem path helpers for DeepSeek Harness user data.
+Shared filesystem path helpers for UQMR Harness user data.
 
-## DSH home
+## UQMR home
 
-`resolveDshHome()` resolves the single-root UQMR Harness home. Precedence, highest first: an explicit configured path, `$DSH_HOME`, then `~/.uqmr`. The harness keeps all user data under one root; the `.uqmr` default keeps it separate from an upstream DeepSeek Harness install that owns `~/.dsh`.
+`resolveDshHome()` resolves the single-root UQMR Harness home. Precedence, highest first: an explicit configured path, `$UQMR_HOME`, `$DSH_HOME`, then `~/.uqmr`. The harness keeps all user data under one root; the `.uqmr` default keeps it separate from an upstream DeepSeek Harness install that owns `~/.dsh`.
 
 `dshHomePath(...segments)` joins child segments onto that resolved home with Node's platform path rules. With no segments it returns the home itself.
 
-`dshHomeDisplay()` names an active root symbolically for user-facing paths: `~/.uqmr` for the default home, `$DSH_HOME` for any configured home. It never leaks an absolute machine path.
+`dshHomeDisplay()` names an active root symbolically for user-facing paths: `~/.uqmr` for the default home, `$UQMR_HOME` for any configured home. It never leaks an absolute machine path.
 
 `DSH_HOME_DIR_NAME` owns the default user-data directory name: `.uqmr`.
 

@@ -60,7 +60,7 @@
 
 插件无需配置即监视 PMLR。站点可按两种方式管理：
 
-- **从面板** —— 滑块按钮打开 **监测来源**，增删站点立即生效。该列表存储为 `<DSH_HOME>/plugin-data/dsh-paper-watch/sources.json`，所以无需改 profile，也从不重启插件。**重置**删除它。
+- **从面板** —— 滑块按钮打开 **监测来源**，增删站点立即生效。该列表存储为 `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`，所以无需改 profile，也从不重启插件。**重置**删除它。
 - **从配置** —— 插件行里的 `sources` 列表，在没有面板管理列表时作为默认。它整体替换内置 PMLR 来源，所以若仍需要 PMLR，请包含一个 `pmlr` 条目。
 
 ```yaml
@@ -144,4 +144,4 @@ node test/client.test.mjs     # client registration, copy, and every panel state
 - **大卷读取慢。** PMLR 卷的元数据从几千字节到超过十兆字节；一次扫描并发读四卷，每请求时限 120 秒，超时被报告为部分失败并在下次扫描重试。
 - **面板需要已认证的页面。** 其路由通过与 `/api` 相同的浏览器信任栅栏，所以只有 Web GUI 页面（浏览器或桌面窗口）能读取它们。
 - **PDF 在新标签页打开，带镜像回退。** PMLR 2026 世代各卷从 raw.githubusercontent.com 提供 PDF，部分网络无法直达。`PDF` 按钮先探测官方地址；它不应答时，按钮改经 jsDelivr CDN 镜像打开同一文件，并在面板中说明。两条路都不应答时，面板报告并保持原地。
-- **快照位置。** `<DSH_HOME>/plugin-data/dsh-paper-watch/state.json`，或设置了的 `statePath`。删除它会让下次扫描重建所有基线。
+- **快照位置。** `<UQMR_HOME>/plugin-data/uqmr-paper-watch/state.json`，或设置了的 `statePath`。删除它会让下次扫描重建所有基线。

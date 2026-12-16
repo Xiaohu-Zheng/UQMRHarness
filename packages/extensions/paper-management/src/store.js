@@ -8,19 +8,16 @@
  */
 
 import { promises as fs } from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
+import { dshHomePath } from '@deepseek-ai/dsh-home-paths'
 
 /**
  * The plugin-data directory holding this plugin's files, following the
- * paper-watch layout (`<DSH_HOME>/plugin-data/<package>`).
+ * paper-watch layout (`<UQMR_HOME>/plugin-data/<package>`).
  * @returns the absolute directory.
  */
 export function pluginDataDir() {
-  const home = typeof process.env.DSH_HOME === 'string' && process.env.DSH_HOME.length > 0
-    ? process.env.DSH_HOME
-    : path.join(os.homedir(), '.dsh')
-  return path.join(home, 'plugin-data', 'dsh-paper-management')
+  return dshHomePath('plugin-data', 'uqmr-paper-management')
 }
 
 /** The default PDF storage root when neither config nor user says otherwise. */
