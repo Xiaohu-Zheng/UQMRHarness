@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { createLayoutStore } from '@deepseek-ai/dsh-client-ui-layout/src/client/stores.ts'
 import {
   DETAILS_DEFAULT, DETAILS_MAX, DETAILS_MIN,
-  DOCK_DEFAULT, DOCK_MAX, DOCK_MIN,
+  DOCK_DEFAULT, DOCK_MAX, DOCK_MIN, DOCK_RAIL,
   SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN,
 } from '@deepseek-ai/dsh-client-ui-layout/src/client/columns.ts'
 
@@ -99,6 +99,17 @@ describe('createLayoutStore', () => {
     expect(store.getSnapshot().dock).toBe(500)
     actions.closeDock()
     expect(store.getSnapshot().dock).toBe(0)
+  })
+
+  it('folds a maximized dock outside the drag range and expands it again', () => {
+    const { store, actions } = createLayoutStore().create()
+    actions.openDock('maximum')
+    expect(store.getSnapshot().dock).toBe(DOCK_MAX)
+    actions.setDock(550)
+    actions.openDock('rail')
+    expect(store.getSnapshot().dock).toBe(DOCK_RAIL)
+    actions.openDock('maximum')
+    expect(store.getSnapshot().dock).toBe(DOCK_MAX)
   })
 
   it('does not persist panel geometry', () => {

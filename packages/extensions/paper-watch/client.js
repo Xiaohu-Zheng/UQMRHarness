@@ -31,6 +31,18 @@ window.__ModuleLoader__.load({
 
     /** Copy for the two shipped languages; the locale service falls back to English. */
     const zh = {
+      'dock.collapse': '收起侧栏', 'dock.expand': '展开侧栏',
+      'tab.history': '历史记录',
+      'feed.allCount': '全部', 'feed.new': '未入库', 'feed.saved': '已入库', 'feed.ignored': '已忽略',
+      'feed.ignore': '忽略这篇论文', 'feed.restore': '恢复', 'feed.open': '查看文献',
+      'feed.retry': '重试 PDF', 'feed.missing': '已入库 · PDF 缺失',
+      'feed.recent': '近 {count} 天', 'feed.window': '监测列表显示范围', 'feed.order': '按发现时间排序',
+      'feed.newest': '最新优先', 'feed.oldest': '最早优先', 'feed.today': '今天', 'feed.yesterday': '昨天',
+      'feed.week': '近 7 天', 'feed.before': '{date} 之前的监测记录',
+      'feed.find': '搜索标题、作者或来源', 'feed.from': '发现起始日期', 'feed.to': '发现截止日期',
+      'feed.prev': '上一页', 'feed.next': '下一页', 'feed.none': '没有符合条件的监测记录',
+      'feed.reset': '清除筛选', 'feed.more': '展开本页全部分组', 'feed.less': '收起本页全部分组',
+      'feed.count': '{count} 篇', 'feed.pageCount': '本页 {count} 篇', 'feed.page': '第 {page} 页，共 {pages} 页',
       'type.title': '论文监测',
       'status.loading': '正在读取监测状态…',
       'status.error': '读取失败',
@@ -184,6 +196,18 @@ window.__ModuleLoader__.load({
       'a11y.tabs': '监测与检索',
     }
     const en = {
+      'dock.collapse': 'Collapse panel', 'dock.expand': 'Expand panel',
+      'tab.history': 'History',
+      'feed.allCount': 'All', 'feed.new': 'Unsaved', 'feed.saved': 'Saved', 'feed.ignored': 'Ignored',
+      'feed.ignore': 'Ignore paper', 'feed.restore': 'Restore', 'feed.open': 'View paper',
+      'feed.retry': 'Retry PDF', 'feed.missing': 'Saved · PDF missing',
+      'feed.recent': 'Last {count} days', 'feed.window': 'Watch window', 'feed.order': 'Sort by detection date',
+      'feed.newest': 'Newest first', 'feed.oldest': 'Oldest first', 'feed.today': 'Today', 'feed.yesterday': 'Yesterday',
+      'feed.week': 'Last 7 days', 'feed.before': 'Updates before {date}',
+      'feed.find': 'Search titles, authors or sources', 'feed.from': 'Detected from', 'feed.to': 'Detected through',
+      'feed.prev': 'Previous', 'feed.next': 'Next', 'feed.none': 'No matching updates',
+      'feed.reset': 'Clear filters', 'feed.more': 'Expand all groups on this page', 'feed.less': 'Collapse all groups on this page',
+      'feed.count': '{count} papers', 'feed.pageCount': '{count} on this page', 'feed.page': 'Page {page} of {pages}',
       'type.title': 'Paper watch',
       'status.loading': 'Reading watch state…',
       'status.error': 'Read failed',
@@ -540,6 +564,67 @@ window.__ModuleLoader__.load({
   .pw-radar, .pw-page .pw-tab svg { display: none; }
   .pw-scanbar .pw-btn { padding-inline: 8px; }
 }
+.pw-tools, .pw-history-search, .pw-filters, .pw-sort, .pw-dates, .pw-segments, .pw-group, .pw-pagination, .pw-saved-actions {
+  display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--pw-muted); font-variant-numeric: tabular-nums;
+}
+.pw-tools { flex-direction: column; align-items: stretch; gap: 12px; }
+.pw-filters, .pw-history-search { flex-wrap: wrap; justify-content: space-between; }
+.pw-history-search .pw-field { flex: 1 1 190px; }
+.pw-dates { flex: 1 1 245px; }
+.pw-dates input, .pw-sort select { min-width: 0; padding: 0 7px; min-height: 33px; border: 1px solid var(--pw-line); border-radius: 10px; background: var(--pw-surface); color: inherit; font: inherit; cursor: pointer; }
+.pw-dates input { width: 48%; flex: 1; height: 36px; }
+.pw-sort { gap: 5px; }
+.pw-sort svg { margin-inline-start: 6px; }
+.pw-sort select:last-child { padding-inline: 0; background: transparent; border-color: transparent; }
+.pw-cutoff { font-size: 11px; margin-inline-end: auto; }
+.pw-segments { background: var(--pw-surface); border-radius: 12px; padding: 3px; box-shadow: var(--pw-shadow); border: 1px solid var(--pw-line); gap: 2px; }
+.pw-group button, .pw-segments button, .pw-ignore {
+  border: 0; background: transparent; outline-offset: 2px; color: inherit; font: inherit; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9px; min-height: 29px;
+}
+.pw-segments button { padding: 0 clamp(5px, 1.3cqi, 12px); white-space: nowrap; flex: auto; }
+.pw-segments button[aria-pressed="true"] { background: var(--pw-soft); color: var(--pw-accent); font-weight: 600; }
+.pw-segments span, .pw-group span { font-size: 11px; }
+.pw-group { margin-bottom: 5px; }
+.pw-group button:first-child { flex: 1; padding: 0; color: var(--pw-ink); font-size: 13px; font-weight: 600; }
+.pw-group button:first-child::after { content: ''; flex: 1; height: 1px; margin-inline-start: 6px; background: var(--pw-line); }
+.pw-group span, .pw-group time { color: var(--pw-muted); font-weight: 450; font-size: 11px; }
+.pw-group svg { color: var(--pw-accent); transition: transform .2s; }
+.pw-group [aria-expanded="false"] svg { transform: rotate(-90deg); }
+.pw-group button:first-child:hover { color: var(--pw-accent); }
+.pw-pagination { justify-content: center; gap: 12px; padding-block: 10px; }
+.pw-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 7px; background: var(--pw-line); }
+.pw-saved { color: color-mix(in srgb, #04a779 67%, var(--pw-ink)); background: color-mix(in srgb, #11bc83 12%, var(--pw-surface)); }
+.pw-missing, .pw-retry { color: color-mix(in srgb, #d88609 70%, var(--pw-ink)); background: color-mix(in srgb, #f3ac2e 15%, var(--pw-surface)); }
+.pw-queued { background: var(--pw-soft); color: var(--pw-accent); }
+.pw-saved-actions { margin-inline-start: auto; flex-wrap: wrap; gap: 5px; }
+.pw-ignored { background: color-mix(in srgb, var(--pw-surface) 48%, transparent); box-shadow: none; }
+.pw-ignored :is(.pw-title-text, .pw-title-link) { color: var(--pw-muted); }
+.pw-ignore { min-width: 24px; min-height: 24px; padding: 0 4px; background: var(--pw-line); font-weight: 500; }
+.pw-ignore:hover, .pw-group button:last-child:not(:first-child):hover, .pw-segments button:hover { color: var(--pw-accent); background: var(--pw-soft); }
+.pw-reveal { animation: pw-show .22s ease-out; }
+@keyframes pw-show { from { opacity: .45; transform: translateY(-4px); } }
+@container pw-panel (max-width: 620px) {
+  .pw-manage span { display: none; }
+  .pw-tabs, .pw-nav { gap: 5px; }
+  .pw-segments, .pw-sort { width: 100%; }
+  .pw-sort > :first-child { margin-inline-end: auto; }
+  .pw-sort select { min-height: 26px; }
+  .pw-filters { gap: 7px; }
+}
+@container pw-panel (max-width: 410px) {
+  .pw-page .pw-tab svg { display: none; }
+  .pw-tabs { justify-content: space-between; }
+  .pw-segments { font-size: 11.5px; }
+  .pw-segments button { gap: 3px; padding-inline: 3px; }
+  .pw-group time { display: none; }
+}
+@container pw-panel (max-width: 330px) {
+  .pw-segments { flex-wrap: wrap; }
+  .pw-segments button { flex: 1 0 45%; }
+  .pw-tab-count { display: none; }
+  .pw-sort { flex-wrap: wrap; }
+}
 `
 
     /** Insert the style element once per page. */
@@ -824,12 +909,44 @@ window.__ModuleLoader__.load({
       }, h(IconDownload), t('action.pdf'))
     }
 
+    function Glyph({ name }) {
+      const paths = {
+        history: 'M3 8a9 9 0 1 1 0 8M3 3v5h5m4-1v5l3 2',
+        check: 'M5 12l4 4L19 6', ignore: 'M5 12h14',
+        down: 'M6 9l6 6 6-6', open: 'M7 17 17 7M7 7h10v10',
+        sort: 'M3 6h12M3 12h8M3 18h5M18 5v14m-4-4 4 4 4-4',
+        collapse: 'M7 4l5 5 5-5M7 20l5-5 5 5', expand: 'M7 9l5-5 5 5M7 15l5 5 5-5',
+      }
+      return h('svg', { viewBox: '0 0 24 24', width: 15, height: 15, fill: 'none', stroke: 'currentColor',
+        strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d: paths[name] }))
+    }
+
+    const IconHistory = () => h(Glyph, { name: 'history' })
+
+    function LibraryBadge({ t, saved }) {
+      return saved ? h('span', { className: 'pw-badge ' + (saved.local ? 'pw-saved' : 'pw-missing') },
+        h(Glyph, { name: 'check' }), t(saved.local ? 'feed.saved' : 'feed.missing')) : null
+    }
+
+    function LibraryAction({ saved, t, busy, onAdd, actions, paperKey }) {
+      if (!saved) {
+        return h('button', { type: 'button', className: 'pw-link-btn pw-save', disabled: busy, onClick: onAdd,
+          title: t('library.add') }, busy ? h('span', { className: 'pw-spin', 'aria-hidden': true }) : h(IconPlus),
+        t(busy ? 'library.adding' : 'library.add'))
+      }
+      return h('div', { className: 'pw-saved-actions' },
+        saved.local ? null : h('button', { type: 'button', className: 'pw-link-btn pw-retry', disabled: busy,
+          onClick: () => actions.retry(saved.id, paperKey) }, busy ? h('span', { className: 'pw-spin' }) : h(IconRefresh), t('feed.retry')),
+        h('button', { type: 'button', className: 'pw-link-btn pw-save', onClick: () => actions.open(saved.id) },
+          t('feed.open'), h(Glyph, { name: 'open' })))
+    }
+
     /**
      * One paper card, shared by the update list and the search results.
      * @param props - the record, copy, expansion state, and the archive controls.
      * @returns the card element.
      */
-    function PaperCard({ paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+    function PaperCard({ actions, paper, t, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const href = typeof paper.url === 'string' && paper.url.length > 0 ? paper.url : null
       const pdf = typeof paper.pdf === 'string' && paper.pdf.length > 0 ? paper.pdf : null
       const container = typeof paper.container === 'string' && paper.container.length > 0 ? paper.container : null
@@ -838,13 +955,24 @@ window.__ModuleLoader__.load({
       const abstract = typeof paper.abstract === 'string' ? paper.abstract : ''
       const key = paperCardKey(paper)
       const dupEntry = libDup === undefined || libDup === null ? null : libDup[key]
-      return h('li', { className: 'pw-card' },
+      const saved = paper.library === undefined ? actions.statuses[key] : paper.library
+      const queued = actions.queued.get(key)
+      const ignored = paper.ignored === true
+      return h('li', { className: 'pw-card' + (ignored ? ' pw-ignored' : '') },
         h('div', { className: 'pw-chip-row' },
+          ignored ? h('span', { className: 'pw-badge' }, t('feed.ignored')) : null,
+          h(LibraryBadge, { t, saved }),
+          queued ? h('span', { className: 'pw-badge pw-queued' }, t('tab.pending')) : null,
           paper.sourceTitle ? h('span', { className: 'pw-source', title: paper.sourceTitle },
             h(IconLibrary), paper.sourceTitle) : null,
           container === null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: container }, container),
           pages === null ? null : h('span', null, `pp. ${pages}`),
-          date ? h('span', { className: 'pw-date' }, date) : null),
+          date ? h('span', { className: 'pw-date' }, date) : null,
+          typeof paper.ignored !== 'boolean' ? null : h('button', {
+            type: 'button', className: 'pw-ignore', title: t(ignored ? 'feed.restore' : 'feed.ignore'),
+            'aria-label': t(ignored ? 'feed.restore' : 'feed.ignore'),
+            onClick: () => actions.changeHistory({ key, ignored: !ignored }),
+          }, ignored ? t('feed.restore') : h(Glyph, { name: 'ignore' }))),
         href === null
           ? h('span', { className: 'pw-title-text' }, paper.title)
           : h('a', { className: 'pw-title-link', href, target: '_blank', rel: 'noreferrer' }, paper.title, h(IconExternal)),
@@ -865,7 +993,9 @@ window.__ModuleLoader__.load({
               }, expanded ? t('action.less') : t('action.abstract'),
               h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
                 h('path', { d: 'M4 6l4 4 4-4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', fill: 'none' }))),
-            onAnalyse === undefined
+            queued ? h('button', { type: 'button', className: 'pw-link-btn pw-analyse',
+              onClick: () => actions.showPlan(queued) }, h(IconArchive), t('pending.viewPlan'))
+              : onAnalyse === undefined
               ? null
               : h('button', {
                 type: 'button',
@@ -888,18 +1018,9 @@ window.__ModuleLoader__.load({
                 ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                 : h(IconChat),
               sending === true ? t('action.sending') : t('action.send')),
-            onSaveLibrary === undefined
-              ? null
-              : h('button', {
-                type: 'button',
-                className: 'pw-link-btn pw-save',
-                disabled: savingLib === true,
-                onClick: () => onSaveLibrary(paper, key),
-                title: t('library.add'),
-              }, savingLib === true
-                ? h('span', { className: 'pw-spin', 'aria-hidden': true })
-                : h(IconLibrary),
-              savingLib === true ? t('library.adding') : t('library.add')))
+            onSaveLibrary === undefined ? null : h(LibraryAction, {
+              t, saved, actions, paperKey: key, busy: savingLib === true, onAdd: () => onSaveLibrary(paper, key),
+            }))
           : null,
         dupEntry === undefined || dupEntry === null
           ? null
@@ -1052,6 +1173,96 @@ window.__ModuleLoader__.load({
       const [pending, setPending] = React.useState({ phase: 'idle' })
       /** Tool name currently running in an agent call, or null. */
       const [agentBusy, setAgentBusy] = React.useState(null)
+      // Brief success notices should not cover the next tab or a later status change.
+      React.useEffect(() => {
+        if (typeof notice !== 'string') return
+        const timer = setTimeout(() => setNotice(null), 5500)
+        return () => clearTimeout(timer)
+      }, [notice])
+      const [feed, setFeed] = React.useState(null)
+      const [options, setOptions] = React.useState({})
+      const [revision, setRevision] = React.useState(0)
+      const [statuses, setStatuses] = React.useState({})
+      const [planTarget, setPlanTarget] = React.useState(null)
+      const bodyRef = React.useRef(null)
+      const refreshFeed = () => setRevision(n => n + 1)
+      const current = options[view] ?? { filter: 'allCount', page: 1, sort: 'newest' }
+      const change = patch => {
+        setOptions(prev => ({ ...prev, [view]: { ...current, page: 1, ...patch } }))
+        bodyRef.current?.scrollTo(0, 0)
+      }
+      const sendHistory = value => requestJson(routeUrl('history'), {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(value),
+      })
+      const changeHistory = async value => {
+        try {
+          await sendHistory(value)
+          if (value.days) setOptions({})
+          refreshFeed()
+        } catch (error) {
+          setNotice({ tone: 'error', text: String(error.message) })
+        }
+      }
+      const browsing = view === 'watch' || view === 'history'
+      const feedQuery = browsing ? new URLSearchParams({ ...current, view }).toString() : ''
+      // The existing status poll triggers a render after local midnight.
+      const today = new Date().toDateString()
+      React.useEffect(() => {
+        if (!state.data?.historyAvailable || !feedQuery) return
+        let active = true
+        const timer = setTimeout(async () => {
+          try {
+            const result = await requestJson(routeUrl('history?' + feedQuery))
+            if (active) setFeed({ ...result, view })
+          } catch (error) {
+            if (active) setFeed(previous => ({ view, watchTotal: previous?.watchTotal, error: String(error.message) }))
+          }
+        }, current.q ? 180 : 0)
+        return () => { active = false; clearTimeout(timer) }
+      }, [feedQuery, state.data?.historyAvailable, state.data?.lastCheckAt, revision, today])
+
+      const results = view === 'search' ? search?.payload?.items : view === 'pending' ? pending.data?.entries : null
+      React.useEffect(() => {
+        if (!results?.length) return
+        let active = true
+        const lookup = results.map(item => ({ key: paperCardKey(item), title: item.title, url: item.url }))
+        sendHistory({ lookup }).then(({ statuses }) => {
+          if (active) setStatuses(Object.fromEntries(lookup.map(({ key }, i) => [key, statuses[i]])))
+        }).catch(() => { if (active) setStatuses({}) })
+        return () => { active = false }
+      }, [results, revision])
+
+      React.useEffect(() => {
+        const stream = new EventSource('paper-management/events')
+        stream.onmessage = message => {
+          try {
+            if (['papers', 'settings'].includes(JSON.parse(message.data).kind)) refreshFeed()
+          } catch { /* heartbeat */ }
+        }
+        window.addEventListener('focus', refreshFeed)
+        return () => { stream.close(); window.removeEventListener('focus', refreshFeed) }
+      }, [])
+
+      const actions = {
+        statuses, open: props.onLibrary, changeHistory,
+        queued: new Map((pending.data?.entries ?? []).map(entry => [entry.key, entry])),
+        showPlan(entry) { setPlanTarget(entry); setView('pending') },
+        async retry(id, key) {
+          setSavingLib(prev => ({ ...prev, [key]: true }))
+          try {
+            const result = await requestJson('paper-management/actions', {
+              method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pdf', id }),
+            })
+            const reason = ['storage', 'invalid', 'noSource', 'tooLarge'].includes(result.pdfError) ? result.pdfError : 'uncached'
+            setNotice(t(result.local ? 'library.cached' : 'library.' + reason))
+          } catch (error) {
+            setNotice({ tone: 'error', text: String(error.message) })
+          } finally {
+            setSavingLib(prev => ({ ...prev, [key]: false }))
+            refreshFeed()
+          }
+        },
+      }
       const alive = React.useRef(true)
       const ticket = React.useRef(0)
 
@@ -1110,6 +1321,7 @@ window.__ModuleLoader__.load({
         stream.onmessage = (message) => {
           let event = null
           try { event = JSON.parse(message.data) } catch { return }
+          if (event?.kind === 'history') refreshFeed()
           handleStreamEvent(event, { load, loadPending, setSearch, setView, setAgentBusy })
         }
         return () => { stream.close() }
@@ -1331,6 +1543,7 @@ window.__ModuleLoader__.load({
             }),
           })
           if (!alive.current) return
+          refreshFeed()
           if (result.status === 'duplicated') {
             setLibDup((previous) => ({ ...previous, [key]: { result, paper, extras } }))
             return
@@ -1545,9 +1758,10 @@ window.__ModuleLoader__.load({
           : h('div', { className: 'pw-nav' },
             h('div', { className: 'pw-tabs', role: 'tablist', 'aria-label': t('a11y.tabs') },
               [
-                { id: 'watch', icon: IconBell, count: Number(data.totalUpdates ?? 0) },
+                { id: 'watch', icon: IconBell, count: Number(feed?.watchTotal ?? data.totalUpdates ?? 0) },
                 { id: 'search', icon: IconSearch },
                 { id: 'pending', icon: IconArchive, count: pending.phase === 'ready' ? pending.data.count : 0 },
+                { id: 'history', icon: IconHistory },
               ].map(({ id, icon, count }) => h('button', {
                 key: id, type: 'button', className: 'pw-tab', role: 'tab', 'aria-selected': view === id,
                 onClick: () => {
@@ -1665,6 +1879,7 @@ window.__ModuleLoader__.load({
       // paper-watch bridge route, the source label follows the view, and the
       // panel stays functional whether or not paper-management is assembled.
       const libProps = (source) => ({
+        actions,
         savingLib,
         onSaveLibrary: (paper, key) => { void saveToLibrary(paper, key, { source }) },
         libDup,
@@ -1678,7 +1893,7 @@ window.__ModuleLoader__.load({
           ? h(PendingArchive, {
             t,
             pending,
-            onReload: loadPending,
+            onReload: loadPending, actions, planTarget, onPlanOpened: () => setPlanTarget(null),
             onRemove: async (key) => {
               try {
                 await dropPending(key)
@@ -1721,13 +1936,14 @@ window.__ModuleLoader__.load({
                 onRetry: () => { void submitSearch(search.query) },
                 ...archiveProps, ...sendProps, ...libProps('search'),
               })
-            : h(UpdateList, { t, data, indexed, expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps, ...libProps('monitor') })
+            : h(UpdateList, { t, data, indexed, current, change, reload: refreshFeed,
+              feed: feed?.view === view ? feed : null, history: view === 'history', expanded, onToggle: toggleAbstract, ...archiveProps, ...sendProps, ...libProps('monitor') })
 
       return h('div', { className: 'pw-page' },
         agentBusy === null
           ? null
           : h('div', { className: 'pw-status', role: 'status' }, fill(t('agent.busy'), { tool: agentBusy })),
-        header, h('div', { className: 'pw-body', key: view }, scanBar, body))
+        header, h('div', { className: 'pw-body', key: view, ref: bodyRef }, scanBar, body))
     }
 
     /** Card actions and their visible state must use the same paper identity. */
@@ -1735,48 +1951,106 @@ window.__ModuleLoader__.load({
       return String(paper.key ?? paper.id ?? paper.title)
     }
 
-    /**
-     * The recorded-update view.
-     * @param props - copy, panel state, and expansion state.
-     * @returns the list element.
-     */
-    function UpdateList({ t, data, indexed, expanded, onToggle, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
-      const events = Array.isArray(data.events) ? data.events : []
-      if (events.length === 0) {
-        const sources = Array.isArray(data.sources) ? data.sources : []
-        const beforeBaseline = sources.every((source) => source.baselineAt === null)
-        return h('div', { className: 'pw-empty' },
-          h('div', { className: 'pw-empty-glyph', 'aria-hidden': true }, h(IconBell)),
-          h('div', { className: 'pw-empty-title' }, t('updates.empty')),
-          h('div', null, beforeBaseline
-            ? t('updates.emptyBeforeBaseline')
-            : fill(t('updates.emptyBody'), { count: indexed })))
+    /** Local calendar date, independent of the publication date. */
+    const dateText = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
+      String(date.getDate()).padStart(2, '0')].join('-')
+
+    function groupByDetection(events, t, history) {
+      const groups = new Map()
+      const now = new Date()
+      const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
+      for (const event of events) {
+        const at = new Date(event.at)
+        const age = day(now) - day(at)
+        const recent = age < 7
+        const monday = new Date(at)
+        monday.setDate(at.getDate() - (at.getDay() + 6) % 7)
+        const key = recent ? age < 1 ? 'today' : age === 1 ? 'yesterday' : 'week' : dateText(monday)
+        if (!groups.has(key)) {
+          groups.set(key, { key, label: recent ? t('feed.' + key) : '', recent, items: [] })
+        }
+        groups.get(key).items.push(event)
       }
+      return [...groups.values()].map(group => {
+        const dates = group.items.map(item => dateText(new Date(item.at))).sort()
+        const range = dates[0] === dates.at(-1) ? dates[0] : dates[0] + ' – ' + dates.at(-1)
+        return { ...group, range, label: group.label || range, defaultOpen: group.recent && !history }
+      })
+    }
+
+    function FeedTools({ t, feed, history, current, change, changeHistory }) {
+      const select = (label, value, values, onChange, text) => h('select', {
+        'aria-label': t(label), title: t(label), value, onChange: e => onChange(e.target.value),
+      }, values.map(n => h('option', { key: n, value: n }, text(n))))
+      return h('div', { className: 'pw-tools' },
+        history ? h('div', { className: 'pw-history-search' },
+          h('div', { className: 'pw-field' }, h(IconSearch), h('input', {
+            type: 'search', className: 'pw-input', value: current.q ?? '', placeholder: t('feed.find'),
+            'aria-label': t('feed.find'), onChange: e => change({ q: e.target.value }),
+          })),
+          h('div', { className: 'pw-dates' }, ...['from', 'to'].map(field => h('input', {
+            key: field, type: 'date', value: current[field] ?? '', title: t('feed.' + field),
+            'aria-label': t('feed.' + field), onChange: e => change({ [field]: e.target.value }),
+          }))),
+          current.q || current.from || current.to ? h('button', { className: 'pw-link-btn', type: 'button',
+            onClick: () => change({ q: '', from: '', to: '' }) }, t('feed.reset')) : null) : null,
+        h('div', { className: 'pw-filters' },
+          h('div', { className: 'pw-segments' }, ['allCount', 'new', 'saved', 'ignored'].map(key =>
+            h('button', { key, type: 'button', 'aria-pressed': current.filter === key,
+              onClick: () => change({ filter: key }) }, t('feed.' + key), h('span', null, feed.counts[key])))),
+          h('div', { className: 'pw-sort' },
+            history ? h('span', { className: 'pw-cutoff' }, fill(t('feed.before'), { date: dateText(new Date(feed.cutoff)) }))
+              : select('feed.window', feed.days, feed.windows, days => changeHistory({ days: Number(days) }),
+                count => fill(t('feed.recent'), { count })),
+            h(Glyph, { name: 'sort' }),
+            select('feed.order', current.sort, ['newest', 'oldest'], sort => change({ sort }), key => t('feed.' + key)))))
+    }
+
+    function UpdateList({ t, data, feed, history, current, change, reload, actions, indexed, expanded,
+      onToggle, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+      const [opened, setOpened] = React.useState({})
+      if (feed?.error) return h('div', { className: 'pw-notice pw-notice-error', role: 'alert' },
+        feed.error, h('button', { className: 'pw-btn', onClick: reload }, t('action.reload')))
+      if (data.historyAvailable && !feed) return h('div', { className: 'pw-skeleton pw-skeleton-card', role: 'status' }, t('status.loading'))
+      const events = feed?.events ?? data.events ?? []
+      const groups = groupByDetection(events, t, history)
+      const filtered = current.q || current.from || current.to || current.filter !== 'allCount'
+      const isOpen = group => opened[group.key] ?? (group.defaultOpen || !feed || Boolean(filtered))
+      const allOpen = groups.every(isOpen)
+      const toggle = allOpen ? 'feed.less' : 'feed.more'
+      const card = event => {
+        const key = paperCardKey(event)
+        return h(PaperCard, {
+          key, paper: event, t, actions, expanded: expanded[key] === true, onToggle,
+          archive: archive[key], onAnalyse, onAddArchive, sending: sending[key] === true,
+          onSend, savingLib: savingLib[key] === true, onSaveLibrary, libDup, onDismissDup, onForceSave,
+        })
+      }
+      const beforeBaseline = (data.sources ?? []).every(source => source.baselineAt === null)
       return h('div', { className: 'pw-stack' },
-        events.length < data.totalUpdates
-          ? h('div', { className: 'pw-list-head' }, `${events.length} / ${data.totalUpdates} ${t('status.updates')}`)
-          : null,
-        h('ul', { className: 'pw-list', 'aria-label': t('a11y.list') },
-          events.map((event) => {
-            const key = paperCardKey(event)
-            return h(PaperCard, {
-              key: event.id ?? key,
-              paper: event,
-              t,
-              expanded: expanded[key] === true,
-              onToggle,
-              archive: archive[key],
-              onAnalyse,
-              onAddArchive,
-              sending: sending[key] === true,
-              onSend,
-              savingLib: savingLib[key] === true,
-              onSaveLibrary,
-              libDup,
-              onDismissDup,
-              onForceSave,
-            })
-          })))
+        feed ? h(FeedTools, { t, feed, history, current, change, changeHistory: actions.changeHistory }) : null,
+        !events.length ? h('div', { className: 'pw-empty' },
+          h('div', { className: 'pw-empty-glyph', 'aria-hidden': true }, h(history ? IconHistory : IconBell)),
+          h('div', { className: 'pw-empty-title' }, t(history || filtered ? 'feed.none' : 'updates.empty')),
+          history || filtered ? null : h('div', null, beforeBaseline
+            ? t('updates.emptyBeforeBaseline') : fill(t('updates.emptyBody'), { count: indexed }))) : null,
+        groups.map((group, i) => h('section', { key: group.key },
+          h('div', { className: 'pw-group' },
+            h('button', { type: 'button', 'aria-expanded': isOpen(group),
+              onClick: () => setOpened(prev => ({ ...prev, [group.key]: !isOpen(group) })) },
+            h(Glyph, { name: 'down' }), group.label,
+            group.recent ? h('time', null, group.range) : null,
+            h('span', null, fill(t(feed?.pages > 1 ? 'feed.pageCount' : 'feed.count'), { count: group.items.length }))),
+            i === 0 && groups.length > 1 ? h('button', { type: 'button', title: t(toggle), 'aria-label': t(toggle),
+              onClick: () => setOpened(Object.fromEntries(groups.map(g => [g.key, !allOpen]))) },
+            h(Glyph, { name: allOpen ? 'collapse' : 'expand' })) : null),
+          isOpen(group) ? h('ul', { className: 'pw-list pw-reveal', 'aria-label': t('a11y.list') }, group.items.map(card)) : null)),
+        feed?.pages > 1 ? h('div', { className: 'pw-pagination' },
+          h('button', { type: 'button', className: 'pw-btn', disabled: feed.page === 1,
+            onClick: () => change({ page: feed.page - 1 }) }, t('feed.prev')),
+          h('span', null, fill(t('feed.page'), feed)),
+          h('button', { type: 'button', className: 'pw-btn', disabled: feed.page === feed.pages,
+            onClick: () => change({ page: feed.page + 1 }) }, t('feed.next'))) : null)
     }
 
     /**
@@ -1784,7 +2058,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, search state, and expansion state.
      * @returns the results element, or a status line.
      */
-    function SearchResults({ t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+    function SearchResults({ actions, t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       if (search.phase === 'loading') {
         return h('div', { className: 'pw-status', role: 'status' }, t('action.searching'))
       }
@@ -1817,7 +2091,7 @@ window.__ModuleLoader__.load({
             const key = paperCardKey(paper)
             return h(PaperCard, {
               key,
-              paper: { ...paper, sourceTitle: sourceTitle(paper.sourceId) },
+              actions, paper: { ...paper, sourceTitle: sourceTitle(paper.sourceId) },
               t,
               expanded: expanded[key] === true,
               onToggle,
@@ -1840,7 +2114,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, the queue, and the remove/export handlers.
      * @returns the view element.
      */
-    function PendingArchive({ t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+    function PendingArchive({ actions, planTarget, onPlanOpened, t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const [busy, setBusy] = React.useState('')
       const [sendBusy, setSendBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
@@ -1953,6 +2227,14 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const targetRef = React.useRef(null)
+      React.useEffect(() => {
+        if (!planTarget) return
+        targetRef.current?.scrollIntoView({ block: 'start' })
+        void openPlan(planTarget)
+        onPlanOpened()
+      }, [planTarget])
+
       if (pending.phase === 'loading') {
         return h('div', { className: 'pw-stack' },
           ...[0, 1].map((index) => h('div', { key: index, className: 'pw-skeleton pw-skeleton-card' })))
@@ -1984,8 +2266,10 @@ window.__ModuleLoader__.load({
           ? null
           : h('div', { className: notice.tone === 'error' ? 'pw-notice pw-notice-error' : 'pw-notice pw-notice-note' }, notice.text),
         h('ul', { className: 'pw-list', 'aria-label': t('archive.title') },
-          entries.map((entry) => h('li', { key: entry.key, className: 'pw-card' },
+          entries.map((entry) => h('li', { key: entry.key, className: 'pw-card',
+            ref: entry.key === planTarget?.key ? targetRef : undefined },
             h('div', { className: 'pw-chip-row' },
+              h(LibraryBadge, { t, saved: actions.statuses[entry.key] }),
               entry.category === null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: entry.category }, entry.category),
               entry.publishedAt === null ? null : h('span', null, entry.publishedAt),
               h('span', null, `${t('archive.confidence')} ${entry.verdict.confidence.toFixed(2)}`),
@@ -2042,18 +2326,10 @@ window.__ModuleLoader__.load({
                     ? h('span', { className: 'pw-spin', 'aria-hidden': true })
                     : h(IconChat),
                   t('pending.executeButton')),
-              onSaveLibrary === undefined
-                ? null
-                : h('button', {
-                  type: 'button',
-                  className: 'pw-link-btn pw-save',
-                  disabled: savingLib?.[entry.key] === true,
-                  title: t('library.add'),
-                  onClick: () => { void onSaveLibrary(entry) },
-                }, savingLib?.[entry.key] === true
-                  ? h('span', { className: 'pw-spin', 'aria-hidden': true })
-                  : h(IconLibrary),
-                savingLib?.[entry.key] === true ? t('library.adding') : t('library.add')),
+              onSaveLibrary === undefined ? null : h(LibraryAction, {
+                t, actions, saved: actions.statuses[entry.key], paperKey: entry.key,
+                busy: savingLib?.[entry.key] === true, onAdd: () => onSaveLibrary(entry),
+              }),
               h('button', {
                 type: 'button',
                 className: 'pw-link-btn',
@@ -2290,7 +2566,11 @@ window.__ModuleLoader__.load({
           label: () => t('type.title'),
           icon: () => h(NavGlyph),
           placement: 'dock',
-          content: () => h(PaperWatchBody, { t, sessions: ctx.sessions }),
+          dockToggle: () => ({ collapse: t('dock.collapse'), expand: t('dock.expand') }),
+          content: () => h(PaperWatchBody, { t, sessions: ctx.sessions, onLibrary(id) {
+            window.sessionStorage.setItem('uqmr.openLibraryPaper', id)
+            ctx.panels.openPanel('@deepseek-ai/dsh-paper-management')
+          } }),
         }), 'paper-watch: dock panel')
       },
     }

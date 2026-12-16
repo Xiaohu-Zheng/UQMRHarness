@@ -28,8 +28,8 @@ export interface ILayout {
   openDetails(): void
   /** Close the details panel. */
   closeDetails(): void
-  /** Open the dock column (no-op when already open). */
-  openDock(): void
+  /** Open the dock at the requested width, preserving a manual resize when omitted. */
+  openDock(mode?: 'maximum' | 'rail'): void
   /** Close the dock column. */
   closeDock(): void
 }
@@ -64,9 +64,9 @@ export class LayoutController implements ILayout {
     this.#require().closeDetails()
   }
 
-  /** Open the dock column (no-op when already open). */
-  openDock(): void {
-    this.#require().openDock()
+  /** Open the dock at the requested width, preserving a manual resize when omitted. */
+  openDock(mode?: 'maximum' | 'rail'): void {
+    this.#require().openDock(mode)
   }
 
   /** Close the dock column. */

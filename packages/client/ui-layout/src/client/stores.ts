@@ -10,7 +10,7 @@
 import { defineStore, type EngineStoreHandle } from '@deepseek-ai/dsh-client-runtime/client'
 import {
   clampWidth, DETAILS_DEFAULT, DETAILS_MAX, DETAILS_MIN,
-  DOCK_DEFAULT, DOCK_MAX, DOCK_MIN,
+  DOCK_DEFAULT, DOCK_MAX, DOCK_MIN, DOCK_RAIL,
   SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN,
 } from './columns.ts'
 
@@ -35,7 +35,7 @@ type LayoutActions = {
   openDetails: (draft: LayoutState) => void
   closeDetails: (draft: LayoutState) => void
   setDock: (draft: LayoutState, px: number) => void
-  openDock: (draft: LayoutState) => void
+  openDock: (draft: LayoutState, mode?: 'maximum' | 'rail') => void
   closeDock: (draft: LayoutState) => void
 }
 
@@ -71,7 +71,11 @@ export function createLayoutStore(): EngineStoreHandle<LayoutState, LayoutAction
       openDetails: (d) => { if (d.details === 0) d.details = DETAILS_DEFAULT },
       closeDetails: (d) => { d.details = 0 },
       setDock: (d, px: number) => { d.dock = clampWidth(px, DOCK_MIN, DOCK_MAX) },
-      openDock: (d) => { if (d.dock === 0) d.dock = DOCK_DEFAULT },
+      openDock: (d, mode?: 'maximum' | 'rail') => {
+        if (mode === 'maximum') d.dock = DOCK_MAX
+        else if (mode === 'rail') d.dock = DOCK_RAIL
+        else if (d.dock === 0 || d.dock === DOCK_RAIL) d.dock = DOCK_DEFAULT
+      },
       closeDock: (d) => { d.dock = 0 },
     },
   })

@@ -46,6 +46,36 @@
   background: var(--dsw-alias-interactive-bg-hover);
 }
 
+.close:has(.toggle) {
+  color: var(--dsw-alias-brand-text);
+  background: color-mix(in srgb, var(--dsw-alias-brand-text) 8%, transparent);
+  border-radius: 9px;
+}
+
+.close:has(.toggle):hover {
+  background: color-mix(in srgb, var(--dsw-alias-brand-text) 15%, transparent);
+}
+
+.pane[data-folded] .header {
+  padding-inline: 0;
+  justify-content: center;
+}
+
+.arrow {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.pane[data-folded] .arrow {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .arrow {
+    transition: transform 180ms ease;
+  }
+}
+
 .body {
   flex: 1;
   min-height: 0;

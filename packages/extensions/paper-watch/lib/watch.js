@@ -8,6 +8,7 @@
 
 import { fetchVolumeAbstracts, mergeAbstracts } from './abstracts.js'
 import { loadIndex, loadState, saveIndex, saveState, indexPaper, paperKey, pruneIndex, stateFile } from './store.js'
+import { recordEvents } from './history.js'
 import { matchesKeywords, readSource } from './sources.js'
 
 /** Default ceiling on indexed papers. */
@@ -231,6 +232,8 @@ export async function sweep(ctx, config, options = {}) {
     )
   }
 
+  // Include the legacy snapshot on the first sweep, before truncating it.
+  recordEvents(file, state.events)
   // Keep the snapshot bounded.
   if (state.events.length > config.maxEvents) state.events = state.events.slice(0, config.maxEvents)
   const dropped = pruneIndex(papers, config.indexLimit)

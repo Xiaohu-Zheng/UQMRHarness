@@ -10,6 +10,12 @@
 
 一个来源的首次扫描只记录基线：没有基线，所有已发表的论文都会被当成新增。
 
+## 浏览监测记录
+
+**监测**默认显示最近 30 个自然日发现的论文，可在工具栏调整天数。更早的论文可在**历史记录**中按日期、标题、作者和来源查找。展开周分组即可浏览该周的更新。忽略后可以恢复，不影响文献库和待归档方案。
+
+已入库的论文仍保留在监测列表中，可从卡片打开文献详情或重试下载缺失的 PDF。面板加载每页时读取最新入库状态。`state.json` 同目录的本地 SQLite 文件 `monitor-history.db` 保存监测记录、显示天数和忽略状态。首次打开时会导入现有快照中保留的更新。首次扫描的基线论文和旧版已清除的更新不会补记。
+
 ## 覆盖范围
 
 默认来源覆盖 **PMLR 出版的每一卷** —— 约 349 卷、4 万篇论文，包括无编号的再版系列（`r0`…`r16`）—— 而不只是最新几卷。`recentVolumes: -1` 是随附默认值；一个更小的数字独立地窗口化每个系列。
@@ -69,8 +75,8 @@
   name: '@deepseek-ai/dsh-paper-watch'
   config:
     intervalMinutes: 1440      # sweep interval, at least 60
-    indexLimit: 5000           # indexed papers retained for search
-    maxEvents: 400             # update records retained
+    indexLimit: 200000         # indexed papers retained for search
+    maxEvents: 400             # updates kept in the JSON snapshot
     initialDelaySeconds: 20    # first sweep after the Host starts
     sources:
       # Built-in proceedings layout: index page lists volumes, each volume's

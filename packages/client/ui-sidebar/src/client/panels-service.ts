@@ -64,6 +64,8 @@ export interface PanelEntry {
    * conversation, for panels meant to stay visible while chatting.
    */
   placement?: 'overlay' | 'dock'
+  /** Opt into a maximized dock that can fold to a rail without unmounting. */
+  dockToggle?: () => { collapse: string; expand: string }
 }
 
 /** One "More" menu row: opens a hidden panel or runs a standalone action. */

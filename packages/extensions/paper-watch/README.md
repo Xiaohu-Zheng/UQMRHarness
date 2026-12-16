@@ -10,6 +10,12 @@ A background sweep runs once a day (configurable). For each source it reads the 
 
 The first sweep of a source only records its baseline: without one, everything already published would be reported as new.
 
+## Reviewing updates
+
+The **Watch** tab shows the last 30 calendar days by detection time. Change the window in the toolbar. Older updates remain searchable in **History** by date, title, author, and source. Open a weekly group to review older items. Ignoring an update is reversible and does not remove its library entry or pending plan.
+
+Saved papers stay in the feed. Open the library record from the card or retry a missing PDF. The panel reads current library status when it loads a page. The local SQLite file `monitor-history.db` beside `state.json` stores update metadata, the window setting, and ignored flags. The first visit imports retained updates. Baseline papers and updates already discarded by earlier versions are not reconstructed.
+
 ## Coverage
 
 The default source covers **every volume PMLR publishes** — about 349 volumes and 40,000 papers, including the unnumbered reissue series (`r0`…`r16`) — not only the newest ones. `recentVolumes: -1` is the shipped default; a narrower number windows each series independently.
@@ -69,8 +75,8 @@ The plugin watches PMLR with no configuration. Sites can be managed two ways:
   name: '@deepseek-ai/dsh-paper-watch'
   config:
     intervalMinutes: 1440      # sweep interval, at least 60
-    indexLimit: 5000           # indexed papers retained for search
-    maxEvents: 400             # update records retained
+    indexLimit: 200000         # indexed papers retained for search
+    maxEvents: 400             # updates kept in the JSON snapshot
     initialDelaySeconds: 20    # first sweep after the Host starts
     sources:
       # Built-in proceedings layout: index page lists volumes, each volume's

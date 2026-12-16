@@ -39,6 +39,8 @@ export const DETAILS_MIN = 300
 export const DETAILS_MAX = 520
 /** Details width before any user drag. */
 export const DETAILS_DEFAULT = 360
+/** Fixed width for a folded dock's expand control. */
+export const DOCK_RAIL = 48
 /** Dock drag clamp floor. */
 export const DOCK_MIN = 320
 /** Dock drag clamp ceiling. */
@@ -73,7 +75,7 @@ export function computeColumns(viewport: number, sidebar: number, details: numbe
   // The sidebar is fixed at its preference (or the rail) — it never concedes.
   const s = sidebar === 0 ? SIDEBAR_COLLAPSED : clampWidth(sidebar, SIDEBAR_MIN, SIDEBAR_MAX)
   const d0 = details === 0 ? 0 : clampWidth(details, DETAILS_MIN, DETAILS_MAX)
-  const k0 = dock === 0 ? 0 : clampWidth(dock, DOCK_MIN, DOCK_MAX)
+  const k0 = dock === 0 || dock === DOCK_RAIL ? dock : clampWidth(dock, DOCK_MIN, DOCK_MAX)
 
   // Step 1: everything fits at preferred widths.
   if (s + d0 + k0 + CENTER_MIN <= viewport) return { sidebar: s, center: viewport - s - d0 - k0, details: d0, dock: k0 }

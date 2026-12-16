@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   CENTER_MIN, clampWidth, computeColumns,
-  DETAILS_DEFAULT, DETAILS_MIN, DOCK_DEFAULT, DOCK_MAX, DOCK_MIN,
+  DETAILS_DEFAULT, DETAILS_MIN, DOCK_DEFAULT, DOCK_MAX, DOCK_MIN, DOCK_RAIL,
   SIDEBAR_COLLAPSED, SIDEBAR_DEFAULT, SIDEBAR_MIN,
 } from '@deepseek-ai/dsh-client-ui-layout/src/client/columns.ts'
 
@@ -18,6 +18,12 @@ describe('clampWidth', () => {
 })
 
 describe('computeColumns', () => {
+  it('fits a maximized dock to the viewport and leaves a fixed rail when folded', () => {
+    expect(computeColumns(1920, SIDEBAR_DEFAULT, 0, DOCK_MAX).dock).toBe(DOCK_MAX)
+    expect(computeColumns(1600, SIDEBAR_DEFAULT, 0, DOCK_MAX).dock).toBe(1600 - SIDEBAR_DEFAULT - CENTER_MIN)
+    expect(computeColumns(1600, SIDEBAR_DEFAULT, 0, DOCK_RAIL).dock).toBe(DOCK_RAIL)
+  })
+
   it('step 1: everything fits at preferred widths', () => {
     const cols = computeColumns(1920, open(SIDEBAR_DEFAULT), open(DETAILS_DEFAULT), open(DOCK_DEFAULT))
     expect(cols).toEqual({ sidebar: 280, center: 1920 - 280 - 360 - 440, details: 360, dock: 440 })

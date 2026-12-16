@@ -70,6 +70,7 @@ const indexPathLabel = (file) => indexPath(file)
 import {
   clearUserSources, loadUserSources, rawSources, saveUserSources, validateSources,
 } from './lib/user-sources.js'
+import { historyPaper, libraryStatuses, readHistory, recordEvents, updateHistory } from './lib/history.js'
 import { sweep, backfillAbstracts } from './lib/watch.js'
 
 /** Routes owned by this plugin. */
@@ -163,6 +164,7 @@ function publicState(state, settings, options = {}) {
     scan: options.scan ?? null,
     sources: configured,
     indexedPapers: Number.isFinite(options.indexedPapers) ? options.indexedPapers : 0,
+    historyAvailable: true,
     totalUpdates: state.events.length,
     newPapers: state.events.filter((event) => event.kind === 'paper').length,
     events: state.events.slice(0, limit),
@@ -445,7 +447,8 @@ export function apply(ctx, config) {
       const byUrl = Object.values(index.papers).find((paper) => paper.url === key)
       if (byUrl !== undefined) return toAnalysisShape(byUrl)
     }
-    return null
+    const archived = historyPaper(file, key) ?? (eventMatch && historyPaper(file, paperKey(eventMatch[1], eventMatch[2])))
+    return archived ? toAnalysisShape(archived) : null
   }
 
   // Model tools: the update watch, and keyword search over the index.
@@ -868,6 +871,29 @@ export function apply(ctx, config) {
         sendJson(res, 502, { error: String(error instanceof Error ? error.message : error) })
       }
     }
+
+    registerRoute('exact', '/paper-watch/history', async (req, res) => {
+      try {
+        const library = lookup('paperLibrary')
+        if (req.method === 'GET') {
+          const { state } = await loadState(file)
+          recordEvents(file, state.events, true)
+          const params = new URL(req.url, 'http://localhost').searchParams
+          return sendJson(res, 200, await readHistory(file, params, library))
+        }
+        if (req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' })
+        const { value, error } = await readJsonBody(req)
+        if (error) return sendJson(res, 400, { error })
+        if (Array.isArray(value?.lookup) && value.lookup.every(item => typeof item?.key === 'string')) {
+          return sendJson(res, 200, { statuses: await libraryStatuses(value.lookup, library) })
+        }
+        if (!updateHistory(file, value)) return sendJson(res, 400, { error: 'invalid-history-change' })
+        broadcast({ kind: 'history' })
+        sendJson(res, 200, { ok: true })
+      } catch (error) {
+        sendJson(res, 500, { error: String(error?.message ?? error) })
+      }
+    }, 'paper-watch: monitor history')
 
     // Resolve stored records only. No caller-supplied URL is fetched. The
     // pending snapshot can outlive its index entry or its original source.

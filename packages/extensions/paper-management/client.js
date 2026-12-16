@@ -33,6 +33,7 @@ window.__ModuleLoader__.load({
 
     /** Copy for the two shipped languages; the locale service falls back to English. */
     const zh = {
+      'dock.collapse': '收起侧栏', 'dock.expand': '展开侧栏',
       'plan.make': '制定方案',
       'plan.view': '查看方案',
       'plan.approve': '审定通过',
@@ -174,6 +175,7 @@ window.__ModuleLoader__.load({
 
     /** English copy for the same keys. */
     const en = {
+      'dock.collapse': 'Collapse panel', 'dock.expand': 'Expand panel',
       'plan.make': 'Draft plan',
       'plan.view': 'View plan',
       'plan.approve': 'Approve',
@@ -1798,6 +1800,22 @@ window.__ModuleLoader__.load({
         setView({ name: 'detail', doc })
       }, [rememberList])
 
+      // Consume the watch panel's one-shot selection after the dock switches.
+      const watchPaper = React.useRef(null)
+      React.useEffect(() => {
+        const id = watchPaper.current ?? window.sessionStorage?.getItem('uqmr.openLibraryPaper')
+        if (!id) return
+        watchPaper.current = id
+        window.sessionStorage.removeItem('uqmr.openLibraryPaper')
+        let active = true
+        requestJson(routeUrl('paper/' + encodeURIComponent(id))).then(({ paper }) => {
+          if (active) openDetail(paper)
+        }).catch(error => {
+          if (active) setNotice({ tone: 'error', text: String(error.message) })
+        })
+        return () => { active = false }
+      }, [])
+
       /** Open the edit form straight from a library card or the detail view. */
       const openDocEdit = React.useCallback((doc) => {
         rememberList()
@@ -2167,6 +2185,7 @@ window.__ModuleLoader__.load({
           label: () => t('type.title'),
           icon: () => h(NavGlyph),
           placement: 'dock',
+          dockToggle: () => ({ collapse: t('dock.collapse'), expand: t('dock.expand') }),
           content: () => h(Body, { t, sessions: ctx.sessions }),
         }), 'paper-management: dock panel')
       },
