@@ -33,6 +33,25 @@ window.__ModuleLoader__.load({
 
     /** Copy for the two shipped languages; the locale service falls back to English. */
     const zh = {
+      'plan.make': '制定方案',
+      'plan.view': '查看方案',
+      'plan.approve': '审定通过',
+      'plan.run': '发送执行',
+      'plan.close': '收起方案',
+      'plan.missing': '尚无方案，请先制定方案，待智能体写入后再查看。',
+      'plan.changed': '方案或工作区已变化，请重新查看并审定。',
+      'plan.review': '请先阅读下方方案，确认后再点“审定通过”。',
+      'plan.approved': '已审定。点击“发送执行”后才会开始执行。',
+      'plan.sent': '任务已发送到当前会话。',
+      'plan.workspace': '请先打开工作区中的会话。',
+      'plan.error': '操作失败，请检查工作区或稍后重试。',
+      'plan.noPdf': '未找到可用的 PDF。请在论文详情中上传文件或补充链接。',
+      'plan.remote': '本地 PDF 不可用，可打开在线链接或在详情中上传。',
+      'plan.fallback': '打开原文',
+      'plan.local': '如有本地 PDF，请优先读取。没有本地文件或无法读取时再尝试备用链接，仍不可用请提示我上传文件，切勿推测论文内容。',
+      'plan.lead': '请先通读论文 PDF，分析算法、数据集和实验设置，再把复现与归档方案写入当前工作区下指定的 Markdown 文件（必要时创建目录）。包括复现步骤、数据获取或模拟方法、结果对比标准、目标归档分类和交付文件。只制定方案，等待我审定后再执行。',
+      'plan.execute': '请按已审定的方案依次执行算法复现验证、标准化开发、版权头更新、代码审查和归档。按顺序使用以下技能。',
+      'plan.loading': '处理中…',
       'type.title': '论文管理',
       'status.loading': '正在读取文献库…',
       'status.error': '读取失败',
@@ -147,6 +166,25 @@ window.__ModuleLoader__.load({
 
     /** English copy for the same keys. */
     const en = {
+      'plan.make': 'Draft plan',
+      'plan.view': 'View plan',
+      'plan.approve': 'Approve',
+      'plan.run': 'Send for execution',
+      'plan.close': 'Hide plan',
+      'plan.missing': 'No plan yet. Draft one and check again after the assistant saves it.',
+      'plan.changed': 'The plan or workspace changed. Review the current version again.',
+      'plan.review': 'Read the plan below before clicking Approve again.',
+      'plan.approved': 'Approved. Click Send for execution to start.',
+      'plan.sent': 'Sent to the current conversation.',
+      'plan.workspace': 'Open a conversation in a workspace first.',
+      'plan.error': 'Check the workspace or try again later.',
+      'plan.noPdf': 'No PDF available. Open paper details to upload a file or add a link.',
+      'plan.remote': 'No local PDF. Open an online link or upload a copy in paper details.',
+      'plan.fallback': 'Open original',
+      'plan.local': 'Read the local PDF first when available. Use the fallback links only if needed. Ask for an upload if unavailable. Do not infer the contents.',
+      'plan.lead': 'Read the full PDF and analyse the algorithm, datasets and experiments. Write the reproduction and archive plan to the specified workspace Markdown file. Create its directory if needed. Include steps, data acquisition or simulation, comparison criteria, target category and deliverables. Wait for approval before executing.',
+      'plan.execute': 'Follow the approved plan to reproduce and verify the algorithm, develop the implementation, update headers, review and archive. Use these skills in order.',
+      'plan.loading': 'Working…',
       'type.title': 'Papers',
       'status.loading': 'Loading the library…',
       'status.error': 'Failed to load',
@@ -383,7 +421,17 @@ window.__ModuleLoader__.load({
 .pm-archive[data-state="archived"]::before { background: var(--dsw-alias-state-success-primary); }
 .pm-archive[data-state="pending"]::before { background: var(--dsw-alias-state-warn-primary); }
 .pm-pdf { font-size: 10px; font-weight: 600; color: var(--pm-accent); padding: 1px 5px; border: 1px solid var(--pm-edge); border-radius: 5px; }
-.pm-list-card { flex-direction: row; align-items: center; gap: 10px; padding: 12px 13px; }
+.pm-list-card { flex-flow: row wrap; align-items: center; gap: 7px 10px; padding: 12px 13px 7px; }
+.pm-paper-tools { width: 100%; min-width: 0; grid-column: 1 / -1; padding-top: 5px; border-top: 1px solid var(--pm-line); cursor: default; }
+.pm-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-inline: -5px; }
+.pm-tool-row .pm-link-btn { padding: 0 5px; gap: 4px; min-height: 27px; font-weight: 500; border-radius: 7px; }
+.pm-page .pm-tool-row svg { width: 14px; height: 14px; }
+.pm-tool-row [data-action="pdf"] svg { color: var(--dsw-alias-state-error-primary); }
+.pm-tool-row [data-action="run"] { color: var(--pm-accent); background: var(--pm-soft); }
+.pm-tool-status, .pm-plan { font-size: 12px; line-height: 1.6; color: var(--pm-muted); margin-block: 5px; overflow-wrap: anywhere; }
+.pm-tool-status a { margin-inline: 5px; color: var(--pm-accent); }
+.pm-plan { padding: 10px; border-radius: 9px; background: var(--pm-soft); color: var(--pm-ink); user-select: text; }
+.pm-plan pre { white-space: pre-wrap; max-height: 42vh; overflow: auto; font: inherit; }
 .pm-grid .pm-card, .pm-list-card { scroll-margin-top: 68px; }
 .pm-list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pm-list-title { -webkit-line-clamp: 2; }
@@ -583,6 +631,8 @@ window.__ModuleLoader__.load({
     /** The source and view glyphs share a 20px canvas. */
     function PaperIcon({ name }) {
       const paths = {
+        download: 'M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4',
+        chat: 'M2 3h16v11H9l-4 4v-4H2z',
         search: 'M15 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 4 4.5 4.5',
         grid: 'M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z',
         collapse: 'M12.5 5 7.5 10l5 5',
@@ -889,12 +939,93 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'pm-btn', disabled: pending, onClick: onCancel }, t('action.back'))))
     }
 
+    /** Shared actions for grid, list, tree and detail. Resolve the session on each click. */
+    function PaperActions({ t, doc, sessions }) {
+      const [plan, setPlan] = React.useState(null)
+      const [busy, setBusy] = React.useState('')
+      const [message, setMessage] = React.useState('')
+      const [links, setLinks] = React.useState([])
+      const request = (action, extra = {}) => requestJson(routeUrl('actions'), {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ action, id: doc.id, ...extra }),
+      })
+
+      const act = async (action) => {
+        if (busy) return
+        setBusy(action)
+        setMessage('')
+        setLinks([])
+        try {
+          if (action === 'pdf') {
+            const { local, remote, link } = await request('pdf')
+            const url = local ? routeUrl('pdf/' + encodeURIComponent(doc.id) + '?resolved=1') : remote
+            if (!local) setMessage(t(url ? 'plan.remote' : 'plan.noPdf'))
+            setLinks([...new Set([url, link].filter(Boolean))])
+            if (url) window.open(url, '_blank', 'noopener')
+            return
+          }
+          const snapshot = sessions?.list.getSnapshot()
+          const current = snapshot?.current
+          const cwd = snapshot?.byId?.[current]?.cwd
+          if (!cwd) return setMessage(t('plan.workspace'))
+          const execute = action === 'run'
+          const source = execute || action === 'make' ? await request('source') : null
+          const approving = action === 'approve' && !!plan?.revision
+          const latest = await request(approving ? 'approve' : 'plan', { cwd, revision: plan?.revision })
+          if (action === 'view' || action === 'approve') {
+            setPlan(latest)
+            if (!latest.revision) setMessage(t('plan.missing'))
+            else if (latest.approved) setMessage(t('plan.approved'))
+            else if (action === 'approve') setMessage(t('plan.review'))
+            return
+          }
+          if (execute && (!latest.approved || latest.revision !== plan?.revision)) {
+            setPlan(latest)
+            return setMessage(t('plan.changed'))
+          }
+          const active = sessions.list.getSnapshot()
+          if (active.current !== current || active.byId?.[current]?.cwd !== cwd) return setMessage(t('plan.changed'))
+          const conversation = sessions.scope(current)?.get('conversation')
+          if (!conversation) return setMessage(t('plan.workspace'))
+          const lines = [
+            t(execute ? 'plan.execute' : 'plan.lead'),
+            execute && 'algorithm-reproducibility-test → uqmlib-developer → uqmrlib-auto-header-docs → uqmlib-codereview → uqmlib-code-archiver',
+            latest.file, doc.title, doc.authors?.join(', '), doc.taxonomyRef, doc.direction, doc.codeLink,
+            t('plan.local'), source.local, source.remote, source.link, doc.abstract,
+          ]
+          await conversation.send([...new Set(lines.filter(Boolean))].join('\n'))
+          if (!execute) setPlan(null)
+          setMessage(t('plan.sent'))
+        } catch (error) {
+          if (error.status === 409) setPlan(null)
+          setMessage(t(error.status === 409 ? 'plan.changed' : 'plan.error'))
+        } finally {
+          setBusy('')
+        }
+      }
+      const button = (action, icon) => h('button', {
+        type: 'button', className: 'pm-link-btn', disabled: !!busy,
+        onClick: () => act(action), 'data-action': action,
+      }, icon && h(PaperIcon, { name: icon }), action === 'pdf' ? 'PDF' : t('plan.' + action))
+      return h('div', { className: 'pm-paper-tools', onClick: event => event.stopPropagation() },
+        h('div', { className: 'pm-tool-row' },
+          button('pdf', 'download'), button('make', 'chat'), button('view'),
+          plan?.approved ? button('run') : button('approve')),
+        busy || message || links.length ? h('div', { className: 'pm-tool-status', role: 'status' },
+          busy ? t('plan.loading') : message,
+          links.map((href, i) => h('a', { key: href, href, target: '_blank', rel: 'noopener noreferrer' },
+            i || !doc.pdfPath && href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
+        plan?.content ? h('div', { className: 'pm-plan' },
+          h('strong', null, plan.file), h('pre', null, plan.content),
+          h('button', { type: 'button', className: 'pm-link-btn', onClick: () => { setPlan(null); setMessage('') } }, t('plan.close'))) : null)
+    }
+
     /**
      * Grid cards separate provenance and archive status from the citation.
      * List cards condense these details for browsing alongside a category tree.
      * The title is the keyboard entry point for the clickable card.
      */
-    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [], dragProps }) {
+    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [], dragProps, tools }) {
       const labels = [...new Set([doc.direction, ...categoryNames].filter(Boolean))]
       const chips = labels.slice(0, 2).map((name) => h('span', { key: `label:${name}`, className: 'pm-chip', title: name }, name))
       if (labels.length > 2) chips.push(h('span', { key: 'more', className: 'pm-chip pm-chip-muted', title: labels.slice(2).join(' · ') }, `+${labels.length - 2}`))
@@ -917,7 +1048,7 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'pm-card pm-list-card', onClick: onOpen, ...dragProps },
           h('div', { className: 'pm-list-main' }, title, byline),
           chips.length > 0 ? h('div', { className: 'pm-list-side' }, chips) : null,
-          actions)
+          actions, tools)
       }
       return h('div', { className: 'pm-card', onClick: onOpen },
         h('div', { className: 'pm-card-top' },
@@ -928,14 +1059,14 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-card-foot' },
           h('span', { className: 'pm-archive', 'data-state': doc.archiveStatus }, archiveLabel),
           doc.pdfPath ? h('span', { className: 'pm-pdf' }, 'PDF') : null,
-          actions))
+          actions), tools)
     }
 
     /**
      * The library view: search and filters, the grid/list switch, the page
      * window, the add entry point, and the illustrated empty state.
      */
-    function LibraryView({ t, library, filters, setFilters, onAdd, onOpen, onEdit, onDelete, categoryNames }) {
+    function LibraryView({ t, toolsFor, library, filters, setFilters, onAdd, onOpen, onEdit, onDelete, categoryNames }) {
       const data = library.phase === 'ready' ? library.data : null
       const total = data?.total ?? 0
       const page = filters.page
@@ -992,7 +1123,7 @@ window.__ModuleLoader__.load({
                 ? emptyView
                 : h('div', { className: filters.mode === 'grid' ? 'pm-grid' : 'pm-stack' },
                   cards.map((doc) => h(PaperCard, {
-                    key: doc.id, t, doc, compact: filters.mode === 'list',
+                    key: doc.id, t, doc, tools: toolsFor(doc), compact: filters.mode === 'list',
                     categoryNames: categoryNames(doc),
                     onOpen: () => onOpen(doc),
                     onEdit: () => onEdit(doc),
@@ -1026,7 +1157,7 @@ window.__ModuleLoader__.load({
      * The PDF actions sit beside the edit ones: open streams the stored file
      * into a new tab, upload picks a local file and posts the raw bytes.
      */
-    function DetailView({ t, doc, busy, onEdit, onDelete, onBack, onOpenPdf, onUploadPdf, categoryNames }) {
+    function DetailView({ t, doc, busy, onEdit, onDelete, onBack, tools, onUploadPdf, categoryNames }) {
       const linkOf = (value) => /^https?:\/\//.test(value)
         ? h('a', { href: value, target: '_blank', rel: 'noreferrer' }, value)
         : value
@@ -1051,9 +1182,6 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-toolbar' },
           h('button', { type: 'button', className: 'pm-btn', onClick: onBack }, h(IconBack), t('action.back')),
           h('button', { type: 'button', className: 'pm-btn', onClick: onEdit }, h(IconEdit), t('action.edit')),
-          doc.pdfPath !== ''
-            ? h('button', { type: 'button', className: 'pm-btn', onClick: () => onOpenPdf(doc) }, h(IconBook), t('detail.openPdf'))
-            : null,
           h('label', { className: `pm-btn pm-upload${doc.pdfPath === '' ? ' pm-btn-primary' : ''}` },
             h(IconUpload), busy ? t('detail.uploading') : t('detail.uploadPdf'),
             h('input', {
@@ -1069,6 +1197,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-detail' },
           h('div', { className: 'pm-detail-title' }, doc.title),
           h('div', { className: 'pm-detail-chips' }, chips),
+          tools,
           h('div', { className: 'pm-detail-section' }, infoRows),
           categoryChips.length > 0
             ? h('div', { className: 'pm-detail-section' },
@@ -1214,7 +1343,7 @@ window.__ModuleLoader__.load({
      * search, the compact card list, and the pager.
      */
     function TreeBrowseView({
-      t, label, ready, papers, browse, onBrowse, busy, feedback,
+      t, toolsFor, label, ready, papers, browse, onBrowse, busy, feedback,
       collapsedIds, sideCollapsed, onToggleNode, onToggleSide,
       editor, onEditorDraft, onEditorSubmit, onEditorCancel,
       onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames, onMove,
@@ -1308,7 +1437,7 @@ window.__ModuleLoader__.load({
                       : t('tree.empty')))
                   : h('div', { className: 'pm-stack' },
                     cards.map((doc) => h(PaperCard, {
-                      key: doc.id, t, doc, compact: true, categoryNames: categoryNames(doc),
+                      key: doc.id, t, doc, tools: toolsFor(doc), compact: true, categoryNames: categoryNames(doc),
                       dragProps: dragProps(doc),
                       onOpen: () => onOpen(doc),
                       onEdit: () => onEdit(doc),
@@ -1375,7 +1504,10 @@ window.__ModuleLoader__.load({
      * The panel body: tab state, the data loads, the event stream, and the
      * mutation handlers every view shares.
      */
-    function Body({ t }) {
+    function Body({ t, sessions }) {
+      const toolsFor = doc => h(PaperActions, { key: doc.id, t, doc, sessions })
+      const panel = React.useRef(null)
+      const origin = React.useRef({ name: 'library' })
       const alive = React.useRef(true)
       const [view, setView] = React.useState({ name: 'library' })
       const [summary, setSummary] = React.useState({ phase: 'loading' })
@@ -1434,7 +1566,8 @@ window.__ModuleLoader__.load({
       }, [])
 
       // The tree tab under the current view; each tab keeps its own selection.
-      const activeTree = view.name === 'taxonomy' ? 'uqmr' : 'mine'
+      const activeTab = ['detail', 'edit'].includes(view.name) ? origin.current.name : view.name === 'add' ? 'library' : view.name
+      const activeTree = activeTab === 'taxonomy' ? 'uqmr' : 'mine'
       const browse = treeViews[activeTree]
       const setBrowse = React.useCallback((patch) => {
         setTreeViews((current) => ({ ...current, [activeTree]: { ...current[activeTree], ...patch } }))
@@ -1580,28 +1713,41 @@ window.__ModuleLoader__.load({
         return [category?.name ?? doc.taxonomyRef, ...names]
       }
 
+      const rememberList = React.useCallback(() => {
+        const scroll = ['.pm-body', '.pm-tree-list', '.pm-tree-results'].map(selector =>
+          [selector, panel.current?.querySelector(selector)?.scrollTop ?? 0])
+        origin.current = { name: view.name, scroll }
+      }, [view.name])
+
+      const returnToList = () => setView({ name: origin.current.name })
+      React.useEffect(() => {
+        if (view.name !== origin.current.name || !origin.current.scroll) return
+        for (const [selector, top] of origin.current.scroll) {
+          const node = panel.current?.querySelector(selector)
+          if (node) node.scrollTop = top
+        }
+        origin.current.scroll = null
+      }, [view.name])
+
       const openDetail = React.useCallback((doc) => {
+        rememberList()
         setNotice(null)
         setDupPrompt(null)
         setFormError(null)
         setView({ name: 'detail', doc })
-      }, [])
+      }, [rememberList])
 
       /** Open the edit form straight from a library card or the detail view. */
       const openDocEdit = React.useCallback((doc) => {
+        rememberList()
         setNotice(null)
         setDupPrompt(null)
         setFormError(null)
-        setView({ name: 'edit', doc })
-      }, [])
+        setView({ name: 'edit', doc, direct: true })
+      }, [rememberList])
 
       const openEdit = React.useCallback(() => {
         setView((current) => (current.name === 'detail' ? { name: 'edit', doc: current.doc } : current))
-      }, [])
-
-      /** Open the stored PDF in a new tab; the Host serves it with auth. */
-      const openPdf = React.useCallback((doc) => {
-        window.open(routeUrl(`pdf/${encodeURIComponent(doc.id)}`), '_blank', 'noopener')
       }, [])
 
       /** Upload one local PDF for a paper; the bytes stream to the Host. */
@@ -1690,7 +1836,7 @@ window.__ModuleLoader__.load({
         try {
           await requestJson(`${routeUrl('paper')}/${encodeURIComponent(doc.id)}`, { method: 'DELETE' })
           if (!alive.current) return
-          setView({ name: 'library' })
+          setView(current => current.name === 'detail' ? { name: origin.current.name } : current)
           refreshPapers()
         } catch (error) {
           if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
@@ -1857,16 +2003,15 @@ window.__ModuleLoader__.load({
         { id: 'taxonomy', label: t('tab.taxonomy'), icon: IconTree },
         { id: 'settings', label: t('tab.settings'), icon: IconSettings },
       ]
-      const activeTab = ['detail', 'edit', 'add'].includes(view.name) ? 'library' : view.name
 
-      return h('div', { className: 'pm-page' },
+      return h('div', { className: 'pm-page', ref: panel },
         h('div', { className: 'pm-head' },
           h('span', { className: 'pm-title' }, t('type.title')),
           h('div', { className: 'pm-tabs', role: 'tablist', 'aria-label': t('a11y.tabs') },
             tabs.map((tab) => h('button', {
               key: tab.id, type: 'button', className: 'pm-tab', role: 'tab',
               'aria-selected': activeTab === tab.id,
-              onClick: () => { setNotice(null); setDupPrompt(null); setFormError(null); setView({ name: tab.id }) },
+              onClick: () => { origin.current = { name: tab.id }; setNotice(null); setDupPrompt(null); setFormError(null); setView({ name: tab.id }) },
             }, h(tab.icon), tab.label,
             tab.id === 'library' && summary.phase === 'ready'
               ? h('span', { className: 'pm-tab-count' }, summary.data.paperCount)
@@ -1880,7 +2025,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-body', key: view.name },
           view.name === 'library'
             ? h(LibraryView, {
-              t, library, filters, setFilters, categoryNames: cardCategories,
+              t, toolsFor, library, filters, setFilters, categoryNames: cardCategories,
               onAdd: () => { setDupPrompt(null); setFormError(null); setView({ name: 'add' }) },
               onOpen: openDetail,
               onEdit: openDocEdit,
@@ -1889,14 +2034,13 @@ window.__ModuleLoader__.load({
             : view.name === 'detail'
               ? h(DetailView, {
                 t, doc: view.doc, busy, categoryNames, onEdit: openEdit, onDelete: () => removePaper(view.doc),
-                onBack: () => setView({ name: 'library' }),
-                onOpenPdf: openPdf, onUploadPdf: uploadPdf,
+                onBack: returnToList, tools: toolsFor(view.doc), onUploadPdf: uploadPdf,
               })
               : view.name === 'edit'
                 ? h(PaperForm, {
                   t, dictNames, taxonomy, treeNodes, initial: view.doc, pending: busy, error: formError,
                   onSubmit: submitEdit,
-                  onCancel: () => setView({ name: 'detail', doc: view.doc }),
+                  onCancel: view.direct ? returnToList : () => setView({ name: 'detail', doc: view.doc }),
                 })
                 : view.name === 'add'
                   ? h('div', null,
@@ -1922,7 +2066,7 @@ window.__ModuleLoader__.load({
                     }))
                   : view.name === 'dicts' || view.name === 'taxonomy'
                     ? h(TreeBrowseView, {
-                      t, busy, categoryNames: cardCategories,
+                      t, toolsFor, busy, categoryNames: cardCategories,
                       label: t(view.name === 'dicts' ? 'tab.dicts' : 'tab.taxonomy'),
                       ready: trees.phase === 'ready' ? trees.data[activeTree] : null,
                       papers: treePapers, browse, onBrowse: setBrowse,
@@ -1950,7 +2094,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['locale', 'panels'],
+      inject: ['locale', 'panels', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'paper-management: dictionaries')
         const t = ctx.locale.bind(NS)
@@ -1963,7 +2107,7 @@ window.__ModuleLoader__.load({
           label: () => t('type.title'),
           icon: () => h(NavGlyph),
           placement: 'dock',
-          content: () => h(Body, { t }),
+          content: () => h(Body, { t, sessions: ctx.sessions }),
         }), 'paper-management: dock panel')
       },
     }

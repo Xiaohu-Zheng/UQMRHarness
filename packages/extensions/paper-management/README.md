@@ -6,7 +6,7 @@ A personal paper library: every paper is one JSON record in the `paper_managemen
 
 ## The library record
 
-One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `codeLink`, `direction`, `taxonomyRef`, `categoryIds`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
+One paper is one document under `paper:<id>` in the domain's `papers` table: `id` (`pm_<base36 time>_<hex>`, sorts by creation), `title`, `link`, `pdfPath` (relative to the PDF root), `pdfUrl`, `planFile`, `planApproval`, `codeLink`, `direction`, `taxonomyRef`, `categoryIds`, `abstract`, `keywords`, `authors`, `publicationDate`, `createdAt`/`updatedAt`, `source` (`manual`, `monitor`, `search`, or `pending` — where it entered), `sourceRef` (the stable origin reference, e.g. the monitor item key), `archiveStatus` (`none`, `pending`, `archived`), and `notes`. Zod schemas in `src/spec.js` validate every record at the durable boundary — on domain open and on every write.
 
 The domain's second table, `dicts`, holds the A-track dictionary under `dict:<kind>:<name>`, with `kind` `direction`. Writing a paper with a `direction` adds the matching dictionary entry automatically. The third table, `categories`, holds the two category trees under `category:<id>`.
 
@@ -35,12 +35,16 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 
 ## PDF files
 
+When you add a paper from Paper Watch, the library saves the record first. It then tries to download the PDF into the current root as `<paperId>.pdf`. A failed download leaves the record and links intact. Click **PDF** to check the current and previous roots, retry the download and access the online source if needed. You can also upload a copy in paper details. The `paper_library` tool’s `get` action reports the verified absolute path when available and includes fallback links.
+
 - **Upload** — `POST /paper-management/pdf?paper=<id>` carries the raw bytes (content-type `application/pdf`, at most 64 MiB). The file is written to the PDF root in effect as `<paperId>.pdf` before the record changes, so a failed write leaves the library untouched.
 - **Open** — `GET /paper-management/pdf/<id>` streams the stored file back as `application/pdf`; the panel opens it in a new tab. A paper without a PDF, and a recorded file missing from disk, answer a 404 with a reason — never a silent fallback. A stored `pdfPath` that escapes the root is refused.
 - **Root** — the PDF root resolves in three steps: the user override the panel settings write to `<UQMR_HOME>/plugin-data/uqmr-paper-management/settings.json` (effective on the next read, no restart), then the plugin `Config.pdfRoot` row, then the default under plugin-data. **Reset** deletes the override.
 - **Migration** — changing the root records the previous root; `POST /paper-management/settings/migrate-pdfs` copies every still-referenced file from there into the root now in effect. The copy is additive and repeatable: old files stay where they are, and a second run only fills what is still missing. The result reports `moved`, `skipped`, and `missing`.
 
 ## Where to use it
+
+Each card and detail page offers **PDF**, **Draft plan**, **View plan** and **Approve**. Returning from details restores the original tab, category, search, page and scroll positions. Drafting sends a task to the current conversation with the local PDF path when available. The plan lives under `ArchReproPlan/` in the current workspace. Papers added from the archive queue reuse its plan file. Read the plan before approving it. Library approval applies to the reviewed revision in this workspace. Click **Send for execution** separately to start the task.
 
 - **Papers** opens in the right sidebar. The plugin’s event stream refreshes the active tab when another client, including Paper watch or the `paper_library` tool, changes the library, categories, or settings.
   - **Library** lets you search titles, abstracts, authors, and keywords, filter by source, and switch between a grid and a compact list with 30 papers per page. Each grid card shows the source, title, authors when available, and archive status. The grid switches to one column in a narrow sidebar.

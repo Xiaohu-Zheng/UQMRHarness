@@ -10,7 +10,10 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import https from 'node:https'
+import { Readable } from 'node:stream'
+import { pdfCandidates, webUrl } from '../src/pdf.js'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { Context } from '@deepseek-ai/cordis'
@@ -322,6 +325,83 @@ try {
   await h.service.updatePaper(pdfPaper.paper.id, { pdfPath: pdfName })
   await rm(path.join(path.resolve(nextRoot), pdfName))
   assert.equal((await h.web.dispatch('GET', `/paper-management/pdf/${pdfPaper.paper.id}`)).json.error, 'pdf-file-missing')
+
+  // A missing current copy falls back to the previous root without another download.
+  const action = data => h.web.dispatch('POST', '/paper-management/actions', data)
+  const previous = await action({ action: 'pdf', id: pdfPaper.paper.id })
+  assert.equal(previous.json.local, path.join(defaultRoot, pdfName))
+  assert.ok((await h.web.dispatch('GET', '/paper-management/pdf/' + pdfPaper.paper.id + '?resolved=1')).bytes.equals(pdfBytes))
+
+  // Exercise the downloader, real file store, tool and routes without depending on a publisher.
+  for (const url of ['http://127.1', 'http://[::1]', 'http://169.254.169.254/', 'file:///test', 'https://a:b@host/']) {
+    assert.equal(webUrl(url), '')
+  }
+  assert.deepEqual(pdfCandidates({ link: 'https://proceedings.mlr.press/v306/qiao26a.html' }),
+    ['https://proceedings.mlr.press/v306/qiao26a/qiao26a.pdf',
+      'https://cdn.jsdelivr.net/gh/mlresearch/v306@main/assets/qiao26a/qiao26a.pdf'])
+  const get = https.get
+  const calls = []
+  const valid = Buffer.from('%PDF-1.7\nTest\n%%EOF\n')
+  let response = valid
+  const url = 'https://example.org/paper.pdf'
+  const input = { title: 'From Watch', source: 'monitor', sourceRef: 'watch:sample', link: 'https://example.org/paper' }
+  const options = { cachePdf: true, pdfUrl: url, planFile: 'Shared plan.md' }
+  https.get = (target, opts, respond) => {
+    calls.push(target)
+    assert.equal(opts.agent, false)
+    const stream = Readable.from([response])
+    stream.statusCode = response.length ? 200 : 302
+    stream.headers = response.length ? {} : { location: 'https://127.0.0.1/private' }
+    respond(stream)
+    return Object.assign(new EventEmitter(), { setTimeout() {} })
+  }
+  try {
+    const saved = await h.service.addPaper(input, options)
+    const id = saved.paper.id
+    assert.equal(saved.pdfStatus, 'saved')
+    const local = path.join(nextRoot, id + '.pdf')
+    assert.ok(existsSync(local))
+    assert.ok((await tool.execute({ action: 'get', id })).includes(local))
+    assert.equal((await action({ action: 'source', sourceRef: input.sourceRef })).json.local, local)
+    assert.equal((await action({ action: 'pdf', id })).json.local, local)
+    assert.equal((await h.service.addPaper(input, options)).status, 'duplicated')
+    assert.deepEqual(calls, [url])
+    const forced = await h.service.addPaper(input, { ...options, force: true })
+    assert.equal(forced.pdfStatus, 'saved')
+    assert.notEqual(saved.paper.pdfPath, forced.paper.pdfPath)
+    await rm(local)
+    response = Buffer.from('<html>Not a PDF</html>')
+    const missing = await action({ action: 'pdf', id })
+    assert.equal(missing.json.local, null)
+    assert.equal(missing.json.remote, url)
+    assert.equal(missing.json.link, input.link)
+    assert.equal(existsSync(local), false)
+    response = Buffer.alloc(0)
+    const failed = await h.service.addPaper({ title: 'Bad redirect' }, options)
+    assert.equal(failed.status, 'added')
+    assert.equal(failed.pdfStatus, 'unavailable')
+    assert.equal(failed.paper.pdfPath, '')
+    assert.ok(calls.every(target => target === url))
+    response = valid
+    assert.equal((await action({ action: 'pdf', id })).json.local, local)
+    const planRequest = { action: 'plan', id, cwd: h.root }
+    const empty = await action(planRequest)
+    assert.equal(empty.json.file, 'ArchReproPlan/Shared plan.md')
+    assert.equal(empty.json.approved, false)
+    const plan = path.join(h.root, empty.json.file)
+    await mkdir(path.dirname(plan), { recursive: true })
+    await writeFile(plan, 'Review me')
+    const review = await action(planRequest)
+    assert.equal(review.json.content, 'Review me')
+    const approve = { ...planRequest, action: 'approve', revision: review.json.revision }
+    assert.equal((await action(approve)).json.approved, true)
+    assert.equal((await action(planRequest)).json.approved, true)
+    await writeFile(plan, 'Edited')
+    assert.equal((await action(approve)).status, 409)
+    assert.equal((await action(planRequest)).json.approved, false)
+  } finally {
+    https.get = get
+  }
 
   // Settings and taxonomy routes.
   assert.equal((await h.web.dispatch('POST', '/paper-management/settings', { pdfRoot: 'F:/X' })).json.pdfRootSource, 'user')

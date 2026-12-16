@@ -126,12 +126,15 @@ ctx.get = (name) => (name === 'paperLibrary'
   : undefined)
 {
   stubResult = { status: 'added', paper: { id: 'pm-1', title: 'Some paper' } }
-  const added = await dispatch('POST', JSON.stringify({ paper: { title: 'Some paper', abstract: 'Text' } }))
+  const added = await dispatch('POST', JSON.stringify({ pdfUrl: 'https://example.org/test.pdf', paper: { title: 'Some paper', abstract: 'Text' } }))
   if (added.statusCode !== 200) throw new Error(`an added paper must be 200, got ${added.statusCode}`)
   const body = JSON.parse(added.body)
   if (body.status !== 'added' || body.paper.id !== 'pm-1') throw new Error(`an added paper lost its payload (${added.body})`)
   if (calls[0].input.title !== 'Some paper' || calls[0].input.abstract !== 'Text') {
     throw new Error('the bridge lost the paper fields on the way to the service')
+  }
+  if (!calls[0].options.cachePdf || calls[0].options.pdfUrl !== 'https://example.org/test.pdf') {
+    throw new Error('the bridge did not request PDF caching')
   }
   if (calls[0].options.force !== false) throw new Error('a plain save must not force')
   console.log('with the library plugin: an added paper passes through with its fields')

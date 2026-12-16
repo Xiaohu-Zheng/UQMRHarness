@@ -181,13 +181,23 @@ const assertClasses = (found, label, expected) => {
   }
 }
 
+// Cards and details share the same actions regardless of their origin.
+for (const name of ['library', 'dicts', 'taxonomy', 'detail']) {
+  const result = renderView({
+    view: { name, doc: paper() }, trees: treesReady,
+    treePapers: { phase: 'ready', data: { total: 1, papers: [paper()] } },
+  })
+  assert.deepEqual(result.elements.map(el => el.props?.['data-action']).filter(Boolean),
+    ['pdf', 'make', 'view', 'approve'], name)
+}
+
 // Grid cards lead with chips and close with the archive footer and actions.
 found = renderView({ view: { name: 'library' } })
 assertClasses(found, 'grid', ['pm-spacer', 'pm-grid', 'pm-card', 'pm-card-chips', 'pm-card-title', 'pm-card-meta', 'pm-card-foot', 'pm-card-foot-actions', 'pm-icon-btn'])
 
 // List mode renders compact one-row cards.
 found = renderView({ view: { name: 'library' }, filters: { q: '', source: '', page: 0, mode: 'list' } })
-assertClasses(found, 'list', ['pm-stack', 'pm-list-card', 'pm-list-main', 'pm-list-side'])
+assertClasses(found, 'list', ['pm-stack', 'pm-list-card', 'pm-list-main', 'pm-list-side', 'pm-paper-tools'])
 
 // The empty library shows the icon, its title, the guide text, and the add CTA.
 found = renderView({ view: { name: 'library' }, library: { phase: 'ready', data: { total: 0, papers: [] } } })
@@ -312,7 +322,16 @@ class EventSource {
   close() {}
 }
 const pending = []
+const calls = []
 const fetch = async (url, init) => {
+  if (url === 'paper-management/actions') {
+    const body = JSON.parse(init.body)
+    calls.push(body)
+    const value = body.action === 'source'
+      ? { local: '/library/p1.pdf', link: 'https://example.org' }
+      : { file: 'ArchReproPlan/p1.md', content: 'Plan', revision: 'v1' }
+    return { ok: true, json: async () => value }
+  }
   if (url.startsWith('paper-management/tree?')) {
     return new Promise(resolve => pending.push({
       tree: new URLSearchParams(url.split('?')[1]).get('which'),
@@ -342,6 +361,26 @@ finishInitial(2)
 await setImmediate()
 assert.deepEqual(updates, [{ phase: 'ready', data: { mine: { mounted: 0 }, uqmr: { mounted: 0 } } }])
 for (const dispose of disposers) dispose?.()
+
+// Sending a draft includes both the verified file and fallback. Approve
+// without a preview must only read the plan, never authorise execution.
+React.useEffect = () => {}
+const sends = []
+context.sessions = {
+  list: { getSnapshot: () => ({ current: 'chat', byId: { chat: { cwd: '/work' } } }) },
+  scope: () => ({ get: () => ({ send: text => sends.push(text) }) }),
+}
+const controls = renderView({ view: { name: 'library' } })
+const clickAction = action => controls.elements.find(el => el.props['data-action'] === action).props.onClick()
+await clickAction('make')
+assert.equal(sends.length, 1)
+for (const expected of ['/library/p1.pdf', 'https://example.org', 'ArchReproPlan/p1.md']) {
+  assert.ok(sends[0].includes(expected))
+}
+await clickAction('approve')
+assert.deepEqual(calls.map(call => call.action), ['source', 'plan', 'plan'])
+assert.equal(calls[2].cwd, '/work')
+assert.equal(sends.length, 1)
 
 // Disposal runs cleanly.
 for (const dispose of cleanups) dispose?.()

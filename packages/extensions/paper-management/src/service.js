@@ -12,6 +12,9 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { downloadPdf, pdfCandidates, webUrl } from './pdf.js'
+import { readLibraryPlan } from './plan.js'
 import { Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { CATEGORIES, DIRECTIONS } from '@deepseek-ai/dsh-paper-taxonomy'
@@ -289,7 +292,7 @@ export class PaperLibraryService extends Service {
    * @returns `{ status: 'added', paper }`, `{ status: 'duplicated', field, existing }`,
    *   or `{ error }` for malformed input.
    */
-  async addPaper(input, { force = false } = {}) {
+  async addPaper(input, { force = false, pdfUrl, planFile = '', cachePdf = false } = {}) {
     const cleaned = cleanPaperInput(input)
     if (cleaned.error !== undefined) return cleaned
     const now = Date.now()
@@ -303,7 +306,9 @@ export class PaperLibraryService extends Service {
       source: 'manual', sourceRef: '', archiveStatus: 'none', notes: '',
       categoryIds: [],
       ...cleaned.value,
+      pdfUrl: webUrl(pdfUrl), planFile, planApproval: '',
     }
+    if (cachePdf) doc.pdfPath = ''
     // Explicit attachments win; otherwise the A/B-track fields seed the
     // initial ones by name (the watch/save path), unmatched fields attach
     // nothing and the paper shows as uncategorized.
@@ -317,6 +322,11 @@ export class PaperLibraryService extends Service {
     dictAdded = (await this.ensureDict('direction', doc.direction)) || dictAdded
     this.broadcast({ kind: 'papers' })
     if (dictAdded) this.broadcast({ kind: 'dicts' })
+    if (cachePdf) {
+      // The library commit must survive a broken URL, timeout or unwritable root.
+      const local = await this.ensurePdf(doc).catch(() => null)
+      return { status: 'added', paper: this.getPaper(doc.id) ?? doc, pdfStatus: local ? 'saved' : 'unavailable' }
+    }
     return { status: 'added', paper: doc }
   }
 
@@ -569,7 +579,7 @@ export class PaperLibraryService extends Service {
    * @param bytes - the PDF bytes.
    * @returns `{ status: 'saved', paper }`, `{ status: 'not-found' }`, or `{ error }`.
    */
-  async savePdf(paperId, bytes) {
+  async savePdf(paperId, bytes, { automatic = false } = {}) {
     const doc = this.getPaper(paperId)
     if (doc === undefined) return { status: 'not-found' }
     if (!Buffer.isBuffer(bytes) || bytes.length === 0) return { error: 'pdf-body-required' }
@@ -579,10 +589,84 @@ export class PaperLibraryService extends Service {
     const target = pdfFilePath(root, name)
     if (target === null) return { error: 'pdf-path-invalid' }
     await fs.mkdir(path.dirname(target), { recursive: true })
-    await fs.writeFile(target, bytes)
-    const updated = await this.updatePaper(doc.id, { pdfPath: name })
-    if (updated.status !== 'updated') return { error: `pdf-record-update-failed: ${updated.status}` }
-    return { status: 'saved', paper: updated.paper }
+    // Publish complete files only. An in-flight download must never replace
+    // a user's upload. Linking the temporary file fails if the target exists.
+    const temporary = target + '.' + randomUUID() + '.tmp'
+    try {
+      await fs.writeFile(temporary, bytes, { flag: 'wx' })
+      if (automatic) {
+        try {
+          await fs.link(temporary, target)
+        } catch (error) {
+          if (!['ENOSYS', 'ENOTSUP', 'EPERM'].includes(error.code)) throw error
+          await fs.copyFile(temporary, target, fs.constants.COPYFILE_EXCL)
+        }
+      } else {
+        await fs.rename(temporary, target)
+      }
+    } finally {
+      await fs.unlink(temporary).catch(() => {})
+    }
+    const current = this.getPaper(doc.id)
+    if (!current) return { status: 'not-found' }
+    const paper = { ...current, pdfPath: name, updatedAt: Date.now() }
+    await this.requirePapers().put(paperKey(doc.id), paper)
+    this.broadcast({ kind: 'papers' })
+    return { status: 'saved', paper }
+  }
+
+  /** Resolve only a managed PDF. Check both roots before reaching the network. */
+  async localPdf(doc) {
+    if (!doc.pdfPath || doc.pdfPath !== pdfFileName(doc.id)) return null
+    const { pdfRoot, previousPdfRoot } = await this.settings()
+    for (const root of [pdfRoot, previousPdfRoot]) {
+      if (!root) continue
+      const file = pdfFilePath(root, doc.pdfPath)
+      if (!file) continue
+      try {
+        const stat = await fs.lstat(file)
+        if (!stat.isFile() || stat.size > this.pdfMaxBytes) continue
+        const handle = await fs.open(file, 'r')
+        try {
+          const header = Buffer.alloc(5)
+          await handle.read(header)
+          if (header.toString() === '%PDF-') return file
+        } finally {
+          await handle.close()
+        }
+      } catch { /* missing or unreadable: try the previous root */ }
+    }
+    return null
+  }
+
+  downloads = new Map()
+
+  async ensurePdf(doc) {
+    const local = await this.localPdf(doc)
+    if (local) return local
+    if (this.downloads.has(doc.id)) return this.downloads.get(doc.id)
+    const task = this.cacheRemotePdf(doc).finally(() => this.downloads.delete(doc.id))
+    this.downloads.set(doc.id, task)
+    return task
+  }
+
+  async cacheRemotePdf(doc) {
+    const deadline = AbortSignal.timeout(120000)
+    for (const url of pdfCandidates(doc)) {
+      if (deadline.aborted) break
+      let bytes
+      try {
+        bytes = await downloadPdf(url, this.pdfMaxBytes, deadline)
+      } catch {
+        continue
+      }
+      try {
+        await this.savePdf(doc.id, bytes, { automatic: true })
+      } catch { /* a concurrent upload may have won, or the root is read-only */ }
+      const current = this.getPaper(doc.id)
+      return current ? this.localPdf(current) : null
+    }
+    return null
   }
 
   /**
@@ -593,13 +677,13 @@ export class PaperLibraryService extends Service {
    * @returns `{ status: 'found', bytes }`, `{ status: 'no-pdf' }`,
    *   `{ status: 'missing', path }`, or `{ error }`.
    */
-  async readPdf(paperId) {
+  async readPdf(paperId, resolved = false) {
     const doc = this.getPaper(paperId)
     if (doc === undefined) return { status: 'not-found' }
     if (typeof doc.pdfPath !== 'string' || doc.pdfPath === '') return { status: 'no-pdf' }
     const { settings } = await this.loadSettings()
     const root = resolvePdfRoot(this.pdfRootConfigured, settings).root
-    const target = pdfFilePath(root, doc.pdfPath)
+    const target = resolved ? await this.localPdf(doc) : pdfFilePath(root, doc.pdfPath)
     if (target === null) return { error: 'pdf-path-invalid' }
     try {
       return { status: 'found', bytes: await fs.readFile(target) }
@@ -1156,7 +1240,8 @@ export class PaperLibraryService extends Service {
         description: 'Manage the personal paper library: list, search, add, remove papers, edit notes, '
           + 'and show the UQMRLab category taxonomy. Adding a paper that already exists (same source '
           + 'reference or same title) reports the stored copy instead of writing a duplicate; '
-          + 'pass force=true to add it anyway.',
+          + 'pass force=true to add it anyway. Before looking online for a paper, search the library, '
+          + 'then use get to find its verified local PDF path. Prefer that file when available.',
         parameters: {
           type: 'object',
           properties: {
@@ -1225,7 +1310,7 @@ export class PaperLibraryService extends Service {
     if (action === 'get') {
       if (id === '') return '请提供 id。'
       const doc = this.getPaper(id)
-      return doc === undefined ? `没有找到论文 ${id}。` : this.renderPaperDetail(doc)
+      return doc === undefined ? `没有找到论文 ${id}。` : this.renderPaperDetail(doc, await this.localPdf(doc).catch(() => null))
     }
 
     if (action === 'add') {
@@ -1275,7 +1360,7 @@ export class PaperLibraryService extends Service {
    * @param doc - stored paper.
    * @returns a Markdown block.
    */
-  renderPaperDetail(doc) {
+  renderPaperDetail(doc, local) {
     const lines = [`- [${doc.id}] ${doc.title}`]
     if (doc.authors.length > 0) lines.push(`  作者：${doc.authors.join('、')}`)
     if (doc.link !== '') lines.push(`  链接：${doc.link}`)
@@ -1285,7 +1370,9 @@ export class PaperLibraryService extends Service {
     if (doc.publicationDate !== '') lines.push(`  发表：${doc.publicationDate}`)
     if (doc.keywords.length > 0) lines.push(`  关键词：${doc.keywords.join('、')}`)
     lines.push(`  来源：${doc.source}${doc.sourceRef === '' ? '' : `（${doc.sourceRef}）`}；归档状态：${doc.archiveStatus}`)
-    if (doc.pdfPath !== '') lines.push(`  PDF：${doc.pdfPath}`)
+    if (local) lines.push('  优先读取本地 PDF：' + local)
+    const remote = pdfCandidates(doc)[0]
+    if (remote) lines.push('  备用 PDF 链接：' + remote)
     if (doc.abstract !== '') lines.push(`  摘要：${doc.abstract}`)
     if (doc.notes !== '') lines.push(`  备注：${doc.notes}`)
     return lines.join('\n')
@@ -1413,6 +1500,35 @@ export class PaperLibraryService extends Service {
           }
         })
       }
+
+      scoped.effect(() => scoped.webServer.register({
+        kind: 'exact', path: '/paper-management/actions',
+        handler: guarded(async (req, res) => {
+          if (req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' })
+          const { value, error } = await readJsonBody(req)
+          if (error || !value) return sendJson(res, 400, { error: error || 'invalid-json' })
+          const { action, id, sourceRef, link, cwd, revision } = value
+          const doc = action === 'source' && !id
+            ? this.paperDocs().find(paper => paper.pdfPath && (
+              (sourceRef && paper.sourceRef === sourceRef) || (link && paper.link === link)))
+            : this.getPaper(id)
+          if (!doc) return sendJson(res, 404, { error: 'paper-not-found' })
+          if (action === 'source' || action === 'pdf') {
+            const local = await (action === 'pdf' ? this.ensurePdf(doc) : this.localPdf(doc)).catch(() => null)
+            return sendJson(res, 200, { local, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
+          }
+          if (action !== 'plan' && action !== 'approve') return sendJson(res, 400, { error: 'unknown-action' })
+          const plan = await readLibraryPlan(doc, cwd)
+          if (action === 'approve') {
+            if (!revision || plan.revision !== revision) return sendJson(res, 409, { error: 'plan-changed' })
+            const current = this.getPaper(doc.id)
+            if (!current) return sendJson(res, 404, { error: 'paper-not-found' })
+            await this.requirePapers().put(paperKey(doc.id), { ...current, planApproval: revision })
+            plan.approved = true
+          }
+          sendJson(res, 200, plan)
+        }),
+      }), 'paper-management: PDF and plan actions')
 
       scoped.effect(() => scoped.webServer.register({
         kind: 'exact', path: ROUTE_STATE,
@@ -1660,7 +1776,7 @@ export class PaperLibraryService extends Service {
               segment = ''
             }
             if (segment === '') return sendJson(res, 404, { error: 'paper-id-missing' })
-            const result = await this.readPdf(segment)
+            const result = await this.readPdf(segment, url.searchParams.get('resolved') === '1')
             if (result.error !== undefined) return sendJson(res, 400, { error: result.error })
             if (result.status === 'not-found') return sendJson(res, 404, { error: 'paper-not-found' })
             if (result.status === 'no-pdf') return sendJson(res, 404, { error: 'paper-has-no-pdf' })

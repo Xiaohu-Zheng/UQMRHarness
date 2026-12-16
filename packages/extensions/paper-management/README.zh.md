@@ -6,7 +6,7 @@
 
 ## 文献库记录
 
-一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`codeLink`、`direction`、`taxonomyRef`、`categoryIds`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`src/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
+一篇论文是域 `papers` 表中 `paper:<id>` 下的一份文档：`id`（`pm_<base36 时间>_<hex>`，按创建排序）、`title`、`link`、`pdfPath`（相对 PDF 根目录）、`pdfUrl`、`planFile`、`planApproval`、`codeLink`、`direction`、`taxonomyRef`、`categoryIds`、`abstract`、`keywords`、`authors`、`publicationDate`、`createdAt`/`updatedAt`、`source`（`manual`、`monitor`、`search` 或 `pending` —— 进入渠道）、`sourceRef`（稳定的来源引用，如监测条目 key）、`archiveStatus`（`none`、`pending`、`archived`）和 `notes`。`src/spec.js` 的 zod schema 在持久边界校验每条记录 —— 域打开时和每次写入时。
 
 域的第二张表 `dicts` 在 `dict:<kind>:<name>` 下保存 A 轨字典，`kind` 为 `direction`。写入一篇带 `direction` 的论文时，会自动补上对应的字典条目。第三张表 `categories` 在 `category:<id>` 下保存两棵分类树。
 
@@ -35,12 +35,16 @@
 
 ## PDF 文件
 
+从论文监测加入文献库时，系统先保存论文记录，再尝试将 PDF 下载到当前根目录，文件名为 `<paperId>.pdf`。下载失败后，记录和链接仍会保留。点击 **PDF** 时，系统依次检查当前和上一个根目录，找不到可用文件时重试下载，并提供在线链接。也可在论文详情中手动上传。`paper_library` 工具的 `get` 操作会返回经过检查的本地文件绝对路径（如有）和备用链接。
+
 - **上传** —— `POST /paper-management/pdf?paper=<id>` 携带原始字节（content-type `application/pdf`，至多 64 MiB）。文件先以 `<paperId>.pdf` 写入当前生效的 PDF 根目录，再改记录，所以写失败不动文献库。
 - **打开** —— `GET /paper-management/pdf/<id>` 把存储的文件以 `application/pdf` 流回；面板在新标签页打开它。没有 PDF 的论文、以及记录了但磁盘上缺失的文件，都以带原因的 404 应答 —— 绝不静默回退。逃逸出根目录的 `pdfPath` 会被拒绝。
 - **根目录** —— PDF 根目录按三步解析：面板设置写入 `<UQMR_HOME>/plugin-data/uqmr-paper-management/settings.json` 的用户覆盖（下次读取即生效，无需重启），然后是插件 `Config.pdfRoot` 行，最后是 plugin-data 下的默认值。**重置**删除覆盖。
 - **搬移** —— 更改根目录会记录之前的根目录；`POST /paper-management/settings/migrate-pdfs` 把仍然被引用的每个文件从那里复制到当前生效的根目录。复制是增且可重复的：旧文件留在原地，第二次运行只补仍缺失的。结果报告 `moved`、`skipped` 与 `missing`。
 
 ## 在哪里使用
+
+每张论文卡片和详情页都提供 **PDF**、**制定方案**、**查看方案**和**审定通过**。从详情返回时，系统会恢复原标签页、分类、搜索条件、页码和滚动位置。制定方案时，系统会把任务和可用的本地 PDF 路径发到当前会话。方案保存在当前工作区的 `ArchReproPlan/` 下。从待归档列表加入的论文沿用原方案文件。查看方案后再审定，文献库中的审定仅对当前工作区中已查看的版本有效。点击**发送执行**才会启动任务。
 
 - **论文管理**在右侧栏打开。论文监测面板、`paper_library` 工具等在别处修改文献库、分类或设置后，插件通过事件流刷新当前标签页。
   - **文献库**支持搜索标题、摘要、作者和关键词，按来源筛选，在网格和紧凑列表之间切换，每页 30 篇。网格卡片显示来源、标题、作者（如有）和归档状态。侧栏变窄时，网格自动切换为单列。

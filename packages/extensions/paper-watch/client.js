@@ -101,8 +101,11 @@ window.__ModuleLoader__.load({
       'send.fieldAbstract': '摘要',
       'send.fieldLink': '链接',
       'library.add': '加入文献库',
-      'library.adding': '加入中…',
+      'library.adding': '入库并下载 PDF…',
       'library.saved': '已加入文献库',
+      'library.cached': '已加入文献库，PDF 已保存到本地',
+      'library.uncached': '已加入文献库，PDF 未下载。可在文献库点 PDF 重试，或在详情中上传。',
+      'library.local': '优先读取本地 PDF。若无法读取，再使用论文链接。',
       'library.unavailable': '文献库服务不可用：paper-management 插件未装配。',
       'library.dupTitle': '文献库中已有同名论文',
       'library.dupSourceRef': '文献库中已有同来源记录',
@@ -248,8 +251,11 @@ window.__ModuleLoader__.load({
       'send.fieldAbstract': 'Abstract',
       'send.fieldLink': 'Link',
       'library.add': 'Add to library',
-      'library.adding': 'Adding…',
+      'library.adding': 'Saving paper and PDF…',
       'library.saved': 'Added to the library',
+      'library.cached': 'Added to the library and saved the PDF locally.',
+      'library.uncached': 'Added without a PDF. Click PDF in the library to retry or upload a copy in paper details.',
+      'library.local': 'Read this local PDF first. Use the paper link only if the file is unavailable.',
       'library.unavailable': 'The library service is unavailable: the paper-management plugin is not assembled.',
       'library.dupTitle': 'A paper with the same title is already in the library',
       'library.dupSourceRef': 'A record from the same source is already in the library',
@@ -1291,6 +1297,17 @@ window.__ModuleLoader__.load({
        * @param paper - the card record.
        * @param key - the card key.
        */
+      const withLibraryPdf = async (lines, paper, key) => {
+        try {
+          const { local } = await requestJson('paper-management/actions', {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ action: 'source', sourceRef: 'watch:' + key, link: paper.url || paper.pdf }),
+          })
+          if (local) lines.splice(1, 0, t('library.local') + ' ' + local)
+        } catch { /* The library is optional. Retain the original paper links. */ }
+        return lines.join('\n')
+      }
+
       const sendToConversation = React.useCallback(async (paper, key) => {
         if (sending[key] === true || props.sessions === undefined) return
         const lines = [t('send.promptLead'), `${t('send.fieldTitle')}：${paper.title}`]
@@ -1309,7 +1326,7 @@ window.__ModuleLoader__.load({
         }
         setSending((previous) => ({ ...previous, [key]: true }))
         try {
-          await conversation.send(lines.join('\n'))
+          await conversation.send(await withLibraryPdf(lines, paper, key))
           if (alive.current) setNotice(t('send.done'))
         } catch (error) {
           if (alive.current) setNotice(`${t('send.failed')}：${String(error?.message ?? error)}`)
@@ -1363,7 +1380,7 @@ window.__ModuleLoader__.load({
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({
-              force,
+              force, pdfUrl: paper.pdf,
               paper: {
                 title: typeof paper.title === 'string' ? paper.title : '',
                 link,
@@ -1381,7 +1398,8 @@ window.__ModuleLoader__.load({
             return
           }
           setLibDup((previous) => ({ ...previous, [key]: null }))
-          setNotice(t('library.saved'))
+          setNotice(t(result.pdfStatus === 'saved' ? 'library.cached'
+            : result.pdfStatus === 'unavailable' ? 'library.uncached' : 'library.saved'))
         } catch (error) {
           if (!alive.current) return
           if (Number(error?.status) === 503 || error?.message === 'library-unavailable') {
@@ -1448,7 +1466,7 @@ window.__ModuleLoader__.load({
         }
         if (fileName === null) return { ok: false, message: t('send.failed') }
         try {
-          await chat.conversation.send(buildLines(fileName).join('\n'))
+          await chat.conversation.send(await withLibraryPdf(buildLines(fileName), entry, entry.key))
           return { ok: true, message: sentMessage }
         } catch (error) {
           return { ok: false, message: `${t('send.failed')}：${String(error?.message ?? error)}` }

@@ -537,7 +537,15 @@ seed({ state: { phase: 'ready', data: READY } })
 const sendTree = expand(renderBody())
 const sendButton = findButton(sendTree, t('action.send'))
 if (sendButton === undefined) throw new Error('send-to-chat button missing from the card')
-sendButton.props.onClick()
+const lookupFetch = globalThis.fetch
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ local: '/papers/local.pdf' }) })
+try {
+  sendButton.props.onClick()
+  await new Promise(resolve => setImmediate(resolve))
+} finally {
+  globalThis.fetch = lookupFetch
+}
+if (!conversationSends[0]?.text.includes('/papers/local.pdf')) throw new Error('sent prompt lost the library PDF')
 if (conversationSends.length !== 1) throw new Error(`send click did not reach the conversation (${conversationSends.length})`)
 if (!conversationSends[0].text.includes('FairCert')) throw new Error('sent prompt lost the title')
 if (!conversationSends[0].text.includes('sikder26a.pdf')) throw new Error('sent prompt lost the PDF link')
@@ -665,6 +673,7 @@ try {
   if (saveCalls.length !== 1) throw new Error(`library save did not post (${saveCalls.length})`)
   if (!saveCalls[0].url.includes('library/save')) throw new Error(`library save missed the bridge route (${saveCalls[0].url})`)
   if (saveCalls[0].method !== 'POST') throw new Error('library save must be a POST')
+  if (saveCalls[0].body.pdfUrl !== PAPER.pdf) throw new Error('library save lost the PDF URL')
   if (saveCalls[0].body.paper.title !== 'FairCert') throw new Error('library save lost the title')
   if (saveCalls[0].body.paper.source !== 'monitor') throw new Error('library save lost the monitor source')
   if (saveCalls[0].body.paper.sourceRef !== `watch:${PAPER.id}`) throw new Error(`library save lost the sourceRef (${saveCalls[0].body.paper.sourceRef})`)
@@ -739,6 +748,7 @@ try {
   await new Promise((resolve) => setImmediate(resolve))
   const pendingCall = saveCalls[saveCalls.length - 1]
   if (saveCalls.length !== 3) throw new Error(`pending save did not post (${saveCalls.length})`)
+  if (pendingCall.body.pdfUrl !== 'https://example.org/lin26b.pdf') throw new Error('pending save lost the PDF URL')
   if (pendingCall.body.paper.source !== 'pending') throw new Error('pending save lost the pending source')
   if (pendingCall.body.paper.taxonomyRef !== 'multiscale_modeling/surrogate_modeling') throw new Error('pending save lost the taxonomy prefill')
   if (!pendingCall.body.paper.notes.includes('高斯过程')) throw new Error('pending save lost the verdict notes')

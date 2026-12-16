@@ -1293,7 +1293,14 @@ export function apply(ctx, config) {
           return
         }
         const paperInput = value.paper !== null && typeof value.paper === 'object' ? value.paper : {}
-        const result = await library.addPaper(paperInput, { force: value.force === true })
+        const key = typeof paperInput.sourceRef === 'string' && paperInput.sourceRef.startsWith('watch:')
+          ? paperInput.sourceRef.slice(6) : ''
+        const pending = key && (await loadPending(file)).entries.find(entry => entry.key === key)
+        const result = await library.addPaper(paperInput, {
+          force: value.force === true, cachePdf: true,
+          pdfUrl: value.pdfUrl || pending?.pdf,
+          planFile: pending ? planFileNameFor(pending) : '',
+        })
         if (result.error !== undefined) {
           sendJson(res, 400, { error: result.error })
           return
