@@ -19,6 +19,8 @@ The library enters as `packages/extensions/paper-management` (`@deepseek-ai/dsh-
 - the PDF root is two-track configuration too: the `pdfRoot` config default, overridden by the panel's user settings file (`DSH_HOME/plugin-data/dsh-paper-management/settings.json`, applied immediately); every root change records the previous root, so referenced PDFs stay migratable additively and never get deleted from the old root;
 - iLumR data enters once through `scripts/import-ilumr-papers.mjs`, a read-only one-way importer that maps iLumR categories into track-A dictionary entries, leaves `taxonomyRef` empty, and refuses to write into a library that already carries a `paper_management` unit.
 
+The two clients also render independently. Each owns its card layout and uses the [dock](../feature/2026-12-13-sidebar-panel-dock-placement.md) for the panel title. They use the same UQMR theme colors, visible keyboard focus, and reduced motion preference. The dock can shrink while the window stays wide, so the library grid chooses its column count from the available panel width.
+
 ## Alternatives considered
 
 - **A declarative `inject` of `paperLibrary` into paper-watch.** Rejected: it turns an optional neighbor into a startup dependency; with the library not assembled, the watch plugin would sit in PENDING and the whole monitoring feature would vanish behind an unrelated package.

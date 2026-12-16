@@ -185,7 +185,7 @@ const isAddButton = (node) => node.type === 'button'
   && JSON.stringify(node.props.children ?? '').includes(t('archive.add'))
 
 // --- press add -------------------------------------------------------------------
-const tree = seed({ archive: { [CARD_KEY]: VERDICT } })
+const tree = seed({ archive: { [CANONICAL]: VERDICT } })
 const button = find(expand(tree), isAddButton)
 assert.notEqual(button, null, `the "${t('archive.add')}" button did not render`)
 assert.equal(button.props.disabled, false, 'the add button is disabled')

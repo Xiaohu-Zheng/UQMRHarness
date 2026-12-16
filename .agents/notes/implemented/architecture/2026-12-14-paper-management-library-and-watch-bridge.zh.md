@@ -19,6 +19,8 @@ iLumR 桌面软件拥有一座个人论文文献库——记录、按方向组�
 - PDF 根目录同样是双轨配置：`pdfRoot` 配置默认值 + 面板用户设置文件（`DSH_HOME/plugin-data/dsh-paper-management/settings.json`，立即生效）覆盖；每次改根都记录上一生效根，被引用的 PDF 因此始终可增量搬移，且绝不从旧根删除；
 - iLumR 数据经 `scripts/import-ilumr-papers.mjs` 一次性进入：只读单向导入器，把 iLumR 分类映射为 A 轨字典项，`taxonomyRef` 留空；目标库已含 `paper_management` 单元时拒绝写入。
 
+两个客户端也各自独立渲染。每个客户端负责自己的卡片布局，由[停靠栏](../feature/2026-12-13-sidebar-panel-dock-placement.md)显示面板标题。两者都使用 UQMR 主题色，显示键盘焦点，并遵循系统的减弱动态效果偏好。即使窗口很宽，停靠栏也可能很窄，因此文献库网格按面板的可用宽度决定列数。
+
 ## 考虑过的替代方案
 
 - **对 paper-watch 声明式 `inject` `paperLibrary`。** 否决：它把可选邻居变成启动期硬依赖；文献库未装配时监测插件将卡在 PENDING，整个监测功能被一个无关包拖垮。

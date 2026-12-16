@@ -36,7 +36,10 @@ Adding a paper whose `sourceRef` matches an existing record, or whose title matc
 
 ## Where to use it
 
-- **Right-Sidebar panel** — the dock panel 论文管理 has four tabs: **文献库** (grid or list view, whole-word search over title/abstract/authors/keywords, direction/source filters, 30 per page), **我的文献** and **UQMR文献** (the two category trees: an always-expanded sidebar with per-node counts and add/rename/remove actions beside the subtree's searchable, paged paper list), and **设置** (PDF root with source badge, reset, and the migration report). Library, tree, and settings changes made elsewhere — by the paper-watch panel or the `paper_library` tool — arrive over the plugin's event stream and refresh the visible view.
+- **Papers** opens in the right sidebar. The plugin’s event stream refreshes the active tab when another client, including Paper watch or the `paper_library` tool, changes the library, categories, or settings.
+  - **Library** lets you search titles, abstracts, authors, and keywords, filter by source, and switch between a grid and a compact list with 30 papers per page. Each grid card shows the source, title, authors when available, and archive status. The grid switches to one column in a narrow sidebar.
+  - **My papers** and **UQMR papers** each pair a collapsible category tree with a searchable, paged list of papers in the selected subtree. The tree shows counts and lets you add, rename, or delete categories.
+  - **Settings** shows the PDF root, its source, and the migration report. You can reset the root here.
 - **`paper_library` tool** — `list` (paged), `search` (every word must match), `get`, `add` (title required), `remove`, `note` (replace notes), and `taxonomy` (the five directions and 29 sub-categories). Adding an existing paper reports the stored copy instead of writing a duplicate; pass `force: true` to add it anyway.
 - **Paper-watch bridge** — the paper-watch panel's 加入文献库 buttons post to `/paper-watch/library/save`, which forwards into this service via `ctx.get('paperLibrary')`. A missing paper-management plugin answers a semantic 503 there; this plugin never depends on paper-watch.
 

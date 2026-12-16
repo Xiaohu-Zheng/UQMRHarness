@@ -5,9 +5,10 @@
  * body: a keyword search over the papers the Host has indexed, the list of
  * updates it recorded, and the reader's own list of monitored sites.
  *
- * Three views share one panel, in a fixed header / scrolling body layout:
+ * A fixed navigation bar sits above a scrolling body:
  *  - updates: what the watch recorded for the monitored sources;
- *  - results: keyword matches over everything indexed;
+ *  - search: keyword matches over everything indexed;
+ *  - pending: papers queued for archiving and their reproduction plans;
  *  - sources: add and remove monitored sites, stored by the Host.
  *
  * Everything is read from the Host over document-relative JSON routes served by
@@ -34,12 +35,12 @@ window.__ModuleLoader__.load({
       'status.loading': '正在读取监测状态…',
       'status.error': '读取失败',
       'status.lastCheck': '上次扫描',
-      'status.nextCheck': '下次',
+      'status.nextCheck': '下次扫描',
       'status.never': '暂无',
       'status.indexed': '已索引',
       'status.updates': '条更新',
       'status.papers': '篇',
-      'status.sources': '个来源',
+      'status.sources': '监测来源',
       'status.scanning': '正在扫描 {done}/{total} 个卷…',
       'status.scanningStart': '正在扫描…',
       'status.volumesTotal': '站点共 {total} 个卷',
@@ -186,7 +187,7 @@ window.__ModuleLoader__.load({
       'status.indexed': 'Indexed',
       'status.updates': 'updates',
       'status.papers': 'papers',
-      'status.sources': 'sources',
+      'status.sources': 'Sources',
       'status.scanning': 'Scanning volume {done}/{total}…',
       'status.scanningStart': 'Scanning…',
       'status.volumesTotal': '{total} volumes on the site',
@@ -324,141 +325,210 @@ window.__ModuleLoader__.load({
       'a11y.tabs': 'Watch and search',
     }
 
-    /**
-     * Page styles, in two layers.
-     *
-     * The base rules set structure and theme-token colours only, so the panel
-     * inherits light and dark themes without a second stylesheet. The block marked
-     * POLISH adds the visual finish borrowed from shipped pages: card tiles for
-     * leading glyphs, a small-caps metadata line, layered surfaces for the tab bar,
-     * numbered chips, and the file-card radius progression (`docs/ui-radius.md`
-     * in the theme package: cards `lg`, controls `md`, chips `xl`).
-     */
+    /** Scope layout to the resizable dock. Both clients can load independently. */
     const CSS = `
-/* ---------- structure ---------- */
-.pw-page { display: flex; flex-direction: column; height: 100%; min-height: 0; box-sizing: border-box; color: var(--dsw-alias-label-primary); font-size: var(--dsh-content-font-size-secondary, 13px); line-height: 1.5; }
-.pw-head { flex: 0 0 auto; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px 10px; }
-.pw-title-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.pw-title { flex: 1 1 auto; min-width: 0; font-size: 15px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
-.pw-tabs { display: flex; gap: 2px; padding: 3px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
-.pw-tab { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 5px 8px; font: inherit; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-md); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
-@media (hover: hover) { .pw-tab:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
-.pw-tab[aria-selected='true'] { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-bg-base); box-shadow: var(--dsw-elevation-soft, 0 1px 2px rgba(0, 0, 0, 0.08)); font-weight: 500; }
-.pw-tab svg { width: 13px; height: 13px; flex: none; }
-.pw-tab-count { color: var(--dsw-alias-label-tertiary); font-variant-numeric: tabular-nums; font-weight: 400; }
-.pw-tab[aria-selected='true'] .pw-tab-count { color: var(--dsw-alias-label-secondary); }
-.pw-scanbar { display: flex; align-items: center; gap: 10px; }
-.pw-icon-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 6px; color: var(--dsw-alias-label-secondary); background: transparent; border: none; border-radius: var(--dsw-radius-md); cursor: pointer; transition: background-color 120ms ease, color 120ms ease; }
-.pw-icon-btn svg { width: 15px; height: 15px; }
-@media (hover: hover) { .pw-icon-btn:hover:not(:disabled) { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
-.pw-icon-btn:disabled { opacity: .45; cursor: default; }
-.pw-btn { flex: none; display: inline-flex; align-items: center; gap: 5px; font: inherit; font-size: 12px; line-height: 24px; padding: 0 11px; color: var(--dsw-alias-label-primary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); cursor: pointer; white-space: nowrap; transition: background-color 120ms ease; }
-@media (hover: hover) { .pw-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); } }
-.pw-btn:disabled { opacity: .45; cursor: default; }
-.pw-btn svg { width: 13px; height: 13px; flex: none; }
-.pw-btn-primary { color: var(--dsw-alias-label-on-color); background: var(--dsw-alias-button-primary-fill); border-color: transparent; font-weight: 500; }
-@media (hover: hover) { .pw-btn-primary:hover:not(:disabled) { background: var(--dsw-alias-button-primary-hover, var(--dsw-alias-button-primary-fill)); } }
-.pw-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 0; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
-.pw-status { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 18px; }
-.pw-error { color: var(--dsw-alias-state-error-primary); font-size: 12px; line-height: 18px; }
-.pw-note { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.pw-scan { display: flex; align-items: center; gap: 6px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.pw-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 4px 14px 16px; scrollbar-gutter: stable; overscroll-behavior: contain; }
-.pw-search { display: flex; flex-direction: column; gap: 7px; }
-.pw-field { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: 32px; padding: 0 4px 0 9px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); transition: border-color 120ms ease; }
-.pw-field:focus-within { border-color: var(--dsw-alias-state-business-primary); }
-.pw-input { flex: 1 1 auto; min-width: 0; padding: 0; color: var(--dsw-alias-label-primary); font: inherit; background: transparent; border: none; outline: none; }
-.pw-input::placeholder { color: var(--dsw-alias-label-dimmed); }
-.pw-input::-webkit-search-cancel-button { display: none; }
-.pw-select { box-sizing: border-box; height: 32px; padding: 0 6px; color: var(--dsw-alias-label-secondary); font: inherit; font-size: 12px; background: transparent; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
-.pw-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.pw-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 10px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); transition: background-color 120ms ease, border-color 120ms ease; }
-@media (hover: hover) { .pw-card:hover { background: var(--dsw-alias-card-fill-hover); border-color: var(--dsw-alias-border-l2); } }
-.pw-chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
-.pw-chip { padding: 0 6px; line-height: 16px; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xl); font-variant-numeric: tabular-nums; }
-.pw-chip-new { color: var(--dsw-alias-state-business-primary); border-color: var(--dsw-alias-state-business-primary); background: var(--dsw-alias-state-business-tertiary); }
-.pw-title-link { color: var(--dsw-alias-link); font-weight: 500; text-decoration: none; overflow-wrap: anywhere; }
-@media (hover: hover) { .pw-title-link:hover { text-decoration: underline; } }
-.pw-title-text { color: var(--dsw-alias-label-primary); font-weight: 500; overflow-wrap: anywhere; }
-.pw-authors { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; overflow-wrap: anywhere; }
-.pw-abstract { color: var(--dsw-alias-label-tertiary); font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
-.pw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 2px; }
-.pw-link-btn { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px 2px 7px; font: inherit; font-size: 12px; line-height: 20px; color: var(--dsw-alias-label-secondary); background: transparent; border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-md); cursor: pointer; text-decoration: none; transition: background-color 120ms ease, color 120ms ease; }
-@media (hover: hover) { .pw-link-btn:hover { color: var(--dsw-alias-label-primary); background: var(--dsw-alias-interactive-bg-hover); } }
-.pw-link-btn svg { width: 12px; height: 12px; flex: none; }
-.pw-empty { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 40px 12px; text-align: center; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 18px; }
-.pw-empty-title { color: var(--dsw-alias-label-primary); font-size: 13px; font-weight: 500; }
-.pw-empty-glyph { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 2px; border: 0.5px solid var(--dsw-alias-border-l1); border-radius: 12px; background: var(--dsw-alias-card-tile-fill); color: var(--dsw-alias-label-tertiary); }
-.pw-empty-glyph svg { width: 20px; height: 20px; }
-.pw-src-card { box-sizing: border-box; display: flex; flex-direction: column; gap: 5px; padding: 10px; background: var(--dsw-alias-card-fill); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-lg); }
-.pw-src-head { display: flex; align-items: flex-start; gap: 8px; }
-.pw-src-name { flex: 1 1 auto; min-width: 0; font-weight: 500; overflow-wrap: anywhere; }
-.pw-src-url { color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
-.pw-form { display: flex; flex-direction: column; gap: 9px; padding: 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-lg); }
-.pw-form-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 500; }
-.pw-form-row { display: flex; flex-direction: column; gap: 4px; }
-.pw-label { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
-.pw-form input, .pw-form select { box-sizing: border-box; height: 30px; padding: 0 8px; color: var(--dsw-alias-label-primary); font: inherit; font-size: 12px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l3); border-radius: var(--dsw-radius-md); }
-.pw-form input::placeholder { color: var(--dsw-alias-label-dimmed); }
-.pw-form-actions { display: flex; align-items: center; gap: 8px; }
-.pw-spin { display: inline-block; width: 12px; height: 12px; border: 1.5px solid var(--dsw-alias-border-l2); border-top-color: currentColor; border-radius: 50%; animation: pw-spin .7s linear infinite; }
-@keyframes pw-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .pw-spin { animation-duration: 2.4s; } }
-@media (pointer: coarse) { .pw-input, .pw-form input, .pw-form select { font-size: 16px; } }
+.pw-page {
+  --pw-surface: var(--dsw-alias-bg-layer-2);
+  --pw-ink: var(--dsw-alias-label-primary);
+  --pw-muted: var(--dsw-alias-label-secondary);
+  --pw-accent: var(--dsw-alias-brand-text);
+  --pw-line: color-mix(in srgb, var(--pw-ink) 9%, transparent);
+  --pw-soft: color-mix(in srgb, var(--dsw-alias-state-business-primary) 10%, var(--pw-surface));
+  --pw-edge: color-mix(in srgb, var(--dsw-alias-state-business-primary) 32%, var(--pw-line));
+  --pw-shadow: 0 2px 5px rgb(31 24 61 / 4%), 0 1px 2px rgb(31 24 61 / 2%);
+  container: pw-panel / inline-size;
+  display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0;
+  color: var(--pw-ink); font-size: var(--dsh-content-font-size-secondary, 13px); line-height: 1.5;
+  background: color-mix(in srgb, var(--dsw-alias-bg-base) 94%, var(--dsw-alias-state-business-primary) 6%);
+  border-radius: 14px; overflow: hidden;
+}
+.pw-page, .pw-page * { box-sizing: border-box; }
+.pw-page :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--pw-accent); outline-offset: 2px; }
+.pw-page :is(button, select):disabled { opacity: .55; cursor: default; }
+.pw-page :is(button, a, label.pw-btn) { transition: background-color .16s, color .16s, box-shadow .16s, border-color .16s, transform .16s; }
+.pw-head { flex: none; display: flex; flex-direction: column; gap: 10px; max-height: 55%; overflow: auto; padding: 0 14px; background: var(--dsw-alias-bg-layer-1); border-bottom: 1px solid var(--pw-line); }
+.pw-head:has(> :last-child:not(.pw-nav)) { padding-bottom: 12px; }
+.pw-nav, .pw-tabs { display: flex; align-items: stretch; gap: clamp(6px, 2.5cqi, 24px); }
+.pw-nav { flex: none; justify-content: space-between; }
+.pw-tabs { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; }
+.pw-tab, .pw-manage { position: relative; display: inline-flex; flex: none; justify-content: center; align-items: center; gap: 6px; padding: 0 5px; min-height: 43px; color: var(--pw-muted); background: transparent; border: 0; font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.pw-tab[aria-selected="true"] { color: var(--pw-accent); font-weight: 600; }
+.pw-tab::after { content: ""; position: absolute; inset: auto 1px 0; height: 3px; background: currentColor; border-radius: 4px 4px 0 0; transform: scaleX(0); transition: transform .18s ease; }
+.pw-tab[aria-selected="true"]::after { transform: scaleX(1); }
+.pw-tab-count { padding: 0 6px; min-width: 19px; border-radius: 7px; background: var(--dsw-alias-interactive-bg-hover); font-size: 11px; font-weight: 600; line-height: 18px; font-variant-numeric: tabular-nums; }
+.pw-tab[aria-selected="true"] .pw-tab-count { background: var(--pw-soft); }
+.pw-page .pw-tab:focus-visible { outline-offset: -3px; border-radius: 8px; }
+.pw-body { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; padding: 14px 14px 20px; scrollbar-width: thin; }
+.pw-btn, .pw-icon-btn, .pw-link-btn { display: inline-flex; flex: none; justify-content: center; align-items: center; gap: 6px; padding: 0 12px; min-height: 32px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l3); background: var(--pw-surface); color: var(--pw-muted); font: inherit; font-size: 12px; font-weight: 500; line-height: 1.4; text-decoration: none; cursor: pointer; }
+.pw-icon-btn, .pw-link-btn { padding: 0 8px; min-height: 29px; border: 0; background: transparent; }
+.pw-icon-btn { width: 29px; padding: 0; }
+.pw-btn-primary { min-height: 35px; border-color: transparent; background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); font-weight: 600; box-shadow: 0 3px 7px rgb(78 52 147 / 16%); }
+.pw-page :is(button, .pw-btn, .pw-field) svg { width: 16px; height: 16px; flex: none; }
+.pw-field, .pw-select, .pw-form :is(input, select, textarea) { min-width: 0; max-width: 100%; min-height: 36px; padding: 6px 10px; color: var(--pw-ink); border: 1px solid var(--dsw-alias-border-l3); border-radius: 10px; background: var(--pw-surface); font: inherit; transition: border-color .16s, box-shadow .16s; }
+.pw-field { display: flex; align-items: center; gap: 7px; padding: 0 9px; color: var(--pw-muted); }
+.pw-input { flex: 1; min-width: 0; padding: 0; border: none; background: transparent; color: var(--pw-ink); font: inherit; }
+.pw-page .pw-field .pw-input:focus-visible { outline: 0; }
+.pw-field:focus-within, .pw-form :is(input, select, textarea):focus { border-color: var(--pw-accent); box-shadow: 0 0 0 3px var(--pw-soft); }
+.pw-page :is(input, textarea)::placeholder { color: var(--dsw-alias-label-tertiary); opacity: 1; }
+.pw-select { font-size: 12px; cursor: pointer; }
+.pw-form, .pw-card, .pw-src-card { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 15px 16px; background: var(--pw-surface); border: 1px solid var(--pw-line); border-radius: 15px; box-shadow: var(--pw-shadow); }
+.pw-card { transition: border-color .18s, box-shadow .18s, transform .18s; }
+.pw-card:focus-within { border-color: var(--pw-edge); }
+.pw-form { gap: 14px; }
+.pw-form-title { color: var(--pw-ink); font-size: 15px; font-weight: 600; }
+.pw-form-row { display: flex; flex-direction: column; gap: 5px; }
+.pw-label { font-size: 12px; font-weight: 500; }
+.pw-form :is(input, select, textarea) { width: 100%; background: var(--dsw-alias-bg-layer-1); }
+.pw-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pw-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--pw-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.pw-list-head strong { color: var(--pw-ink); font-weight: 600; }
+.pw-notice, .pw-status, .pw-error { font-size: 12px; line-height: 1.55; color: var(--pw-muted); overflow-wrap: anywhere; }
+.pw-notice { padding: 9px 12px; border-radius: 10px; background: var(--pw-soft); }
+.pw-error, .pw-notice-error { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-interactive-bg-hover-danger); }
+.pw-empty { display: flex; flex-direction: column; align-items: center; gap: 9px; margin: 10% auto; padding: 0 16px; max-width: 350px; text-align: center; font-size: 13px; line-height: 1.65; color: var(--pw-muted); overflow-wrap: anywhere; }
+.pw-empty-title { font-size: 15px; font-weight: 600; color: var(--pw-ink); }
+.pw-stack { display: flex; flex-direction: column; gap: 10px; }
+@media (hover: hover) {
+  .pw-tab:hover, .pw-manage:hover { color: var(--pw-accent); }
+  .pw-page :is(.pw-btn, .pw-icon-btn, .pw-link-btn):hover:not(:disabled) { background: var(--pw-soft); color: var(--pw-accent); }
+  .pw-page .pw-btn.pw-btn-primary:hover:not(:disabled) { color: var(--dsw-alias-label-primary-foreground); background: var(--dsw-static-deepseek-600); box-shadow: 0 4px 10px rgb(78 52 147 / 22%); }
+  .pw-card:hover { border-color: var(--pw-edge); box-shadow: 0 5px 16px rgb(44 32 84 / 9%); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pw-page button:active:not(:disabled), .pw-btn:active { transform: scale(.975); }
+  @media (hover: hover) { .pw-card:hover { transform: translateY(-2px); } }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pw-page *, .pw-page *::after { transition: none !important; animation: none !important; }
+}
+@media (pointer: coarse) {
+  .pw-input, .pw-form :is(input, select, textarea) { font-size: 16px; }
+  .pw-icon-btn, .pw-link-btn { min-height: 35px; }
+}
+@container pw-panel (max-width: 520px) {
+  .pw-head, .pw-body { padding-inline: 10px; }
+  .pw-nav, .pw-tabs { gap: 6px; }
+  .pw-tab, .pw-manage { font-size: 12px; padding-inline: 4px; gap: 4px; }
+  .pw-card, .pw-form { padding: 12px; }
+}
 
-/* ---------- polish ---------- */
-/* A leading tile, as the shipped schedule card and file rows draw their glyph. */
-.pw-tile { display: grid; flex: none; place-items: center; width: 28px; height: 28px; border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); background: var(--dsw-alias-card-tile-fill); color: var(--dsw-alias-label-secondary); }
-.pw-tile svg { width: 15px; height: 15px; }
-/* Metadata reads as a quiet single line with dot separators, not a row of labels. */
-.pw-meta > span + span::before { content: '·'; margin: 0 7px; color: var(--dsw-alias-label-dimmed); }
-/* Progress gets its own inset strip so it never looks like a subtitle. */
-.pw-scan { box-sizing: border-box; padding: 6px 9px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); }
-.pw-scan-bar { position: relative; flex: 1 1 auto; height: 4px; overflow: hidden; background: var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-xl); }
-.pw-scan-fill { position: absolute; inset: 0 auto 0 0; background: var(--dsw-alias-state-business-primary); border-radius: inherit; transition: width 240ms ease; }
-/* Notices carry a colour rail so a warning is distinguishable at a glance. */
-.pw-notice { box-sizing: border-box; padding: 6px 9px; font-size: 12px; line-height: 18px; border-radius: var(--dsw-radius-md); border: 0.5px solid transparent; }
-.pw-notice-note { color: var(--dsw-alias-label-secondary); background: var(--dsw-alias-bg-layer-1); border-color: var(--dsw-alias-border-l1); }
-.pw-notice-error { color: var(--dsw-alias-state-error-primary); background: var(--dsw-alias-interactive-bg-hover-danger); border-color: var(--dsw-alias-state-error-secondary); }
-/* The result count is a header for the list below it. */
-.pw-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 2px 0 8px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; }
-.pw-list-head strong { color: var(--dsw-alias-label-primary); font-weight: 500; font-variant-numeric: tabular-nums; }
-/* A card's venue chip is its anchor: brand terrier ink, no pill outline. */
-.pw-chip-venue { color: var(--dsw-alias-label-secondary); border-color: var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Divisor between the card body and its controls. */
-.pw-actions { padding-top: 6px; border-top: 0.5px solid var(--dsw-alias-border-l1); }
-.pw-actions-flush { border-top: none; padding-top: 0; }
-/* The archive verdict: a labelled block under the card, not another metadata row. */
-.pw-archive { display: flex; flex-direction: column; gap: 6px; margin-top: 2px; padding: 8px 9px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l1); border-radius: var(--dsw-radius-md); }
+.pw-title-row, .pw-scan { display: flex; align-items: center; gap: 8px; }
+.pw-title { font-size: 14px; font-weight: 600; }
+.pw-manage { font-size: 12px; }
+.pw-page > .pw-status { padding: 6px 12px; background: var(--pw-soft); }
+.pw-head > .pw-nav:not(:last-child) { border-bottom: 1px solid var(--pw-line); }
+.pw-scanbar {
+  display: flex; align-items: center; gap: 12px; border-radius: 15px;
+  border: 1px solid color-mix(in srgb, var(--pw-accent) 14%, transparent);
+  padding: 15px 17px; box-shadow: var(--pw-shadow); margin-bottom: 14px;
+  background: linear-gradient(115deg, var(--pw-soft), var(--pw-surface) 78%);
+  font-variant-numeric: tabular-nums;
+}
+.pw-radar { width: 58px; height: 58px; flex: none; color: var(--pw-accent); }
+.pw-ray { transform-origin: center; }
+.pw-scanbar[aria-busy="true"] .pw-ray { animation: pw-spin 2.2s linear infinite; }
+.pw-metrics { display: flex; gap: clamp(12px, 3cqi, 32px); align-items: center; }
+.pw-metric { display: flex; flex-direction: column; gap: 1px; color: var(--pw-muted); font-size: 12px; white-space: nowrap; }
+.pw-metric strong { color: var(--pw-ink); font-weight: 650; font-size: 21px; line-height: 1.25; letter-spacing: -.025em; }
+.pw-times { flex: 1; display: grid; grid-template-columns: auto 1fr; gap: 5px 10px; margin-inline-start: 2cqi; padding-inline-start: 4cqi; border-inline-start: 1px solid var(--pw-line); font-size: 12px; color: var(--pw-muted); }
+.pw-times span { white-space: nowrap; }
+.pw-times time { color: var(--pw-ink); }
+.pw-scanbar .pw-btn { margin-inline-start: auto; }
+.pw-scan { padding: 8px 10px; font-size: 12px; background: var(--pw-soft); border-radius: 9px; }
+.pw-scan-bar { flex: 1; height: 5px; overflow: hidden; background: var(--pw-line); border-radius: 4px; }
+.pw-scan-fill { height: 100%; background: var(--pw-accent); border-radius: inherit; transition: width .24s; }
+.pw-search { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
+.pw-search .pw-field { flex: 1 1 220px; min-height: 39px; }
+.pw-search .pw-field:first-child { flex-basis: 100%; padding-right: 3px; }
+.pw-search .pw-btn { min-height: 30px; border-radius: 7px; }
+.pw-search .pw-status { flex-basis: 100%; }
+.pw-input::-webkit-search-cancel-button { display: none; }
+.pw-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.pw-chip-row { display: flex; flex-wrap: wrap; gap: 5px 9px; align-items: center; min-width: 0; color: var(--pw-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.pw-chip-row:empty { display: none; }
+.pw-chip, .pw-source { max-width: 100%; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.pw-chip { padding: 2px 7px; line-height: 17px; border-radius: 6px; color: var(--pw-accent); background: var(--pw-soft); font-weight: 600; }
+.pw-source { color: var(--pw-accent); font-size: 12px; font-weight: 600; }
+.pw-source svg { width: 16px; height: 16px; margin-right: 5px; vertical-align: -3px; }
+.pw-date { margin-inline-start: auto; }
+.pw-title-link, .pw-title-text { color: var(--pw-ink); font-size: 15px; font-weight: 600; line-height: 1.43; overflow-wrap: anywhere; text-decoration: none; }
+.pw-title-link svg { width: 14px; height: 14px; margin-left: 4px; vertical-align: -1px; color: var(--pw-muted); }
+.pw-authors, .pw-note { color: var(--pw-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
+.pw-abstract, .pw-archive, .pw-plan { border-radius: 10px; padding: 11px 13px; background: color-mix(in srgb, var(--pw-soft) 50%, var(--pw-surface)); overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
+.pw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 8px; margin-top: 2px; border-top: 1px solid var(--pw-line); }
+.pw-card { padding-bottom: 10px; gap: 7px; }
+.pw-actions-flush, .pw-plan > .pw-actions { border: none; padding: 0; }
+.pw-link-btn { gap: 5px; padding: 0 7px; }
+.pw-link-btn[aria-expanded="true"], .pw-save { color: var(--pw-accent); background: var(--pw-soft); }
+.pw-link-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.pw-link-btn[aria-expanded] svg { transition: transform .18s; }
+.pw-save { margin-inline-start: auto; padding: 0 11px; font-weight: 600; }
+.pw-analyse svg { color: var(--pw-accent); }
+.pw-pdf svg { color: var(--dsw-alias-state-error-primary); }
+@media (hover: hover) {
+  .pw-title-link:hover { color: var(--pw-accent); }
+  .pw-page .pw-link-btn.pw-save:hover:not(:disabled) { background: var(--dsw-alias-button-primary-fill); color: var(--dsw-alias-label-primary-foreground); }
+}
+.pw-empty-glyph, .pw-tile { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 17px; background: var(--pw-soft); color: var(--pw-accent); }
+.pw-empty-glyph svg { width: 26px; height: 26px; }
+.pw-tile { width: 32px; height: 32px; border-radius: 10px; }
+.pw-tile svg { width: 18px; height: 18px; }
+.pw-src-head { display: flex; align-items: center; gap: 8px; }
+.pw-src-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
+.pw-src-url, .pw-plan-file { flex: 1; font-size: 12px; overflow-wrap: anywhere; color: var(--pw-muted); }
+.pw-plan, .pw-archive { display: flex; flex-direction: column; gap: 8px; }
+.pw-plan-editor { flex: auto; resize: vertical; width: 100%; min-height: 180px; line-height: 1.65; padding: 12px; background: var(--pw-surface); border-radius: 8px; border: 1px solid var(--pw-line); }
 .pw-verdict-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .pw-verdict { font-size: 12px; line-height: 18px; font-weight: 500; }
 .pw-verdict-worth { color: var(--dsw-alias-state-business-primary); }
-.pw-verdict-pass { color: var(--dsw-alias-label-tertiary); }
-.pw-verdict-meta { color: var(--dsw-alias-label-tertiary); font-size: 11px; line-height: 16px; }
-.pw-verdict-target { color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 16px; overflow-wrap: anywhere; }
-.pw-verdict-target code { padding: 1px 5px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: var(--dsw-radius-sm); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
-.pw-reasons { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 16px; color: var(--dsw-alias-label-secondary); font-size: 11px; line-height: 1.6; }
+.pw-verdict-pass { color: var(--pw-muted); }
+.pw-verdict-meta { color: var(--pw-muted); font-size: 12px; line-height: 16px; }
+.pw-verdict-target { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 16px; overflow-wrap: anywhere; }
+.pw-verdict-target code { padding: 1px 5px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
+.pw-reasons { display: flex; flex-direction: column; gap: 2px; margin: 0; padding-left: 16px; color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }
 .pw-reasons li { overflow-wrap: anywhere; }
-.pw-stack { display: flex; flex-direction: column; gap: 8px; }
-/* Loading placeholders: blocks in the skeleton token, so both themes read them. */
-.pw-skeleton { background: var(--dsw-alias-bg-skeleton); border-radius: var(--dsw-radius-md); animation: pw-pulse 1.4s ease-in-out infinite; }
-.pw-skeleton-title { display: block; width: 40%; height: 16px; }
-.pw-skeleton-line { height: 12px; width: 66%; }
-.pw-skeleton-card { height: 74px; border-radius: var(--dsw-radius-lg); }
-@keyframes pw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
-@media (prefers-reduced-motion: reduce) { .pw-skeleton { animation: none; } }
-`
 
-    /** Insert the style element once per page. */
-    function ensureStyle() {
-      if (typeof document === 'undefined') return
-      if (document.querySelector(`style[data-plugin-css="${ID}"]`) !== null) return
-      const tag = document.createElement('style')
-      tag.dataset.plugin = ID
-      tag.dataset.pluginCss = ID
-      tag.textContent = CSS
-      document.head.appendChild(tag)
-    }
+.pw-spin { width: 13px; height: 13px; border: 1.5px solid color-mix(in srgb, currentColor 24%, transparent); border-top-color: currentColor; border-radius: 50%; animation: pw-spin .7s linear infinite; }
+@keyframes pw-spin { to { transform: rotate(360deg); } }
+.pw-skeleton { background: var(--dsw-alias-bg-skeleton); border-radius: 9px; animation: pw-pulse 1.4s ease-in-out infinite; }
+.pw-skeleton-title { width: 40%; height: 16px; }
+.pw-skeleton-line { height: 12px; width: 66%; }
+.pw-skeleton-card { height: 130px; border-radius: 15px; }
+@keyframes pw-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+@container pw-panel (max-width: 610px) {
+  .pw-scanbar { flex-wrap: wrap; padding: 12px; gap: 10px; }
+  .pw-radar { width: 46px; height: 46px; }
+  .pw-metric strong { font-size: 18px; }
+  .pw-times { flex: 1 0 100%; order: 1; margin: 0; padding: 9px 0 0; border: none; border-top: 1px solid var(--pw-line); grid-template-columns: auto 1fr auto 1fr; font-size: 11px; gap: 3px 6px; }
+  .pw-actions { gap: 4px; }
+  .pw-link-btn { padding-inline: 5px; }
+}
+@container pw-panel (max-width: 490px) {
+  .pw-quick-actions .pw-link-btn { gap: 3px; padding-inline: 4px; }
+  .pw-page .pw-quick-actions .pw-link-btn svg { width: 14px; height: 14px; }
+  .pw-quick-actions:lang(en) .pw-link-btn[aria-expanded] svg,
+  .pw-quick-actions:lang(en) .pw-analyse svg { display: none; }
+}
+@container pw-panel (max-width: 440px) {
+  .pw-manage span { display: none; }
+  .pw-actions { gap: 3px; }
+}
+@container pw-panel (max-width: 385px) {
+  .pw-times { grid-template-columns: auto 1fr; }
+  .pw-page .pw-quick-actions .pw-link-btn:not(.pw-save) svg { display: none; }
+  .pw-quick-actions .pw-link-btn { font-size: 11px; }
+}
+@container pw-panel (max-width: 310px) {
+  .pw-quick-actions .pw-link-btn { padding-inline: 3px; }
+  .pw-page .pw-quick-actions .pw-save svg { display: none; }
+  .pw-chip-row { gap: 3px 6px; }
+  .pw-date { margin-inline-start: 0; }
+}
+@container pw-panel (max-width: 355px) {
+  .pw-radar, .pw-page .pw-tab svg { display: none; }
+  .pw-scanbar .pw-btn { padding-inline: 8px; }
+}
+`
 
     /** Insert the style element once per page. */
     function ensureStyle() {
@@ -477,6 +547,24 @@ window.__ModuleLoader__.load({
         h('path', { d: 'M13 8a5 5 0 1 1-1.6-3.7', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }),
         h('path', { d: 'M13.2 2.4v2.9H10.3', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }))
     }
+    /** Only rotate the radar sweep while a scan is in progress. */
+    function ScanRadar() {
+      return h('svg', { className: 'pw-radar', viewBox: '0 0 64 64', 'aria-hidden': true, fill: 'none' },
+        h('circle', { cx: 32, cy: 32, r: 30, fill: 'currentColor', opacity: 0.06 }),
+        h('g', { stroke: 'currentColor', opacity: 0.32 },
+          [10, 20, 30].map((r) => h('circle', { key: r, cx: 32, cy: 32, r })),
+          h('path', { d: 'M32 2v60M2 32h60', strokeDasharray: '2 3' })),
+        h('g', { className: 'pw-ray' },
+          h('path', { d: 'M32 32V2a30 30 0 0 1 24 12Z', fill: 'currentColor', opacity: 0.16 }),
+          h('path', { d: 'M32 32l24-18', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round' })),
+        h('g', { fill: 'currentColor' },
+          h('circle', { cx: 32, cy: 32, r: 3 }),
+          h('circle', { cx: 14, cy: 23, r: 2.5 }),
+          h('circle', { cx: 40, cy: 48, r: 2.5 })),
+        h('circle', { cx: 48, cy: 20, r: 6, fill: 'var(--dsw-alias-state-success-primary)', opacity: 0.18 }),
+        h('circle', { cx: 48, cy: 20, r: 3, fill: 'var(--dsw-alias-state-success-primary)' }))
+    }
+
     function IconSliders() {
       return h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true, focusable: 'false' },
         h('path', { d: 'M2.5 5h3.2M8.6 5h4.9M2.5 11h4.4M9.8 11h3.7', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.4, 'stroke-linecap': 'round' }),
@@ -780,29 +868,27 @@ window.__ModuleLoader__.load({
       const date = paper.publishedAt ?? when(paper.at, '')
       const pages = typeof paper.pages === 'string' && paper.pages.length > 0 ? paper.pages : null
       const abstract = typeof paper.abstract === 'string' ? paper.abstract : ''
-      const key = String(paper.key ?? paper.id ?? paper.title)
+      const key = paperCardKey(paper)
       const dupEntry = libDup === undefined || libDup === null ? null : libDup[key]
       return h('li', { className: 'pw-card' },
         h('div', { className: 'pw-chip-row' },
+          paper.sourceTitle ? h('span', { className: 'pw-source', title: paper.sourceTitle },
+            h(IconLibrary), paper.sourceTitle) : null,
           container === null ? null : h('span', { className: 'pw-chip pw-chip-venue', title: container }, container),
-          typeof date === 'string' && date.length > 0 ? h('span', null, date) : null,
           pages === null ? null : h('span', null, `pp. ${pages}`),
-          typeof paper.sourceTitle === 'string' && paper.sourceTitle.length > 0
-            ? h('span', null, paper.sourceTitle)
-            : null,
-        ),
+          date ? h('span', { className: 'pw-date' }, date) : null),
         href === null
           ? h('span', { className: 'pw-title-text' }, paper.title)
-          : h('a', { className: 'pw-title-link', href, target: '_blank', rel: 'noreferrer' }, paper.title),
+          : h('a', { className: 'pw-title-link', href, target: '_blank', rel: 'noreferrer' }, paper.title, h(IconExternal)),
         typeof paper.authors === 'string' && paper.authors.length > 0
           ? h('div', { className: 'pw-authors' }, paper.authors)
           : null,
         expanded && abstract.length > 0 ? h('div', { className: 'pw-abstract' }, abstract) : null,
         (pdf !== null || abstract.length > 0 || onSend !== undefined || onSaveLibrary !== undefined)
-          ? h('div', { className: 'pw-actions' },
+          ? h('div', { className: 'pw-actions pw-quick-actions' },
             pdf === null ? null : h('button', {
               type: 'button',
-              className: 'pw-link-btn',
+              className: 'pw-link-btn pw-pdf',
               disabled: pdfBusy === true,
               title: t('action.pdf'),
               onClick: () => onOpenPdf(paper, key),
@@ -817,12 +903,14 @@ window.__ModuleLoader__.load({
                 className: 'pw-link-btn',
                 'aria-expanded': expanded ? 'true' : 'false',
                 onClick: () => onToggle(key),
-              }, expanded ? t('action.less') : t('action.abstract')),
+              }, expanded ? t('action.less') : t('action.abstract'),
+              h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true },
+                h('path', { d: 'M4 6l4 4 4-4', stroke: 'currentColor', strokeWidth: 1.5, strokeLinecap: 'round', fill: 'none' }))),
             onAnalyse === undefined
               ? null
               : h('button', {
                 type: 'button',
-                className: 'pw-link-btn',
+                className: 'pw-link-btn pw-analyse',
                 disabled: archive?.phase === 'loading',
                 onClick: () => onAnalyse(key),
               }, archive?.phase === 'loading'
@@ -845,7 +933,7 @@ window.__ModuleLoader__.load({
               ? null
               : h('button', {
                 type: 'button',
-                className: 'pw-link-btn',
+                className: 'pw-link-btn pw-save',
                 disabled: savingLib === true,
                 onClick: () => onSaveLibrary(paper, key),
                 title: t('library.add'),
@@ -1160,9 +1248,8 @@ window.__ModuleLoader__.load({
         try {
           const data = await analyseArchive(key)
           if (!alive.current) return
-          // Store the verdict under the card's key, but remember the canonical index
-          // key the Host resolved: the update list names papers by event id, and only
-          // the canonical key can be queued.
+          // Older events may have only an event id. Queue the canonical
+          // index key the Host resolved for that paper.
           setArchive((previous) => ({
             ...previous,
             [key]: { phase: 'ready', data, note: data.note ?? null, added: false, canonicalKey: data.key },
@@ -1476,66 +1563,44 @@ window.__ModuleLoader__.load({
       // once here so every outcome renders with the right tone and text.
       const shownNotice = typeof notice === 'string' ? { tone: 'note', text: notice } : notice
 
+      const scanBar = view === 'watch'
+        ? h('div', { className: 'pw-scanbar', 'aria-busy': busy || scanning },
+          h(ScanRadar),
+          h('div', { className: 'pw-metrics' },
+            h('div', { className: 'pw-metric' }, t('status.indexed'), h('strong', null, indexed.toLocaleString())),
+            h('div', { className: 'pw-metric' }, t('status.sources'), h('strong', null, configured.length))),
+          h('div', { className: 'pw-times' },
+            h('span', null, t('status.lastCheck')), h('time', null, when(data.lastCheckAt, t('status.never'))),
+            h('span', null, t('status.nextCheck')), h('time', null, when(data.nextCheckAt, t('status.never')))),
+          h('button', {
+            type: 'button', className: 'pw-btn pw-btn-primary', disabled: busy || scanning,
+            onClick: () => { void onCheck() },
+            'aria-busy': busy || scanning,
+          }, busy || scanning ? h('span', { className: 'pw-spin', 'aria-hidden': true }) : h(IconRefresh),
+          busy || scanning ? t('action.checking') : t('action.check')))
+        : null
+
       const header = h('div', { className: 'pw-head' },
-        h('div', { className: 'pw-title-row' },
-          view === 'sources'
-            ? h('button', { type: 'button', className: 'pw-icon-btn', onClick: () => { setView('watch') }, 'aria-label': t('action.back'), title: t('action.back') }, h(IconBack))
-            : null,
-          h('span', { className: 'pw-title' }, view === 'sources' ? t('sources.title') : t('type.title')),
-          view === 'sources'
-            ? null
-            : h('button', { type: 'button', className: 'pw-icon-btn', onClick: openSources, 'aria-label': t('action.manage'), title: t('action.manage') }, h(IconSliders)),
-        ),
-        // Two tabs: the watch view (updates plus its own scan control) and the
-        // search view. Splitting them keeps the scan action visible instead of
-        // hiding it behind an icon in a header that also carried a search box.
         view === 'sources'
-          ? null
-          : h('div', { className: 'pw-tabs', role: 'tablist', 'aria-label': t('a11y.tabs') },
-            h('button', {
-              type: 'button',
-              className: 'pw-tab',
-              role: 'tab',
-              'aria-selected': view === 'watch' ? 'true' : 'false',
-              onClick: () => setView('watch'),
-            }, h(IconBell), h('span', null, t('tab.watch')),
-            h('span', { className: 'pw-tab-count' }, String(Number(data.totalUpdates ?? 0)))),
-            h('button', {
-              type: 'button',
-              className: 'pw-tab',
-              role: 'tab',
-              'aria-selected': view === 'search' ? 'true' : 'false',
-              onClick: () => setView('search'),
-            }, h(IconSearch), h('span', null, t('tab.search'))),
-            h('button', {
-              type: 'button',
-              className: 'pw-tab',
-              role: 'tab',
-              'aria-selected': view === 'pending' ? 'true' : 'false',
-              onClick: () => { setView('pending'); void loadPending() },
-            }, h(IconArchive), h('span', null, t('tab.pending')),
-            pending.phase === 'ready' && pending.data.count > 0
-              ? h('span', { className: 'pw-tab-count' }, String(pending.data.count))
-              : null)),
-        view === 'sources'
-          ? null
-          : h('div', { className: 'pw-meta' },
-            h('span', null, `${t('status.sources')}: ${configured.length}`),
-            h('span', null, `${t('status.indexed')}: ${indexed}`),
-            h('span', null, `${t('status.lastCheck')}: ${when(data.lastCheckAt, t('status.never'))}`)),
-        // The scan control belongs to the watch view and is a labelled button, so
-        // it cannot be mistaken for a decorative icon.
-        view === 'watch'
-          ? h('div', { className: 'pw-scanbar' },
-            h('button', {
-              type: 'button',
-              className: 'pw-btn pw-btn-primary',
-              disabled: busy,
-              onClick: () => { void onCheck() },
-              'aria-busy': busy ? 'true' : 'false',
-            }, busy ? h('span', { className: 'pw-spin', 'aria-hidden': true }) : h(IconRefresh), h('span', null, busy ? t('action.checking') : t('action.check'))),
-            h('span', { className: 'pw-status' }, `${t('status.nextCheck')}: ${when(data.nextCheckAt, t('status.never'))}`))
-          : null,
+          ? h('div', { className: 'pw-title-row' },
+            h('button', { type: 'button', className: 'pw-icon-btn', onClick: () => setView('watch'), 'aria-label': t('action.back'), title: t('action.back') }, h(IconBack)),
+            h('span', { className: 'pw-title' }, t('sources.title')))
+          : h('div', { className: 'pw-nav' },
+            h('div', { className: 'pw-tabs', role: 'tablist', 'aria-label': t('a11y.tabs') },
+              [
+                { id: 'watch', icon: IconBell, count: Number(data.totalUpdates ?? 0) },
+                { id: 'search', icon: IconSearch },
+                { id: 'pending', icon: IconArchive, count: pending.phase === 'ready' ? pending.data.count : 0 },
+              ].map(({ id, icon, count }) => h('button', {
+                key: id, type: 'button', className: 'pw-tab', role: 'tab', 'aria-selected': view === id,
+                onClick: () => {
+                  setView(id)
+                  if (id === 'pending') void loadPending()
+                },
+              }, h(icon), t(`tab.${id}`),
+              count > 0 ? h('span', { className: 'pw-tab-count' }, String(count)) : null))),
+            h('button', { type: 'button', className: 'pw-manage', onClick: openSources, 'aria-label': t('action.manage'), title: t('action.manage') },
+              h(IconSliders), h('span', null, t('action.manage')))),
         // A full sweep runs for minutes: a labelled strip with a real progress bar
         // rather than an indeterminate spinner that never seems to move.
         scan === null
@@ -1560,6 +1625,7 @@ window.__ModuleLoader__.load({
         view === 'search'
           ? h('div', { className: 'pw-search' },
             h('div', { className: 'pw-field' },
+              h(IconSearch),
               h('input', {
                 className: 'pw-input',
                 type: 'search',
@@ -1583,7 +1649,7 @@ window.__ModuleLoader__.load({
                 : h('button', { type: 'button', className: 'pw-icon-btn', onClick: onClear, 'aria-label': t('action.clear'), title: t('action.clear') },
                   h('svg', { viewBox: '0 0 16 16', 'aria-hidden': true, focusable: 'false' },
                     h('path', { d: 'M4.2 4.2l7.6 7.6M11.8 4.2l-7.6 7.6', fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-linecap': 'round' }))),
-              h('button', { type: 'button', className: 'pw-btn', onClick: () => { void submitSearch(query) }, disabled: query.trim().length === 0 },
+              h('button', { type: 'button', className: 'pw-btn pw-btn-primary', onClick: () => { void submitSearch(query) }, disabled: query.trim().length === 0 },
                 search?.phase === 'loading' ? t('action.searching') : t('action.search')),
             ),
             configured.length > 1
@@ -1708,7 +1774,12 @@ window.__ModuleLoader__.load({
         agentBusy === null
           ? null
           : h('div', { className: 'pw-status', role: 'status' }, fill(t('agent.busy'), { tool: agentBusy })),
-        header, h('div', { className: 'pw-body' }, body))
+        header, h('div', { className: 'pw-body', key: view }, scanBar, body))
+    }
+
+    /** Card actions and their visible state must use the same paper identity. */
+    function paperCardKey(paper) {
+      return String(paper.key ?? paper.id ?? paper.title)
     }
 
     /**
@@ -1729,17 +1800,14 @@ window.__ModuleLoader__.load({
             : fill(t('updates.emptyBody'), { count: indexed })))
       }
       return h('div', { className: 'pw-stack' },
-        h('div', { className: 'pw-list-head' },
-          h('span', null, h('strong', null, String(events.length)), ` ${t('status.updates')}`),
-          h('span', null, `${t('status.indexed')} ${indexed}`)),
+        events.length < data.totalUpdates
+          ? h('div', { className: 'pw-list-head' }, `${events.length} / ${data.totalUpdates} ${t('status.updates')}`)
+          : null,
         h('ul', { className: 'pw-list', 'aria-label': t('a11y.list') },
           events.map((event) => {
-            // A recorded event carries both an event id and the index key. The card is
-            // keyed by its event id, because that is what an analysis started from this
-            // card is stored under; the index key travels on the event for the Host.
-            const key = String(event.id ?? event.key ?? event.title)
+            const key = paperCardKey(event)
             return h(PaperCard, {
-              key,
+              key: event.id ?? key,
               paper: event,
               t,
               expanded: expanded[key] === true,
@@ -1795,7 +1863,7 @@ window.__ModuleLoader__.load({
           h('span', null, `「${search.query}」`)),
         h('ul', { className: 'pw-list', 'aria-label': t('a11y.list') },
           items.map((paper) => {
-            const key = String(paper.key ?? paper.title)
+            const key = paperCardKey(paper)
             return h(PaperCard, {
               key,
               paper: { ...paper, sourceTitle: sourceTitle(paper.sourceId) },
@@ -1994,7 +2062,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-actions' },
               entry.pdf === null ? null : h('button', {
                 type: 'button',
-                className: 'pw-link-btn',
+                className: 'pw-link-btn pw-pdf',
                 disabled: pdfBusy === entry.key,
                 title: t('action.pdf'),
                 onClick: () => openEntryPdf(entry),
@@ -2049,7 +2117,7 @@ window.__ModuleLoader__.load({
                 ? null
                 : h('button', {
                   type: 'button',
-                  className: 'pw-link-btn',
+                  className: 'pw-link-btn pw-save',
                   disabled: savingLib?.[entry.key] === true,
                   title: t('library.add'),
                   onClick: () => { void onSaveLibrary(entry) },
@@ -2235,12 +2303,10 @@ window.__ModuleLoader__.load({
       )
     }
 
-    /** Nav glyph: a page with a magnifier, matching the plugin's roster treatment. */
     /** Chat-bubble glyph for the send-to-conversation card action. */
     function IconChat() {
       return h('svg', {
         viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false',
-        style: { display: 'block' },
       },
       h('path', {
         d: 'M2.5 3.5h11v7h-5.6l-3.2 2.6V10.5H2.5z',
@@ -2248,14 +2314,13 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    /** Open-book glyph for the add-to-library card action. */
+    /** Open book beside a publication name and the save action. */
     function IconLibrary() {
       return h('svg', {
         viewBox: '0 0 16 16', width: 14, height: 14, 'aria-hidden': true, focusable: 'false',
-        style: { display: 'block' },
       },
       h('path', {
-        d: 'M2.75 2.5h5.75v11H3.75a1 1 0 0 1-1-1zM8.5 2.5h5.75v10a1 1 0 0 1-1 1H8.5z',
+        d: 'M8 4Q5.5 2 1.5 3v9Q5.5 11 8 13q2.5-2 6.5-1V3Q10.5 2 8 4v9',
         fill: 'none', stroke: 'currentColor', 'stroke-width': 1.3, 'stroke-linejoin': 'round',
       }))
     }
