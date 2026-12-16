@@ -171,7 +171,7 @@ const treesReady = {
   },
 }
 const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, trees = { phase: 'loading' }, treeViews = { mine: freshBrowse, uqmr: freshBrowse }, treePapers = { phase: 'ready', data: { total: 0, papers: [] } }, settings = ready, dupPrompt = null, treeEditor = null, sideCollapsed = false }) => {
-  const found = { classes: [], text: [] }
+  const found = { classes: [], text: [], elements: [] }
   collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null, treeEditor, sideCollapsed]), found)
   return found
 }
@@ -218,6 +218,13 @@ found = renderView({ view: { name: 'dicts' }, trees: treesReady, treePapers: { p
 assertClasses(found, 'dicts', ['pm-tree-layout', 'pm-tree-side', 'pm-tree-head', 'pm-tree-head-label', 'pm-tree-head-actions', 'pm-tree-list', 'pm-tree-item', 'pm-tree-name', 'pm-tree-count', 'pm-tree-caret', 'pm-tree-children', 'pm-tree-main', 'pm-stack', 'pm-list-card', 'pm-card'])
 if (!found.text.includes('全部文献') || !found.text.includes('未分类')) throw new Error('tree sidebar fixed rows missing')
 if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('tree nodes missing')
+const draggable = found.elements.find(el => el.props.draggable)
+assert.ok(draggable)
+const transfer = new Map()
+draggable.props.onDragStart({ dataTransfer: { setData: (type, id) => transfer.set(type, id) } })
+assert.equal(transfer.get('application/x-uqmr-paper'), 'p1')
+const rows = found.elements.filter(el => el.props.className === 'pm-tree-item')
+assert.deepEqual(rows.map(row => !!row.props.onDrop), [false, false, true, true])
 if (!found.classes.includes('pm-tree-caret-spacer')) throw new Error('leaf nodes need a caret spacer')
 
 // The tree editor renders inline where it was opened: root-level create
@@ -232,7 +239,8 @@ found = renderView({ view: { name: 'dicts' }, trees: treesReady, treeViews: { mi
 if (found.classes.includes('pm-tree-children')) throw new Error('collapsed node must hide its children')
 if (!found.classes.includes('pm-tree-caret')) throw new Error('collapsed node still needs its caret')
 found = renderView({ view: { name: 'dicts' }, trees: treesReady, sideCollapsed: true })
-assertClasses(found, 'side collapsed', ['pm-tree-side-collapsed', 'pm-tree-side-toggle'])
+assertClasses(found, 'side collapsed', ['pm-tree-main', 'pm-tree-side-toggle'])
+if (found.classes.includes('pm-tree-side')) throw new Error('collapsed sidebar must not reserve a column')
 if (found.classes.includes('pm-tree-list')) throw new Error('collapsed sidebar must hide the tree list')
 
 // The sibling tab shows the other tree; its empty list uses the tree copy.

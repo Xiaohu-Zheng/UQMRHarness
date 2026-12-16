@@ -21,9 +21,13 @@ The add and edit forms use the same hierarchical dropdown for both fields. **My 
 
 ## Category trees
 
+In **My papers** and **UQMR papers**, drag a card onto a category to move it. Starting a drag opens a hidden sidebar. Hover over a collapsed branch to reveal its children. The sidebar and results scroll independently. When collapsed, the sidebar reopens from the button beside the search field.
+
+A drop sends `PUT /paper-management/paper-category` with `paperId` and `categoryId`. It replaces all memberships in the destination tree with that exact node and preserves the other tree. Personal categories set `direction` from the node name. UQMR categories set `taxonomyRef` from the preset path or clear it for custom nodes, which remain linked by ID.
+
 Every paper can also attach to any number of nodes across two persistent trees — the `categoryIds` field (at most 200 per paper). **我的文献** is free-form; **UQMR文献** is seeded on first open with the taxonomy's five directions and 29 sub-categories, so its names are the B-track vocabulary. Trees grow to 8 levels; the tree routes create nodes, rename and move them (same tree, cycle- and depth-checked), and remove a node together with its subtree — the removal detaches exactly those attachments, so the papers fall into the tree's 未分类 row.
 
-Saving a paper derives its attachments by exact name: a `taxonomyRef` matches the seeded UQMR node carrying that path, and a `direction` matches a same-named 我的文献 node. The form never sends `categoryIds` — an edit that changes either track field re-derives the attachments the same way, while an explicit `categoryIds` list always wins. Nothing is created automatically — a paper matching nothing stays uncategorized, and `/paper-management/paper-category` then attaches or detaches one node at a time. The panel reads one tree as a snapshot (`GET /paper-management/tree?which=mine|uqmr`) with per-node direct-mount counts, and lists a subtree's or the uncategorized papers through the papers route's `category`/`uncategorized` filters.
+Saving a paper derives its attachments by exact name: a `taxonomyRef` matches the seeded UQMR node carrying that path, and a `direction` matches a same-named 我的文献 node. The form never sends `categoryIds` — an edit re-derives attachments only for the track whose field changed, while an explicit `categoryIds` list always wins. Nothing is created automatically — a paper matching nothing stays uncategorized, and `/paper-management/paper-category` then attaches or detaches one node at a time. The panel reads one tree as a snapshot (`GET /paper-management/tree?which=mine|uqmr`) with per-node direct-mount counts, and lists a subtree's or the uncategorized papers through the papers route's `category`/`uncategorized` filters.
 
 ## Duplicate handling
 

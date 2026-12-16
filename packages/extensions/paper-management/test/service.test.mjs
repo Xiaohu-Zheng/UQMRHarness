@@ -433,6 +433,31 @@ try {
     assert.deepEqual(detach.paper.categoryIds, [seededLeaf.id])
     assert.equal((await t.detachCategory(b1.paper.id, dirNode.category.id)).status, 'detached')
 
+    // A drop selects an exact node, even if another branch has the same name.
+    const dragged = await t.addPaper({ title: 'Drag fixture', categoryIds: [dirNode.category.id, algNode.category.id, seededLeaf.id] })
+    const drop = categoryId => ht1.web.dispatch('PUT', '/paper-management/paper-category',
+      { paperId: dragged.paper.id, categoryId })
+    const moved = await drop(twin.category.id)
+    assert.equal(moved.status, 200)
+    assert.equal(moved.json.paper.direction, 'MCMC')
+    assert.deepEqual(moved.json.paper.categoryIds, [seededLeaf.id, twin.category.id])
+    assert.deepEqual((await drop(twin.category.id)).json.paper, moved.json.paper)
+    assert.equal((await drop('cat_missing')).status, 400)
+    assert.deepEqual(t.getPaper(dragged.paper.id), moved.json.paper)
+    const movedAgain = await drop(seededRoot.id)
+    assert.equal(movedAgain.json.paper.taxonomyRef, seededRoot.sourcePath)
+    assert.deepEqual(movedAgain.json.paper.categoryIds, [twin.category.id, seededRoot.id])
+    assert.equal(t.tree('mine').counts[twin.category.id], 1)
+    const changedTrack = await t.updatePaper(dragged.paper.id, { taxonomyRef: seededLeaf.sourcePath })
+    assert.deepEqual(changedTrack.paper.categoryIds, [twin.category.id, seededLeaf.id])
+    const custom = await t.createCategory({ tree: 'uqmr', name: '自建分组' })
+    const movedCustom = await drop(custom.category.id)
+    assert.equal(movedCustom.json.paper.taxonomyRef, '')
+    assert.deepEqual(movedCustom.json.paper.categoryIds, [twin.category.id, custom.category.id])
+    assert.equal((await drop(group.category.id)).json.paper.categoryIds.includes(custom.category.id), true)
+    await t.removePaper(dragged.paper.id)
+    await t.removeCategory(custom.category.id)
+
     // Removing a node unbinds its whole subtree from every paper and keeps
     // their updatedAt: attachment bookkeeping is not a content edit.
     const beforeRemove = t.getPaper(b3.paper.id).updatedAt

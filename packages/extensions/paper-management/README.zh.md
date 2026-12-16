@@ -21,9 +21,13 @@
 
 ## 分类树
 
+在**我的文献**或 **UQMR文献**中，按住论文卡片拖到目标分类，松开鼠标即可移动。开始拖动时，收起的分类栏会自动展开。悬停在折叠的分类上可展开子分类。分类栏与论文列表可独立滚动，收起后可从搜索框旁重新展开。
+
+拖放通过 `PUT /paper-management/paper-category` 发送 `paperId` 和 `categoryId`，将目标树内的全部归属替换为该节点，保留另一棵树的归属。个人分类按节点名称更新 `direction`。UQMR 预置分类按路径更新 `taxonomyRef`，自建分类则清空该字段并按节点 ID 保存归属。
+
 每篇论文还可以挂到两棵持久树的任意多个节点上 —— 即 `categoryIds` 字段（每篇至多 200 个）。**我的文献**完全自由；**UQMR文献**在首次打开时以分类表的五个方向和 29 个子类别预置，其名称就是 B 轨词表。树最深 8 层；树路由支持创建节点、重命名与移动（限同树，带环与深度校验）、以及连同子树一起删除节点 —— 删除会解绑恰好这些挂载，让论文落入该树的 未分类 行。
 
-保存论文时按精确名称推导挂载：`taxonomyRef` 匹配携带该路径的 UQMR 预置节点；`direction` 匹配同名的 我的文献 节点。表单从不发送 `categoryIds` —— 编辑时改动任一轨字段会以同样方式重新推导，显式 `categoryIds` 列表则始终优先。不会自动创建任何节点 —— 一篇什么都匹配不上的论文保持未分类，`/paper-management/paper-category` 随后一次挂载或解绑一个节点。面板以快照读取一棵树（`GET /paper-management/tree?which=mine|uqmr`），带每节点直接挂载数，经 papers 路由的 `category`/`uncategorized` 过滤参数列出某个子树或未分类的论文。
+保存论文时按精确名称推导挂载：`taxonomyRef` 匹配携带该路径的 UQMR 预置节点；`direction` 匹配同名的 我的文献 节点。表单从不发送 `categoryIds` —— 编辑时只重新推导字段有改动的那棵树的归属，显式 `categoryIds` 列表则始终优先。不会自动创建任何节点 —— 一篇什么都匹配不上的论文保持未分类，`/paper-management/paper-category` 随后一次挂载或解绑一个节点。面板以快照读取一棵树（`GET /paper-management/tree?which=mine|uqmr`），带每节点直接挂载数，经 papers 路由的 `category`/`uncategorized` 过滤参数列出某个子树或未分类的论文。
 
 ## 判重
 

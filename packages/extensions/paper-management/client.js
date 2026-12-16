@@ -112,6 +112,8 @@ window.__ModuleLoader__.load({
       'tree.cancel': '取消',
       'tree.collapseSide': '收起分类栏',
       'tree.expandSide': '展开分类栏',
+      'tree.drag': '按住论文卡片，拖到目标分类',
+      'tree.moved': '已移至「{name}」',
       'tree.collapse': '折叠子分类',
       'tree.expand': '展开子分类',
       'tree.confirmRemove': '删除分类「{name}」？其子分类将一并删除，相关文献的此归属会被移除（论文本身保留）。',
@@ -224,6 +226,8 @@ window.__ModuleLoader__.load({
       'tree.cancel': 'Cancel',
       'tree.collapseSide': 'Collapse the tree panel',
       'tree.expandSide': 'Expand the tree panel',
+      'tree.drag': 'Drag a paper card to a category',
+      'tree.moved': 'Moved to “{name}”',
       'tree.collapse': 'Collapse sub-categories',
       'tree.expand': 'Expand sub-categories',
       'tree.confirmRemove': 'Delete "{name}"? Its sub-categories are removed too, and papers lose this attachment (the papers stay).',
@@ -352,7 +356,6 @@ window.__ModuleLoader__.load({
 .pm-library-controls { position: sticky; top: 0; z-index: 1; margin: 0 -5px; padding: 14px 5px 13px; background: var(--pm-canvas); }
 @media (max-height: 530px) { .pm-library-controls { position: static; } }
 .pm-field { flex-basis: 170px; }
-.pm-tree-main .pm-field { flex: 1; }
 .pm-seg { display: inline-flex; padding: 3px; gap: 2px; border: 1px solid var(--pm-line); background: var(--pm-surface); border-radius: 10px; }
 .pm-seg-btn { display: grid; place-items: center; width: 32px; height: 28px; padding: 0; color: var(--pm-muted); background: transparent; border: 0; border-radius: 7px; cursor: pointer; }
 .pm-seg-btn[aria-pressed="true"] { color: var(--pm-accent); background: var(--pm-soft); }
@@ -455,11 +458,23 @@ window.__ModuleLoader__.load({
 .pm-kv-line { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pm-kv-path { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; overflow-wrap: anywhere; }
 
-.pm-tree-layout { display: flex; gap: 12px; align-items: flex-start; }
-.pm-tree-side { flex: 0 0 clamp(190px, 30%, 245px); min-width: 0; max-height: 70vh; position: sticky; top: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: 14px; }
-.pm-tree-side > .pm-tree-list { min-height: 0; overflow: auto; scrollbar-width: thin; }
-.pm-tree-side-collapsed { flex: 0 0 32px; padding: 0; align-items: center; }
-.pm-tree-main { flex: 1; min-width: 0; }
+.pm-body:has(> .pm-tree-layout) { overflow: hidden; padding-bottom: 14px; }
+.pm-tree-layout { display: flex; gap: 12px; height: 100%; }
+.pm-tree-side { flex: 0 0 clamp(184px, 30%, 245px); min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 7px; padding: 8px; background: var(--pm-surface); border: 1px solid var(--pm-line); border-radius: 14px; }
+.pm-tree-list, .pm-tree-results { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.pm-tree-main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.pm-tree-main .pm-toolbar { flex-wrap: nowrap; margin-bottom: 8px; }
+.pm-tree-main .pm-toolbar .pm-field { flex: 1; }
+.pm-tree-main .pm-tree-side-toggle { width: 36px; height: 36px; padding: 0; color: var(--pm-accent); background: var(--pm-surface); }
+.pm-tree-results { padding: 3px 3px 12px; }
+.pm-tree-feedback { flex: 1; min-width: 0; text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--pm-accent); }
+.pm-tree-main .pm-list-card[draggable="true"], .pm-tree-main .pm-list-card[draggable="true"] .pm-list-title { cursor: grab; user-select: none; }
+.pm-tree-main .pm-list-card[draggable="true"]:active { cursor: grabbing; }
+.pm-tree-dragging .pm-tree-item .pm-tree-item-actions { display: none; }
+.pm-tree-dragging .pm-tree-item.pm-drop-target { color: var(--pm-accent); background: var(--pm-soft); box-shadow: inset 0 0 0 1.5px var(--pm-accent); }
+.pm-tree-dragging .pm-tree-item.pm-drop-target::after { content: '＋'; font-weight: 600; }
+.pm-tree-dragging .pm-tree-item > * { pointer-events: none; }
+.pm-tree-dragging .pm-tree-item { min-height: 28px; }
 .pm-tree-head { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding-inline-start: 6px; }
 .pm-tree-head-actions { display: inline-flex; }
 .pm-tree-head-label { color: var(--pm-ink); font-size: 13px; font-weight: 600; }
@@ -474,10 +489,9 @@ window.__ModuleLoader__.load({
 @media (hover: hover) {
   .pm-tree-item:not(:hover):not(:focus-within) .pm-tree-item-actions { display: none; }
 }
-@container pm-panel (max-width: 560px) {
-  .pm-tree-layout { flex-direction: column; align-items: stretch; }
-  .pm-tree-side { position: static; flex: none; max-height: 32vh; }
-  .pm-tree-side-collapsed { align-self: flex-start; }
+@container pm-panel (max-width: 510px) {
+  .pm-tree-layout { flex-direction: column; }
+  .pm-tree-side { flex: 0 1 auto; max-height: 44%; }
 }
 .pm-tree-caret { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 22px; padding: 0; border: none; background: none; color: var(--dsw-alias-label-tertiary); cursor: pointer; font-size: 10px; }
 .pm-tree-caret-spacer { flex: none; width: 16px; }
@@ -571,6 +585,7 @@ window.__ModuleLoader__.load({
       const paths = {
         search: 'M15 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 4 4.5 4.5',
         grid: 'M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z',
+        collapse: 'M12.5 5 7.5 10l5 5',
         list: 'M3 4.5h1M3 10h1M3 15.5h1M7.5 4.5H17M7.5 10H17M7.5 15.5H17',
         monitor: 'M16.8 7A7.5 7.5 0 1 1 13 3.2M14 10a4 4 0 1 1-4-4M10 10l7-7M9 10a1 1 0 1 0 2 0 1 1 0 0 0-2 0Z',
         pending: 'M3 3h14v4H3zM4 7v10h12V7M8 10h4',
@@ -823,8 +838,7 @@ window.__ModuleLoader__.load({
           publicationDate: draft.publicationDate.trim(),
           notes: draft.notes,
         }
-        // The form never sends categoryIds: the server re-derives the
-        // attachments by name from direction and UQMR ref on every save.
+        // Omit categoryIds so an edit preserves the unchanged tree's exact nodes.
         onSubmit(input)
       }
       const mine = React.useMemo(() => personalRows(treeNodes?.mine ?? [], dictNames.direction ?? [], t), [treeNodes, dictNames, t])
@@ -880,7 +894,7 @@ window.__ModuleLoader__.load({
      * List cards condense these details for browsing alongside a category tree.
      * The title is the keyboard entry point for the clickable card.
      */
-    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [] }) {
+    function PaperCard({ t, doc, onOpen, onEdit, onDelete, compact = false, categoryNames = [], dragProps }) {
       const labels = [...new Set([doc.direction, ...categoryNames].filter(Boolean))]
       const chips = labels.slice(0, 2).map((name) => h('span', { key: `label:${name}`, className: 'pm-chip', title: name }, name))
       if (labels.length > 2) chips.push(h('span', { key: 'more', className: 'pm-chip pm-chip-muted', title: labels.slice(2).join(' · ') }, `+${labels.length - 2}`))
@@ -900,7 +914,7 @@ window.__ModuleLoader__.load({
       }, doc.title)
       const byline = meta ? h('div', { className: 'pm-card-meta', title: meta }, meta) : null
       if (compact) {
-        return h('div', { className: 'pm-card pm-list-card', onClick: onOpen },
+        return h('div', { className: 'pm-card pm-list-card', onClick: onOpen, ...dragProps },
           h('div', { className: 'pm-list-main' }, title, byline),
           chips.length > 0 ? h('div', { className: 'pm-list-side' }, chips) : null,
           actions)
@@ -1092,18 +1106,10 @@ window.__ModuleLoader__.load({
      * `'?'` for uncategorized (no category id can collide with it).
      */
     function CategoryTree({
-      t, label, ready, selected, busy, collapsedIds, sideCollapsed,
+      t, label, ready, selected, busy, collapsedIds, dropProps,
       onSelect, onToggleNode, onToggleSide, onCreate, onRename, onRemove,
       editor, onEditorDraft, onEditorSubmit, onEditorCancel,
     }) {
-      if (sideCollapsed) {
-        return h('aside', { className: 'pm-tree-side pm-tree-side-collapsed' },
-          h('button', {
-            type: 'button', className: 'pm-icon-btn pm-tree-side-toggle',
-            title: t('tree.expandSide'), 'aria-label': t('tree.expandSide'),
-            onClick: onToggleSide,
-          }, '›'))
-      }
       const byParent = new Map()
       for (const node of ready.nodes) {
         const list = byParent.get(node.parentId) ?? []
@@ -1158,7 +1164,7 @@ window.__ModuleLoader__.load({
         const collapsed = collapsedIds.includes(node.id)
         return h('div', { key: node.id },
           h('div', {
-            className: 'pm-tree-item', 'aria-selected': selected === node.id,
+            ...dropProps(node), 'aria-selected': selected === node.id,
             onClick: () => onSelect(node.id),
           },
           children.length > 0
@@ -1193,7 +1199,7 @@ window.__ModuleLoader__.load({
               type: 'button', className: 'pm-icon-btn pm-tree-side-toggle',
               title: t('tree.collapseSide'), 'aria-label': t('tree.collapseSide'),
               onClick: onToggleSide,
-            }, '‹'))),
+            }, h(PaperIcon, { name: 'collapse' })))),
         h('div', { className: 'pm-tree-list' },
           row('', t('tree.all'), selected === '', ready.mounted ?? 0),
           row('?', t('tree.uncategorized'), selected === '?', ready.uncategorized),
@@ -1202,17 +1208,57 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * One category-tree tab: the sticky sidebar beside the papers under the
+     * One category-tree tab: the scrollable sidebar beside the papers under the
      * current selection — all papers, uncategorized, or one category subtree
      * (the server aggregates descendants). The right column keeps the
      * search, the compact card list, and the pager.
      */
     function TreeBrowseView({
-      t, label, ready, papers, browse, onBrowse, busy,
+      t, label, ready, papers, browse, onBrowse, busy, feedback,
       collapsedIds, sideCollapsed, onToggleNode, onToggleSide,
       editor, onEditorDraft, onEditorSubmit, onEditorCancel,
-      onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames,
+      onCreate, onRename, onRemove, onOpen, onEdit, onDelete, categoryNames, onMove,
     }) {
+      const [drag, setDrag] = React.useState(null)
+      const target = drag?.target
+      React.useEffect(() => {
+        if (!target || !collapsedIds.includes(target)) return
+        const timer = setTimeout(() => onToggleNode(target), 550)
+        return () => clearTimeout(timer)
+      }, [target, collapsedIds, onToggleNode])
+
+      // Only accept a drag that started on a card in this mounted tree.
+      const dragProps = (doc) => ({
+        draggable: !busy && !!ready,
+        title: t('tree.drag'),
+        onDragStart: (event) => {
+          event.dataTransfer.effectAllowed = 'move'
+          event.dataTransfer.setData('application/x-uqmr-paper', doc.id)
+          setDrag({ paperId: doc.id, target: null })
+          if (sideCollapsed) onToggleSide()
+        },
+        onDragEnd: () => setDrag(null),
+      })
+      const dropProps = (node) => ({
+        className: target === node.id ? 'pm-tree-item pm-drop-target' : 'pm-tree-item',
+        onDragOver: (event) => {
+          if (!drag || busy) return
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'move'
+          if (target !== node.id) setDrag({ ...drag, target: node.id })
+        },
+        onDragLeave: () => {
+          if (target === node.id) setDrag({ ...drag, target: null })
+        },
+        onDrop: (event) => {
+          if (!drag || busy) return
+          event.preventDefault()
+          setDrag(null)
+          if (event.dataTransfer.getData('application/x-uqmr-paper') === drag.paperId) {
+            onMove(drag.paperId, node)
+          }
+        },
+      })
       const selected = browse.uncategorized ? '?' : browse.node
       const select = (key) => {
         if (key === '?') onBrowse({ node: '', uncategorized: true, page: 0 })
@@ -1223,17 +1269,22 @@ window.__ModuleLoader__.load({
       const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
       const cards = papers.phase === 'ready' ? papers.data.papers : []
       const searching = browse.q.trim() !== ''
-      return h('div', { className: 'pm-tree-layout' },
-        ready !== null
+      return h('div', { className: drag ? 'pm-tree-layout pm-tree-dragging' : 'pm-tree-layout' },
+        ready !== null && !sideCollapsed
           ? h(CategoryTree, {
             t, label, ready, selected, busy,
-            collapsedIds, sideCollapsed, onToggleNode, onToggleSide,
+            collapsedIds, dropProps, onToggleNode, onToggleSide,
             editor, onEditorDraft, onEditorSubmit, onEditorCancel,
             onSelect: select, onCreate, onRename, onRemove,
           })
           : null,
         h('main', { className: 'pm-tree-main' },
           h('div', { className: 'pm-toolbar' },
+            sideCollapsed ? h('button', {
+              type: 'button', className: 'pm-btn pm-tree-side-toggle',
+              title: t('tree.expandSide'), 'aria-label': t('tree.expandSide'),
+              onClick: onToggleSide,
+            }, h(IconTree)) : null,
             h('div', { className: 'pm-field' },
               h(PaperIcon, { name: 'search' }),
               h('input', {
@@ -1245,9 +1296,10 @@ window.__ModuleLoader__.load({
             ? h('div', { className: 'pm-status' }, t('status.loading'))
             : papers.phase === 'error'
               ? h('div', { className: 'pm-error' }, `${t('status.error')}: ${papers.message}`)
-              : h('div', null,
+              : h('div', { className: 'pm-tree-results' },
                 h('div', { className: 'pm-list-head' },
                   h('span', null, fill(t('paper.count'), { total })),
+                  feedback ? h('span', { className: 'pm-tree-feedback', role: 'status', title: feedback }, feedback) : null,
                   pageCount > 1 ? h('span', null, `${page + 1} / ${pageCount}`) : null),
                 cards.length === 0
                   ? h('div', { className: 'pm-empty' },
@@ -1257,6 +1309,7 @@ window.__ModuleLoader__.load({
                   : h('div', { className: 'pm-stack' },
                     cards.map((doc) => h(PaperCard, {
                       key: doc.id, t, doc, compact: true, categoryNames: categoryNames(doc),
+                      dragProps: dragProps(doc),
                       onOpen: () => onOpen(doc),
                       onEdit: () => onEdit(doc),
                       onDelete: () => onDelete(doc),
@@ -1646,6 +1699,31 @@ window.__ModuleLoader__.load({
         }
       }, [refreshPapers, t])
 
+      React.useEffect(() => {
+        if (notice?.tone !== 'moved') return
+        const timer = setTimeout(() => setNotice(null), 2500)
+        return () => clearTimeout(timer)
+      }, [notice])
+
+      const movePaper = React.useCallback(async (paperId, node) => {
+        setBusy(true)
+        try {
+          await requestJson(routeUrl('paper-category'), {
+            method: 'PUT',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ paperId, categoryId: node.id }),
+          })
+          if (!alive.current) return
+          refreshPapers()
+          void loadDicts()
+          setNotice({ tone: 'moved', text: fill(t('tree.moved'), { name: node.name }) })
+        } catch (error) {
+          if (alive.current) setNotice({ tone: 'error', text: String(error?.message ?? error) })
+        } finally {
+          if (alive.current) setBusy(false)
+        }
+      }, [refreshPapers, loadDicts, t])
+
       /** Open the inline editor: create under `parentId` or rename `node`. */
       const openTreeEditor = React.useCallback((mode, parentId, node) => {
         setTreeEditor({ mode, parentId, node, draft: node?.name ?? '' })
@@ -1793,7 +1871,7 @@ window.__ModuleLoader__.load({
             tab.id === 'library' && summary.phase === 'ready'
               ? h('span', { className: 'pm-tab-count' }, summary.data.paperCount)
               : null))),
-          notice !== null && view.name !== 'settings'
+          notice !== null && notice.tone !== 'moved' && view.name !== 'settings'
             ? h('div', {
               className: notice.tone === 'error' ? 'pm-notice pm-notice-error' : 'pm-notice pm-notice-note',
               role: notice.tone === 'error' ? 'alert' : 'status',
@@ -1857,6 +1935,8 @@ window.__ModuleLoader__.load({
                       onCreate: (parentId) => openTreeEditor('create', parentId, null),
                       onRename: (node) => openTreeEditor('rename', '', node),
                       onRemove: (node) => removeCategory(activeTree, node),
+                      onMove: movePaper,
+                      feedback: notice?.tone === 'moved' ? notice.text : null,
                       onOpen: openDetail, onEdit: openDocEdit, onDelete: removePaper,
                     })
                     : view.name === 'settings'

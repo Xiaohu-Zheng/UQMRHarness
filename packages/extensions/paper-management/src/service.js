@@ -389,7 +389,7 @@ export class PaperLibraryService extends Service {
    * Update one paper's editable fields. A changed title or `sourceRef` that
    * would collide with another paper is reported back untouched. A changed
    * direction or `taxonomyRef` without an explicit `categoryIds` list
-   * re-derives the name-based tree attachments.
+   * re-derives attachments only in the tree whose field changed.
    * @param id - paper id.
    * @param patch - the fields to replace; omitted fields keep their values.
    * @returns `{ status: 'updated', paper }`, `{ status: 'not-found' }`,
@@ -401,8 +401,9 @@ export class PaperLibraryService extends Service {
     if (existing === undefined) return { status: 'not-found' }
     const cleaned = cleanPaperInput(patch, { requireTitle: false, withSourceRef: false })
     if (cleaned.error !== undefined) return cleaned
-    const trackChanged = (cleaned.value.direction !== undefined && cleaned.value.direction !== existing.direction)
-      || (cleaned.value.taxonomyRef !== undefined && cleaned.value.taxonomyRef !== existing.taxonomyRef)
+    const changedTrees = new Set()
+    if (cleaned.value.direction !== undefined && cleaned.value.direction !== existing.direction) changedTrees.add('mine')
+    if (cleaned.value.taxonomyRef !== undefined && cleaned.value.taxonomyRef !== existing.taxonomyRef) changedTrees.add('uqmr')
     if (cleaned.value.categoryIds !== undefined) {
       const explicitIds = this.cleanCategoryIds(cleaned.value.categoryIds)
       // An explicit list replaces the attachments wholesale (an empty list
@@ -410,8 +411,13 @@ export class PaperLibraryService extends Service {
       // changed above and re-derives them by name as the add path does.
       if (explicitIds === null) delete cleaned.value.categoryIds
       else cleaned.value.categoryIds = explicitIds
-    } else if (trackChanged) {
-      cleaned.value.categoryIds = this.matchTreeCategories({ ...existing, ...cleaned.value })
+    } else if (changedTrees.size) {
+      const changed = id => changedTrees.has(this.requireCategories().get(categoryKey(id))?.tree)
+      const matched = this.matchTreeCategories({ ...existing, ...cleaned.value })
+      cleaned.value.categoryIds = [
+        ...(existing.categoryIds ?? []).filter(id => !changed(id)),
+        ...matched.filter(changed),
+      ]
     }
     const duplicate = this.findDuplicate(
       { title: cleaned.value.title ?? existing.title, sourceRef: existing.sourceRef },
@@ -857,6 +863,35 @@ export class PaperLibraryService extends Service {
     this.broadcast({ kind: 'tree' })
     if (unbound > 0) this.broadcast({ kind: 'papers' })
     return { status: 'removed', removed: doomed.size, unbound }
+  }
+
+  /**
+   * Replace the target tree's memberships in one write, retaining the other
+   * tree's current IDs even if the dragged card was loaded before a change.
+   * @param paperId - paper to move.
+   * @param categoryId - destination node, including custom or parent nodes.
+   * @returns the updated paper or an error if either record is missing.
+   */
+  async movePaper(paperId, categoryId) {
+    const key = paperKey(String(paperId))
+    const doc = this.requirePapers().get(key)
+    if (!doc) return { error: 'not-found' }
+    const categories = this.requireCategories()
+    const node = categories.get(categoryKey(String(categoryId)))
+    if (!node) return { error: 'category-not-found' }
+    const ids = doc.categoryIds ?? []
+    const kept = ids.filter(id => categories.get(categoryKey(id))?.tree !== node.tree)
+    if (kept.length >= 200) return { error: 'too-many-categories' }
+    const field = node.tree === 'mine' ? 'direction' : 'taxonomyRef'
+    const value = node.tree === 'mine' ? cleanText(node.name, 100) : node.sourcePath
+    if (ids.includes(node.id) && ids.length === kept.length + 1 && doc[field] === value) {
+      return { status: 'moved', paper: doc }
+    }
+    const paper = { ...doc, [field]: value, categoryIds: [...kept, node.id], updatedAt: Date.now() }
+    await this.requirePapers().put(key, paper)
+    this.broadcast({ kind: 'papers' })
+    if (node.tree === 'mine' && await this.ensureDict('direction', value)) this.broadcast({ kind: 'dicts' })
+    return { status: 'moved', paper }
   }
 
   /**
@@ -1533,18 +1568,18 @@ export class PaperLibraryService extends Service {
         }),
       }), 'paper-management: tree route')
 
-      // Attach/detach one paper to/from one category node. Both are
-      // idempotent at the service, so a retried request is a no-op, never
-      // a duplicate attachment.
+      // POST adds a membership, PUT moves within one tree, DELETE removes one.
       scoped.effect(() => scoped.webServer.register({
         kind: 'prefix', path: ROUTE_PAPER_CATEGORY,
         handler: guarded(async (req, res) => {
           const url = new URL(req.url ?? '/', 'http://localhost')
-          if (req.method === 'POST') {
+          if (req.method === 'POST' || req.method === 'PUT') {
             const body = await readJsonBody(req)
             if (body.error !== undefined) return sendJson(res, 400, { error: body.error })
             const input = body.value !== null && typeof body.value === 'object' ? body.value : {}
-            const result = await this.attachCategory(input.paperId, input.categoryId)
+            const result = req.method === 'PUT'
+              ? await this.movePaper(input.paperId, input.categoryId)
+              : await this.attachCategory(input.paperId, input.categoryId)
             if (result.error !== undefined) {
               return sendJson(res, result.error === 'not-found' ? 404 : 400, { error: result.error })
             }
