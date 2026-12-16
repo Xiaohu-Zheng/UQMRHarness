@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
       'action.add': '添加论文',
       'action.adding': '添加中…',
       'action.edit': '编辑',
+      'action.save': '保存',
       'action.saving': '保存中…',
       'action.delete': '删除',
       'action.deleting': '删除中…',
@@ -82,11 +83,12 @@ window.__ModuleLoader__.load({
       'form.titleRequired': '标题必填',
       'form.link': '论文链接',
       'form.codeLink': '代码链接',
-      'form.direction': '我的文献 · 方向',
-      'form.directionHint': '自由填写；与「我的文献」树分类同名时自动挂载，已有方向自动进字典',
-      'form.directionTree': '从「我的文献」分类树选择',
+      'form.direction': '我的文献',
+      'form.directionHint': '选择分类或自由输入。保存时会关联同名分类。',
+      'form.directionPlaceholder': '选择分类或输入方向',
+      'form.previousDirections': '已用方向',
       'form.taxonomyRef': 'UQMR文献',
-      'form.taxonomyRefHint': '选「UQMR文献」树的预置类别，保存时自动挂载',
+      'form.taxonomyRefHint': '选择 UQMR 预置分类，保存时自动关联。',
       'form.taxonomyNone': '未对齐',
       'form.abstract': '摘要',
       'form.keywords': '关键词',
@@ -114,7 +116,6 @@ window.__ModuleLoader__.load({
       'tree.expand': '展开子分类',
       'tree.confirmRemove': '删除分类「{name}」？其子分类将一并删除，相关文献的此归属会被移除（论文本身保留）。',
       'tree.empty': '这里还没有文献。',
-      'tree.none': '暂无分类',
       'settings.title': '设置',
       'settings.pdfRoot': 'PDF 存储根目录',
       'settings.pdfRootHint': 'PDF 文件存放在此目录下（以 <论文ID>.pdf 命名）。留空使用默认位置；修改立即生效，已有记录的相对路径不变。',
@@ -155,6 +156,7 @@ window.__ModuleLoader__.load({
       'action.add': 'Add paper',
       'action.adding': 'Adding…',
       'action.edit': 'Edit',
+      'action.save': 'Save',
       'action.saving': 'Saving…',
       'action.delete': 'Delete',
       'action.deleting': 'Deleting…',
@@ -193,11 +195,12 @@ window.__ModuleLoader__.load({
       'form.titleRequired': 'Title is required',
       'form.link': 'Paper link',
       'form.codeLink': 'Code link',
-      'form.direction': 'My papers · direction',
-      'form.directionHint': 'Free text; auto-attached when it matches a category in the My papers tree; known names grow the dictionary',
-      'form.directionTree': 'Pick from the My papers tree',
+      'form.direction': 'My papers',
+      'form.directionHint': 'Choose a category or enter a direction. Matching categories are linked on save.',
+      'form.directionPlaceholder': 'Choose a category or enter a direction',
+      'form.previousDirections': 'Saved directions',
       'form.taxonomyRef': 'UQMR papers',
-      'form.taxonomyRefHint': 'Pick a preset category in the UQMR papers tree; attached on save',
+      'form.taxonomyRefHint': 'Choose a preset UQMR category to link on save.',
       'form.taxonomyNone': 'Unaligned',
       'form.abstract': 'Abstract',
       'form.keywords': 'Keywords',
@@ -225,7 +228,6 @@ window.__ModuleLoader__.load({
       'tree.expand': 'Expand sub-categories',
       'tree.confirmRemove': 'Delete "{name}"? Its sub-categories are removed too, and papers lose this attachment (the papers stay).',
       'tree.empty': 'No papers here yet.',
-      'tree.none': 'No categories yet',
       'settings.title': 'Settings',
       'settings.pdfRoot': 'PDF storage root',
       'settings.pdfRootHint': 'PDF files live under this directory (named <paper id>.pdf). Empty means the default location; changes take effect immediately and stored relative paths stay valid.',
@@ -427,18 +429,25 @@ window.__ModuleLoader__.load({
 .pm-row-value a { color: var(--pm-accent); }
 .pm-hint { color: var(--pm-muted); font-size: 12px; }
 .pm-form textarea { resize: vertical; min-height: 72px; }
-.pm-form .pm-direction-line > input { padding-right: 34px; }
-.pm-form .pm-cat-node input { width: 14px; min-height: 0; accent-color: var(--pm-accent); }
-.pm-page .pm-direction-toggle:active:not(:disabled) { transform: translateY(-50%); }
-.pm-direction-line { position: relative; }
-.pm-direction-toggle { position: absolute; top: 50%; right: 3px; transform: translateY(-50%); }
-.pm-direction-tree { position: absolute; top: calc(100% + 2px); left: 0; right: 0; z-index: 30; display: flex; flex-direction: column; gap: 1px; max-height: 280px; overflow-y: auto; padding: 4px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 10px; box-shadow: var(--dsw-elevation-soft, 0 4px 14px rgba(0, 0, 0, 0.25)); }
-.pm-direction-tree .pm-cat-node { gap: 7px; padding: 1px 5px; border-radius: 6px; }
-@media (hover: hover) { .pm-direction-tree .pm-cat-node:hover { background: var(--dsw-alias-interactive-bg-hover); } }
-.pm-direction-tree .pm-cat-node label { font-size: 12px; line-height: 20px; }
-.pm-direction-tree .pm-cat-node input { width: 12px; height: 12px; }
-.pm-direction-root > .pm-cat-node label { font-weight: 600; }
-.pm-direction-active { background: var(--dsw-alias-interactive-bg-hover); }
+.pm-picker { position: relative; }
+.pm-form .pm-picker input { padding-right: 36px; text-overflow: ellipsis; }
+.pm-picker input[readonly] { cursor: pointer; }
+.pm-picker input::placeholder { color: var(--pm-muted); }
+.pm-picker input:focus-visible { outline: none; }
+.pm-picker-chevron { position: absolute; right: 11px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: var(--pm-muted); pointer-events: none; }
+.pm-picker input[aria-expanded="true"] + .pm-picker-chevron { transform: translateY(-50%) rotate(180deg); color: var(--pm-accent); }
+.pm-picker-list { position: absolute; inset-inline: 0; top: calc(100% + 5px); z-index: 30; padding: 5px; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; background: var(--dsw-alias-bg-layer-1); border: 1px solid var(--pm-edge); border-radius: 12px; box-shadow: 0 6px 24px rgb(35 24 66 / 14%), var(--pm-shadow); }
+.pm-picker-list-above { top: auto; bottom: calc(100% + 5px); }
+.pm-picker-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; min-height: 32px; scroll-margin-block: 5px; border-radius: 7px; font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+.pm-picker-row[role="option"] { cursor: pointer; }
+.pm-picker-root { font-weight: 600; }
+.pm-picker-sub { padding-inline-start: min(calc(10px + var(--depth) * 16px), 35%); }
+.pm-picker-sub::before { content: ""; flex: none; width: 6px; height: 6px; border-left: 1px solid var(--pm-edge); border-bottom: 1px solid var(--pm-edge); border-bottom-left-radius: 2px; margin-top: -4px; }
+.pm-picker-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1px 8px; min-width: 0; }
+.pm-picker-path, .pm-picker-clear { color: var(--pm-muted); font-weight: 400; font-size: 12px; }
+.pm-picker-row[role="option"]:hover, .pm-picker-cursor { background: var(--dsw-alias-interactive-bg-hover); }
+.pm-picker-row[aria-selected="true"] { background: var(--pm-soft); color: var(--pm-accent); font-weight: 600; }
+.pm-picker-row[aria-selected="true"]::after { content: ""; flex: none; width: 5px; height: 10px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: -3px 4px 0 auto; }
 .pm-dup { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; padding: 10px 12px; background: var(--dsw-alias-bg-layer-1); border: 0.5px solid var(--dsw-alias-border-l2); border-left: 2px solid var(--dsw-alias-state-business-primary); border-radius: 14px; }
 .pm-dup-title { color: var(--dsw-alias-label-primary); font-size: 12px; font-weight: 600; }
 .pm-dup-existing { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; }
@@ -476,9 +485,6 @@ window.__ModuleLoader__.load({
 .pm-tree-editor input { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 22px; padding: 2px 6px; background: var(--pm-surface); border: 1px solid var(--pm-edge); border-radius: 7px; color: var(--pm-ink); }
 .pm-tree-editor .pm-icon-btn { flex: none; }
 .pm-tree-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--dsw-alias-border-l1); display: flex; flex-direction: column; gap: 1px; }
-.pm-cat-node { display: flex; align-items: center; gap: 6px; padding: 1px 0; }
-.pm-cat-node input { width: auto; margin: 0; }
-.pm-cat-node label { flex: 1 1 auto; min-width: 0; font-size: 12px; line-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
 `
 
     /** Insert the style element once per page. */
@@ -657,53 +663,126 @@ window.__ModuleLoader__.load({
         }))
     }
 
-    /**
-     * The select-style chevron for the direction tree toggle; flips when
-     * the picker is open.
-     */
-    function IconDirectionChevron({ up }) {
-      return h('svg', {
-        viewBox: '0 0 8 8', width: 8, height: 8, 'aria-hidden': true,
-        style: up ? { transform: 'rotate(180deg)' } : undefined,
-      }, h('path', {
-        d: 'M1.6 3l2.4 2.4L6.4 3',
-        fill: 'none', stroke: 'currentColor', 'stroke-width': 1.1, 'stroke-linecap': 'round', 'stroke-linejoin': 'round',
-      }))
-    }
-
-    /**
-     * The 我的文献 tree as a single-choice picker for the form's direction
-     * field. Choosing a node fills the field with the node's name — saving
-     * attaches the paper to the same-named tree category — and collapses via
-     * `onPick`. The field stays free-text: the picker only fills it in.
-     */
-    function DirectionPickTree({ t, nodes, draft, setDraft, onPick }) {
+    /** Keep user-defined category names as values, including selectable parents. */
+    function personalRows(nodes, names, t) {
       const byParent = new Map()
       for (const node of nodes) {
         const list = byParent.get(node.parentId) ?? []
         list.push(node)
         byParent.set(node.parentId, list)
       }
-      const render = (parentId, depth) => (byParent.get(parentId) ?? []).map((node) => {
-        const active = draft.direction === node.name
-        return h('div', { key: node.id, className: depth === 0 ? 'pm-direction-root' : undefined },
-          h('div', {
-            className: `pm-cat-node${active ? ' pm-direction-active' : ''}`,
-            style: { paddingLeft: `${depth * 16}px` },
-          },
-            h('input', {
-              type: 'radio', name: 'pm-direction-pick', id: `pm-direction-${node.id}`,
-              checked: active,
-              onChange: () => {
-                setDraft((previous) => ({ ...previous, direction: node.name }))
-                onPick()
-              },
-            }),
-            h('label', { htmlFor: `pm-direction-${node.id}`, title: node.name }, node.name)),
-          render(node.id, depth + 1))
-      })
-      return h('div', { className: 'pm-direction-tree' },
-        nodes.length === 0 ? h('div', { className: 'pm-hint' }, t('tree.none')) : render('', 0))
+      const rows = []
+      function visit(parentId, depth) {
+        for (const node of byParent.get(parentId) ?? []) {
+          rows.push({ label: node.name, value: node.name, depth })
+          visit(node.id, depth + 1)
+        }
+      }
+      visit('', 0)
+      const listed = new Set(nodes.map(node => node.name))
+      const saved = names.filter(name => !listed.has(name))
+      if (saved.length) {
+        rows.push({ label: t('form.previousDirections'), heading: true })
+        for (const name of saved) rows.push({ label: name, value: name, depth: 1 })
+      }
+      return rows
+    }
+
+    /** Only the taxonomy leaves carry valid UQMR paths. */
+    function taxonomyRows(taxonomy) {
+      return (taxonomy?.directions ?? []).flatMap(direction => [
+        { label: direction.zh, detail: direction.en, heading: true },
+        ...(taxonomy.categories ?? [])
+          .filter(category => category.path.startsWith(`${direction.id}/`))
+          .map(category => ({ label: category.zh, detail: category.path, value: category.path, depth: 1 })),
+      ])
+    }
+
+    /** Shared listbox for editable personal directions and preset UQMR categories. */
+    function CategoryPicker({ label, hint, rows, value, onChange, placeholder, clearLabel, editable = false }) {
+      const id = React.useId()
+      const [menu, setMenu] = React.useState(null)
+      const cursor = React.useRef(null)
+      const selected = rows.find(row => row.value === value)
+      const display = selected?.detail ? `${selected.label} · ${selected.detail}` : value
+      const options = menu?.query
+        ? rows.filter(row => !row.heading && row.label.toLowerCase().includes(menu.query))
+        : [{ label: clearLabel, value: '', clear: true }, ...rows]
+      const expanded = menu !== null && options.length > 0
+      const active = menu?.index ?? -1
+      React.useEffect(() => {
+        cursor.current?.scrollIntoView({ block: 'nearest' })
+      }, [active])
+
+      const open = (input, query = '') => {
+        const bounds = input.closest('.pm-body').getBoundingClientRect()
+        const field = input.getBoundingClientRect()
+        const below = bounds.bottom - field.bottom
+        const above = field.top - bounds.top
+        const maxHeight = 300
+        const up = below < maxHeight && above > below
+        setMenu({
+          query, up, height: Math.max(80, Math.min(maxHeight, (up ? above : below) - 12)),
+          index: !query && selected ? rows.indexOf(selected) + 1 : -1,
+        })
+      }
+      const choose = (row) => {
+        onChange(row.value)
+        setMenu(null)
+      }
+      const keyDown = (event) => {
+        if (event.nativeEvent.isComposing) return
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+          event.preventDefault()
+          if (!expanded) return open(event.currentTarget)
+          const step = event.key === 'ArrowDown' ? 1 : -1
+          let index = active < 0 && step < 0 ? options.length - 1 : active + step
+          while (options[index]?.heading) index += step
+          if (options[index]) setMenu({ ...menu, index })
+        } else if (menu && event.key === 'Escape') {
+          event.preventDefault()
+          event.stopPropagation()
+          setMenu(null)
+        } else if (event.key === 'Enter' || (!editable && event.key === ' ')) {
+          event.preventDefault()
+          if (!menu) open(event.currentTarget)
+          else if (options[active]) choose(options[active])
+          else setMenu(null)
+        }
+      }
+      return h('div', { className: 'pm-form-row' },
+        h('label', { className: 'pm-label', htmlFor: id }, label),
+        h('div', { className: 'pm-picker' },
+          h('input', {
+            id, role: 'combobox', type: 'text', autoComplete: 'off', readOnly: !editable,
+            value: display, placeholder, 'aria-expanded': expanded,
+            'aria-autocomplete': editable ? 'list' : 'none',
+            'aria-controls': expanded ? `${id}-list` : undefined,
+            'aria-activedescendant': active >= 0 ? `${id}-${active}` : undefined,
+            onClick: event => expanded ? setMenu(null) : open(event.currentTarget),
+            onBlur: () => setMenu(null), onKeyDown: keyDown,
+            onChange: event => {
+              const text = event.currentTarget.value
+              onChange(text)
+              open(event.currentTarget, text.trim().toLowerCase())
+            },
+          }),
+          h('svg', { className: 'pm-picker-chevron', viewBox: '0 0 16 16', 'aria-hidden': true },
+            h('path', { d: 'm4 6 4 4 4-4', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })),
+          expanded ? h('div', {
+            id: `${id}-list`, role: 'listbox', 'aria-label': label,
+            className: `pm-picker-list${menu.up ? ' pm-picker-list-above' : ''}`,
+            style: { maxHeight: menu.height }, onMouseDown: event => event.preventDefault(),
+          }, options.map((row, index) => h('div', {
+            key: index, id: `${id}-${index}`, ref: index === active ? cursor : null,
+            role: row.heading ? 'presentation' : 'option',
+            'aria-selected': row.heading ? undefined : row.value === value,
+            className: `pm-picker-row ${row.clear ? 'pm-picker-clear' : row.depth ? 'pm-picker-sub' : 'pm-picker-root'}${index === active ? ' pm-picker-cursor' : ''}`,
+            style: row.depth ? { '--depth': row.depth } : undefined,
+            onClick: row.heading ? undefined : () => choose(row),
+          }, h('span', { className: 'pm-picker-label' }, row.label,
+            row.detail ? h('span', { className: 'pm-picker-path' }, row.detail) : null)))) : null),
+        h('div', { className: 'pm-hint' }, hint))
     }
 
     /**
@@ -728,7 +807,6 @@ window.__ModuleLoader__.load({
         const value = event.target.value
         setDraft((previous) => ({ ...previous, [name]: value }))
       }
-      const [directionTreeOpen, setDirectionTreeOpen] = React.useState(false)
       const titleMissing = draft.title.trim().length === 0
       const submit = () => {
         if (titleMissing || pending) return
@@ -749,7 +827,8 @@ window.__ModuleLoader__.load({
         // attachments by name from direction and UQMR ref on every save.
         onSubmit(input)
       }
-      const directionOptions = dictNames.direction ?? []
+      const mine = React.useMemo(() => personalRows(treeNodes?.mine ?? [], dictNames.direction ?? [], t), [treeNodes, dictNames, t])
+      const presets = React.useMemo(() => taxonomyRows(taxonomy), [taxonomy])
       return h('form', { className: 'pm-form', onSubmit: (event) => { event.preventDefault(); submit() } },
         h('div', { className: 'pm-form-title' }, isEdit ? t('form.editTitle') : t('form.addTitle')),
         h('div', { className: 'pm-form-row' },
@@ -762,33 +841,16 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.codeLink')),
           h('input', { type: 'text', value: draft.codeLink, placeholder: 'https://github.com/', onChange: set('codeLink') })),
-        h('div', { className: 'pm-form-row' },
-          h('label', { className: 'pm-label' }, t('form.direction')),
-          h('div', { className: 'pm-direction-line' },
-            h('input', {
-              type: 'text', value: draft.direction, onChange: set('direction'), list: 'pm-dict-direction',
-              placeholder: directionOptions.length > 0 ? directionOptions[0] : '',
-            }),
-            h('button', {
-              type: 'button', className: 'pm-icon-btn pm-direction-toggle', title: t('form.directionTree'),
-              'aria-expanded': directionTreeOpen, disabled: treeNodes === null,
-              onClick: () => setDirectionTreeOpen((open) => !open),
-            }, h(IconDirectionChevron, { up: directionTreeOpen })),
-            directionTreeOpen && treeNodes !== null
-              ? h(DirectionPickTree, { t, nodes: treeNodes.mine ?? [], draft, setDraft, onPick: () => setDirectionTreeOpen(false) })
-              : null),
-          h('datalist', { id: 'pm-dict-direction' },
-            directionOptions.map((name) => h('option', { key: name, value: name }))),
-          h('div', { className: 'pm-hint' }, t('form.directionHint'))),
-        h('div', { className: 'pm-form-row' },
-          h('label', { className: 'pm-label' }, t('form.taxonomyRef')),
-          h('select', { value: draft.taxonomyRef, onChange: set('taxonomyRef') },
-            h('option', { value: '' }, t('form.taxonomyNone')),
-            ...(taxonomy?.directions ?? []).map((direction) => h('optgroup', { key: direction.id, label: `${direction.zh}（${direction.en}）` },
-              ...(taxonomy?.categories ?? [])
-                .filter((category) => category.path.startsWith(`${direction.id}/`))
-                .map((category) => h('option', { key: category.path, value: category.path }, `${category.path} ${category.zh}`))))),
-          h('div', { className: 'pm-hint' }, t('form.taxonomyRefHint'))),
+        h(CategoryPicker, {
+          label: t('form.direction'), hint: t('form.directionHint'), editable: true,
+          placeholder: t('form.directionPlaceholder'), clearLabel: t('tree.uncategorized'),
+          rows: mine, value: draft.direction, onChange: direction => setDraft(previous => ({ ...previous, direction })),
+        }),
+        h(CategoryPicker, {
+          label: t('form.taxonomyRef'), hint: t('form.taxonomyRefHint'),
+          placeholder: t('form.taxonomyNone'), clearLabel: t('form.taxonomyNone'),
+          rows: presets, value: draft.taxonomyRef, onChange: taxonomyRef => setDraft(previous => ({ ...previous, taxonomyRef })),
+        }),
         h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.authors')),
           h('input', { type: 'text', value: draft.authors, placeholder: t('form.authorsHint'), onChange: set('authors') })),
@@ -809,7 +871,7 @@ window.__ModuleLoader__.load({
           : null,
         h('div', { className: 'pm-form-actions' },
           h('button', { type: 'submit', className: 'pm-btn pm-btn-primary', disabled: pending || titleMissing },
-            pending ? (isEdit ? t('action.saving') : t('action.adding')) : (isEdit ? t('action.saving') : t('action.add'))),
+            pending ? (isEdit ? t('action.saving') : t('action.adding')) : (isEdit ? t('action.save') : t('action.add'))),
           h('button', { type: 'button', className: 'pm-btn', disabled: pending, onClick: onCancel }, t('action.back'))))
     }
 
@@ -1429,8 +1491,7 @@ window.__ModuleLoader__.load({
           .filter((entry) => entry.kind === 'algorithm').map((entry) => entry.name),
       }), [dicts])
 
-      // Category id → name for the card and detail chips, and the form's
-      // checkbox groups; treeNodes stays null (picker hidden) while loading.
+      // Category id → name for the card and detail chips.
       const categoryMap = React.useMemo(() => {
         const map = new Map()
         if (trees.phase === 'ready') {

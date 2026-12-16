@@ -1,5 +1,9 @@
 # AGENTS.md
 
+## 提交与推送
+
+每次完成修改并验证后，自动提交本次修改并推送到当前分支的远程仓库。保留其他未提交的修改，避免强制推送。若推送失败，报告具体原因。
+
 UQMR (based on DeepSeek Harness) is a plugin-based agent harness on vendored Cordis: **everything is a plugin**. Read [docs/architecture.md](docs/architecture.md) before changing `packages/`; follow [docs/AGENTS.md](docs/AGENTS.md) for documentation.
 
 ## Pre-release stance: foundation over blast radius

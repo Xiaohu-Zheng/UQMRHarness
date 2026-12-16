@@ -17,6 +17,8 @@ The domain's second table, `dicts`, holds the A-track dictionary under `dict:<ki
 
 The two tracks are independent: a record may carry either, both, or neither. A `taxonomyRef` is stored as given — the panel picks from the real taxonomy, but the store does not re-validate the path.
 
+The add and edit forms use the same hierarchical dropdown for both fields. **My papers** accepts any category level, a saved direction, or free text. **UQMR papers** groups preset subcategories by direction and only allows selecting a subcategory. Choose “Uncategorized” or “Unaligned” to clear the corresponding field.
+
 ## Category trees
 
 Every paper can also attach to any number of nodes across two persistent trees — the `categoryIds` field (at most 200 per paper). **我的文献** is free-form; **UQMR文献** is seeded on first open with the taxonomy's five directions and 29 sub-categories, so its names are the B-track vocabulary. Trees grow to 8 levels; the tree routes create nodes, rename and move them (same tree, cycle- and depth-checked), and remove a node together with its subtree — the removal detaches exactly those attachments, so the papers fall into the tree's 未分类 row.

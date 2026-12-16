@@ -38,6 +38,7 @@ const React = {
     return [typeof value === 'function' ? value() : value, () => {}]
   },
   useEffect() {},
+  useId() { return `test-${hookIndex}` },
   useRef(value) { return { current: value } },
   useCallback(fn) { return fn },
   useMemo(fn) { return fn() },
@@ -125,6 +126,7 @@ function collect(node, into) {
       collect(node.type(node.props), into)
       return
     }
+    into.elements?.push(node)
     if (typeof node.props.className === 'string') into.classes.push(...node.props.className.split(' '))
     if (typeof node.props.children === 'string') into.text.push(node.props.children)
     collect(node.props.children, into)
@@ -244,25 +246,40 @@ assertClasses(found, 'settings', ['pm-form', 'pm-kv-line', 'pm-kv-path'])
 found = renderView({ view: { name: 'add' }, dupPrompt: { field: 'title', input: { title: 'Test paper' }, existing: paper() } })
 assertClasses(found, 'dup', ['pm-dup', 'pm-dup-title', 'pm-dup-existing', 'pm-dup-actions'])
 
-// The direction field carries a toggle for the 我的文献 tree picker: the
-// collapsed form hides the tree, the expanded one lists it as radio nodes.
-// Hook order (see above): the form's draft state takes the 17th slot (left
-// empty so it uses its initial), the picker's open flag the 18th.
-found = renderView({ view: { name: 'add' }, trees: treesReady })
-if (!found.classes.includes('pm-direction-toggle')) throw new Error('direction tree toggle missing')
-if (found.classes.includes('pm-direction-tree')) throw new Error('collapsed direction tree must not render')
-const openScript = [
-  { name: 'add' }, ready, { phase: 'ready', data: { total: 1, papers: [paper()] } },
-  { q: '', source: '', page: 0, mode: 'grid' }, ready, null, treesReady,
-  { mine: freshBrowse, uqmr: freshBrowse }, { phase: 'ready', data: { total: 0, papers: [] } },
-  ready, false, null, null, null, null, false,
-  undefined, true,
-]
-found = { classes: [], text: [] }
-collect(renderBody(openScript), found)
-if (!found.classes.includes('pm-direction-tree')) throw new Error('expanded direction tree missing container')
-if (!found.classes.includes('pm-direction-toggle')) throw new Error('expanded direction tree toggle missing')
-if (!found.text.includes('监测收藏') || !found.text.includes('结构可靠性')) throw new Error('expanded direction tree missing nodes')
+// Add and edit share one listbox design. Personal values use category names
+// (including parent nodes), whereas UQMR headers never supply a path.
+const taxonomy = {
+  directions: [{ id: 'multiscale', zh: '多尺度', en: 'Multiscale' }],
+  categories: [{ path: 'multiscale/xxx', zh: '不确定性' }],
+}
+const menu = { query: '', height: 280, index: -1 }
+for (const view of [{ name: 'add' }, { name: 'edit', doc: paper({ direction: '结构可靠性' }) }]) {
+  found = renderView({ view, trees: treesReady, taxonomy })
+  if (found.classes.filter(cls => cls === 'pm-picker').length !== 2) throw new Error('expected two category pickers')
+  if (found.classes.includes('pm-picker-list')) throw new Error('pickers must start closed')
+  for (const mine of [true, false]) {
+    const state = [
+      view, ready, ready, { q: '', source: '', page: 0, mode: 'grid' }, ready, taxonomy, treesReady, { mine: freshBrowse, uqmr: freshBrowse },
+      ready, ready, false, null, null, null, null, false,
+      undefined, mine ? menu : null, mine ? null : menu,
+    ]
+    found = { classes: [], text: [], elements: [] }
+    collect(renderBody(state), found)
+    assertClasses(found, 'category menu', ['pm-picker-list', 'pm-picker-root', 'pm-picker-sub'])
+    const controls = found.elements.filter(el => el.props.role === 'combobox')
+    const list = found.elements.find(el => el.props.role === 'listbox')
+    const input = controls[mine ? 0 : 1]
+    if (input.props['aria-controls'] !== list.props.id || input.props.readOnly === mine) throw new Error('wrong picker binding')
+    const label = found.elements.find(el => el.props.htmlFor === input.props.id)
+    if (label.props.children !== (mine ? '我的文献' : 'UQMR文献')) throw new Error('wrong category label')
+    const options = found.elements.filter(el => el.props.role === 'option')
+    if (options.length !== (mine ? 3 : 2)) throw new Error('wrong selectable rows')
+    if (view.name === 'edit' && !options.at(-1).props['aria-selected']) throw new Error('saved value not selected')
+    for (const text of mine ? ['监测收藏', '结构可靠性'] : ['多尺度', '不确定性', 'multiscale/xxx']) {
+      if (!found.text.includes(text)) throw new Error(`missing category ${text}`)
+    }
+  }
+}
 
 // The nav glyph expands to an svg element.
 const glyphElement = panel.icon().type(panel.icon().props)
