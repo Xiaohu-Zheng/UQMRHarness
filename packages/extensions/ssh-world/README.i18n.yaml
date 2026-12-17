@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/extensions/ssh-world/README.md
-README.md: 589c2125cc6c75cca287cc8afc1a3243405324e6
-README.zh.md: cd0d266b8d33dac13cec7df6af5b614cb0ee023b
+README.md: a3a1b55e9bd76fad4c6738ce5ae217d6eb5cb552
+README.zh.md: dbe38af6ac46c5a8aa14d61fd0c4e95b3672f1a8

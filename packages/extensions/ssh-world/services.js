@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url'
 import { BashRunner } from '@deepseek-ai/dsh-bash-local'
 import { FsError } from '@deepseek-ai/dsh-fs'
 import { RemoteError } from './transport.js'
+import { uploads } from './upload.js'
 
 function fileSystem(id, call, root, mode) {
   const target = displayPath => ({ displayPath, targetKey: id + '\0' + displayPath })
@@ -200,7 +201,7 @@ export function bind(host, session, connection, executionLifetime) {
     cwd: root, timeoutMs: 60000, maxTimeoutMs: 600000, maxOutputBytes: 64000,
     maxSpillBytes: 0, graceMs: 2000,
   }, (spec, command) => spawn(call, spec, false, command.sandboxPolicy?.mode))
-  const services = { fs, shell, subprocess, executionLifetime, sandbox: undefined }
+  const services = { fs, shell, subprocess, uploads: uploads(root, mode, subprocess), executionLifetime, sandbox: undefined }
   const get = key => Object.hasOwn(services, key) ? services[key] : host.get(key)
   return new Proxy(host, {
     get(target, key) {

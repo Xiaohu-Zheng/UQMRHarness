@@ -1,23 +1,14 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
-import { once } from 'node:events'
-import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import test from 'node:test'
 import { exportPdfs } from '../src/remote-pdf.js'
 
-const shell = process.env.UQMR_TEST_SH || (process.platform === 'win32' ? undefined : '/bin/sh')
-
-// Exercise the exact receiver over a binary subprocess pipe in a disposable
-// workspace. On Windows, UQMR_TEST_SH may point to Git's usr/bin/sh.exe.
-test('approved library export uses the session cwd, verifies bytes and never clobbers existing files', {
-  skip: !shell,
-}, async t => {
+test('approved library export supplies only cached PDF bytes to the session upload service', async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'uqmr-pdf-test-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const env = { ...process.env, PATH: path.dirname(shell) + path.delimiter + process.env.PATH }
-  const cwd = execFileSync(shell, ['-c', 'pwd -P'], { cwd: root, env, encoding: 'utf8' }).trim()
+  const cwd = '/work'
   const cache = path.join(root, 'pm_one.pdf')
   const bytes = Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(1024 * 1024, 0xff), Buffer.from('\0%%EOF')])
   await writeFile(cache, bytes)
@@ -40,16 +31,17 @@ test('approved library export uses the session cwd, verifies bytes and never clo
   const scope = {
     fs: { sandboxMode: 'workspace-write' },
     executionLifetime: new AbortController().signal,
-    subprocess: { spawn(spec) {
-      calls++
-      assert.equal(spec.cwd, cwd)
-      assert.equal(spec.argv[0], '/bin/sh')
-      assert.ok(!JSON.stringify(spec.argv).includes(cache))
-      const child = spawn(shell, spec.argv.slice(1), { cwd: root, env, signal: spec.signal, windowsHide: true })
-      child.stdout.resume()
-      child.stderr.resume()
-      return { stdin: child.stdin, done: once(child, 'close').then(([exitCode]) => ({ exitCode })) }
-    } },
+    uploads: {
+      destination: dir => cwd + '/' + dir,
+      async send({ directory, name, source, size }) {
+        calls++
+        assert.equal(directory, '/work/UQMRHernessTest/Group $1')
+        assert.ok(['试验 A B - pm_one.pdf', 'Missing - pm_two.pdf'].includes(name))
+        assert.equal(size, bytes.length)
+        assert.deepEqual(Buffer.concat(source), bytes)
+        return 'saved'
+      },
+    },
   }
   const session = { header: { executionWorld: 'ssh:abc', cwd }, executionContext: () => scope }
   const exec = { agent: { session }, signal: new AbortController().signal }
@@ -60,17 +52,7 @@ test('approved library export uses the session cwd, verifies bytes and never clo
   assert.match(report, /pm_two.pdf/)
   assert.equal(approvals, 1)
   assert.equal(calls, 1)
-  const dir = path.join(root, args.directory)
-  const file = path.join(dir, '试验 A B - pm_one.pdf')
-  assert.deepEqual(await readFile(file), bytes)
-  assert.match(await run(), /相同跳过 1/)
-  await writeFile(file, 'earlier copy')
-  assert.match(await run(), /同名冲突/)
-  assert.equal(await readFile(file, 'utf8'), 'earlier copy')
-  assert.equal((await readdir(dir)).length, 1)
   assert.match(await run({ directory: args.directory, id: 'pm_two', downloadMissing: true }), /已上传 1/)
-  await symlink(root, path.join(root, 'UQMRHernessTest', 'link'), 'junction')
-  assert.match(await run({ ...args, directory: 'UQMRHernessTest/link/out' }), /不安全/)
   const before = calls
   decision = 'rejected'
   assert.match(await run(), /未获上传授权/)

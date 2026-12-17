@@ -12,7 +12,7 @@ import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
-import { Readable, PassThrough } from 'node:stream'
+import { Readable } from 'node:stream'
 import { downloadPdf, pdfCandidates, webUrl } from '../src/pdf.js'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -296,9 +296,16 @@ try {
   assert.ok(open.bytes.equals(pdfBytes), 'read-back bytes match the upload')
   const defaultRoot = path.join(h.root, 'plugin-data', 'uqmr-paper-management', 'pdfs')
   const pdfName = `${pdfPaper.paper.id}.pdf`
+  const sent = []
   const session = {
     header: { executionWorld: 'ssh:test', cwd: '/work' },
-    executionContext: () => ({ fs: { sandboxMode: 'workspace-write' }, executionLifetime: new AbortController().signal }),
+    executionContext: () => ({
+      fs: { sandboxMode: 'workspace-write' }, executionLifetime: new AbortController().signal,
+      uploads: {
+        destination: name => name === 'UQMRHernessTest' ? '/work/' + name : undefined,
+        send: async ({ source }) => { sent.push(...source); return 'saved' },
+      },
+    }),
   }
   const exec = { agent: { session }, signal: new AbortController().signal, callId: 'test' }
   const getPdf = { action: 'get', id: pdfPaper.paper.id }
@@ -315,7 +322,6 @@ try {
     assert.match(await tool.execute({ ...transfer, directory }, exec), /当前远程工作区内/)
   }
 
-  const sent = []
   const requests = []
   await h.ctx.plugin({ name: 'approval', apply(ctx) {
     ctx.provide('approval', { request: async input => {
@@ -323,16 +329,6 @@ try {
       return 'allowed-once'
     } })
   } })
-  const remoteScope = session.executionContext()
-  session.executionContext = () => ({
-    ...remoteScope,
-    subprocess: { spawn(spec) {
-      const stdin = new PassThrough()
-      stdin.on('data', chunk => sent.push(chunk))
-      const done = new Promise(resolve => stdin.once('end', () => resolve({ exitCode: 0 })))
-      return { stdin, done }
-    } },
-  })
   const result = await tool.execute({ ...getPdf, action: 'export_pdf', directory: 'UQMRHernessTest' }, exec)
   assert.match(result, /已上传 1/)
   assert.ok(!result.includes(defaultRoot))

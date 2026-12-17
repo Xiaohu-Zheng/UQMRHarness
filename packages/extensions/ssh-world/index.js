@@ -121,6 +121,46 @@ export class Worlds {
   }
 }
 
+// Accept bytes selected in the local UI. Only the registry and the session
+// determine the server and workspace root. No Host path is accepted.
+export async function uploadSelected(ctx, worlds, req, res) {
+  const meta = JSON.parse(decodeURIComponent(req.headers['x-uqmr-file']))
+  const { sessionId, workspaceId, executionWorld, directory, name } = meta
+  const workspace = ctx.get('workspaceRegistry')?.get(workspaceId)
+  if (!workspace?.executionWorld?.startsWith('ssh:') || workspace.executionWorld !== executionWorld
+      || !workspace.sessionIds.includes(sessionId)) throw new RemoteError('SSH_UPLOAD_SESSION')
+
+  const sessions = ctx.get('sessions')
+  const live = () => sessions.get(sessionId)
+  let session = live()
+  let temporary = false
+  if (!session) {
+    const stored = await ctx.get('sessionPersistence')?.inspect(sessionId)
+    session = live()
+    if (!session && stored) {
+      temporary = true
+      session = { header: stored.meta, id: stored.meta.id, events: stored.events }
+    }
+  }
+  if (!session || session.header.executionWorld !== executionWorld || session.header.cwd !== workspace.path
+      || session.id !== sessionId) throw new RemoteError('SSH_UPLOAD_SESSION')
+  const cancel = new AbortController()
+  const stop = () => cancel.abort()
+  res.once('close', stop)
+  try {
+    if (res.destroyed) throw new RemoteError('REMOTE_ABORTED')
+    const scope = worlds.scope(ctx, session)
+    const signal = AbortSignal.any([cancel.signal, scope.executionLifetime])
+    const status = await scope.uploads.send({
+      directory, name, source: req, size: Number(req.headers['content-length']), signal,
+    })
+    return { status }
+  } finally {
+    res.off('close', stop)
+    if (temporary) worlds.release(session)
+  }
+}
+
 // This route is strictly a local, same-origin user interface. It exposes no
 // arbitrary exec, file contents or private-key path and is not a model tool.
 export function apply(ctx) {
@@ -129,8 +169,20 @@ export function apply(ctx) {
   ctx.effect(() => () => worlds.dispose(), 'ssh-world.close')
   ctx.on('session/disposed', session => worlds.release(session), { global: true })
   ctx.on('session/event', (session, event) => {
-    if (event.type === 'sandbox/mode') worlds.release(session)
+    if (event.type === 'sandbox/mode') {
+      for (const owner of worlds.scopes.keys()) {
+        if (owner.id === session.id) worlds.release(owner)
+      }
+    }
   }, { global: true })
+  ctx.inject(['systemPrompt'], scoped => {
+    scoped.systemPrompt.context({
+      name: 'ssh:upload', order: 111,
+      text: context => context.agent?.session.header.executionWorld
+        ? 'For local files of any format, ask the user to select Upload files in the SSH conversation toolbar. Use the resulting remote paths. For cached library PDFs use paper_library export_pdf.'
+        : '',
+    })
+  })
   ctx.inject(['webServer'], scoped => {
     scoped.effect(() => scoped.webServer.register({
       kind: 'exact', path: '/ssh-world',
@@ -138,13 +190,19 @@ export function apply(ctx) {
         res.setHeader('Content-Type', 'application/json')
         res.setHeader('Cache-Control', 'no-store')
         try {
+          const binary = req.headers['content-type'] === 'application/octet-stream'
           const host = req.headers.host
           const origin = req.headers.origin
           if (req.method !== 'POST' || !/^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host)
             || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)
             || !['http://' + host, 'https://' + host].includes(origin)
-            || req.headers['content-type'] !== 'application/json' || req.headers['x-uqmr-ssh'] !== '1') {
+            || (!binary && req.headers['content-type'] !== 'application/json') || req.headers['x-uqmr-ssh'] !== '1') {
             throw new RemoteError('SSH_LOCAL_ONLY')
+          }
+          if (binary) {
+            const value = await uploadSelected(scoped, worlds, req, res)
+            res.end(JSON.stringify({ value }))
+            return
           }
           const chunks = []
           let size = 0

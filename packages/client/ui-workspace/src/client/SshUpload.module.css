@@ -1,0 +1,54 @@
+.trigger, .body button {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+}
+.trigger {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 9px;
+  color: var(--dsw-alias-label-secondary);
+}
+.trigger:hover, .body button:hover:not(:disabled) { background: #8864de1a; color: #8962d6; }
+.body { display: grid; gap: 12px; min-width: 0; font-size: 13px; max-height: 65vh; overflow: auto; padding: 3px; }
+.body button:disabled { opacity: .55; cursor: default; }
+.target, .body code { overflow-wrap: anywhere; }
+.target { font-weight: 600; }
+.target span { display: inline-block; border-radius: 6px; padding: 4px 7px; margin-right: 6px; color: #8864de; background: #8864de16; }
+.body label { display: grid; gap: 6px; }
+.body input {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.body code, .body small, .summary, .row { color: var(--dsw-alias-label-secondary); font-size: 12px; }
+.body code { margin-top: -6px; }
+.body .drop {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  padding: 18px 12px;
+  background: #8864de08;
+  border: 1px dashed #8864de70;
+  border-radius: 13px;
+  transition: background .16s;
+}
+.drop > * { pointer-events: none; }
+.drop svg { color: #8864de; width: 24px; height: 24px; }
+.body .drop[data-active="true"] { border-color: #8864de; background: #8864de1f; }
+.files { max-height: 24vh; overflow: auto; }
+.summary, .row { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
+.row { min-height: 34px; border-top: 1px solid color-mix(in srgb, currentColor 12%, transparent); }
+.file { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; color: var(--dsw-alias-label-primary); }
+.row button { font-size: 17px; border-radius: 6px; }
+.summary button { padding: 4px 6px; border-radius: 6px; }
+.success { color: #219275; }
+.body .error { color: var(--dsw-alias-state-error-primary); }

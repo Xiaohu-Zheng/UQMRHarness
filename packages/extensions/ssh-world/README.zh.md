@@ -10,9 +10,15 @@ Web Host 保存会话日志，通过 SSH 连接 Linux。文件、Bash、持久�
 
 Host 在 `~/.uqmr/ssh/targets.json` 中保存地址、账号、认证方式、公开的主机指纹和随机编号。认证材料只在内存中使用，不转发 SSH Agent。重启或断线后，从原记录重新连接即可保留工作区身份。移除记录会永久解除原绑定。主机密钥变化时系统阻止认证，请向管理员核实后再创建新连接。
 
+## 上传文件
+
+在允许写入的 SSH 会话中，点击输入框工具栏的**上传文件到远程工作区**。选择或拖入一个或多个文件，按需填写工作区内的子目录，再点击**上传**。远端会自动创建缺少的目录。上传后可点击**复制远程路径**，在对话中引用这些文件。
+
+文件保留原名和原始字节，无扩展名的文件也可上传。本机逐个通过 SSH 流式传输，远端校验 SHA-256 后才会发布文件。已有文件不会被覆盖。内容相同的文件标记为跳过，同名冲突时请修改文件名或更换目录。停止上传会保留已完成的文件。切换目录前请清空列表。
+
 ## 依赖与部署
 
-Linux 服务器需有 POSIX Shell、`sha256sum`、`gzip`、`mktemp`，且允许在用户主目录运行程序。受限模式需要可用的 `/usr/bin/bwrap` 和用户命名空间。命令和搜索分别依赖 Bash 和 `rg`。按需将语言服务安装在远端登录环境的 PATH 下。Web 组合预设了 typescript-language-server、pyright-langserver 和 rust-analyzer。远端程序使用 SSH 账号的权限，建议在可信主机上使用专用账号。
+Linux 服务器需有 POSIX Shell、`sha256sum`、`gzip`、`mktemp`，且允许在用户主目录运行程序。受限模式需要可用的 `/usr/bin/bwrap` 和用户命名空间。文件上传还需要 `head -c` 和 `ln -T`。命令和搜索分别依赖 Bash 和 `rg`。按需将语言服务安装在远端登录环境的 PATH 下。Web 组合预设了 typescript-language-server、pyright-langserver 和 rust-analyzer。远端程序使用 SSH 账号的权限，建议在可信主机上使用专用账号。
 
 Host 按 x86_64 或 aarch64 选择静态 Linux 程序，校验摘要后按需安装到远端 `~/.uqmr/ssh`。每条 SSH 通道独立启动程序，不开放 TCP 端口。重建内置压缩包时安装 Rust 1.89，运行 `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`，再运行 `pnpm --filter @deepseek-ai/dsh-ssh-world run build:helper`。构建使用锁定的 Cargo 依赖和 rust-lld。
 
@@ -35,4 +41,4 @@ Host 按 x86_64 或 aarch64 选择静态 Linux 程序，校验摘要后按需安
 ## 已知限制与延期工作
 
 - 连接管理仅支持本机同源 Web 页面。远端仅支持 Linux。只读和工作区写入模式限制写入，允许读取远端账号有权限访问的文件，并隔离子进程网络。请选择文件系统根目录下的具体目录。完全访问模式解除这些限制。沙箱不可用时拒绝受限操作。
-- 单文件读取和写入上限为 16 MiB。收集式输出保留有上限的尾部，不向 Host 写溢出文件。断线后请先核实操作结果再重试。系统不保存密码用于自动登录。
+- 普通文件工具单次读写上限为 16 MiB，流式上传不受此限制。收集式输出保留有上限的尾部，不向 Host 写溢出文件。断线后请先核实操作结果再重试。系统不保存密码用于自动登录。
