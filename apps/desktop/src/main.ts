@@ -66,30 +66,42 @@ async function boot(): Promise<void> {
   window = appWindow
   try {
     const port = await findFreePort()
-    runtime = startRuntime(resolveRuntimeSpec({
+    const running = startRuntime(resolveRuntimeSpec({
       isPackaged: app.isPackaged,
       appPath: app.getAppPath(),
       resourcesPath: process.resourcesPath,
       port,
     }), port)
-    await runtime.ready
-    booted = true
-    // A runtime that dies mid-session otherwise leaves a dead page. The exit
-    // code and signal are reported independently, and `stopping` separates
-    // the intentional teardown from a crash.
-    runtime.child.on('exit', (code, signal) => {
-      if (stopping) return
-      const target = window
-      if (target === undefined || target.isDestroyed()) return
-      const tail = runtime?.outputTail() ?? ''
-      void showRuntimeFailure(target, new Error(`UQMR 运行时已退出 (code: ${code}, signal: ${signal})\n--- uqmr web output ---\n${tail}`), 'UQMR 桌面端运行时已停止').catch(() => {
-        // The window may be closing concurrently; nothing further to record.
+    runtime = running
+    await running.ready
+    if (stopping || appWindow.isDestroyed()) return
+    let reported = false
+    const reportExit = (): void => {
+      if (reported || runtime !== running || stopping || appWindow.isDestroyed()) return
+      reported = true
+      runtime = undefined
+      const { exitCode, signalCode } = running.child
+      const detail = `UQMR 运行时已退出 (code: ${exitCode}, signal: ${signalCode})\n--- uqmr web output ---\n${running.outputTail()}`
+      void showRuntimeFailure(appWindow, new Error(detail), 'UQMR 桌面端运行时已停止').catch(() => {
+        // The window may close while the diagnostic page loads.
       })
-    })
-    await appWindow.loadURL(`http://127.0.0.1:${port}/`)
+    }
+    running.child.once('close', reportExit)
+    try {
+      await appWindow.loadURL(`http://127.0.0.1:${port}/`)
+      booted = true
+    } catch (error: unknown) {
+      // A child exit interrupts navigation. Its close handler owns the one
+      // diagnostic page, even if loadURL rejects first with ERR_ABORTED.
+      if (reported || running.child.exitCode !== null || running.child.signalCode !== null) return
+      throw error
+    }
   } catch (error: unknown) {
+    if (runtime) {
+      stopRuntime(runtime.child)
+    }
     runtime = undefined
-    await showRuntimeFailure(appWindow, error)
+    if (!stopping && !appWindow.isDestroyed()) await showRuntimeFailure(appWindow, error)
   }
 }
 

@@ -15,8 +15,8 @@
   "license": "MIT",
   "scripts": {
     "build": "tsdown",
-    "dev": "tsdown && electron .",
-    "start": "electron .",
+    "dev": "node --import tsx/esm scripts/ensure-dev-build.ts && tsdown && electron .",
+    "start": "node --import tsx/esm scripts/ensure-dev-build.ts && electron .",
     "prepare:runtime": "node --import tsx/esm scripts/prepare-runtime.ts",
     "package": "tsdown && node --import tsx/esm scripts/prepare-runtime.ts && electron-builder --win --x64"
   },

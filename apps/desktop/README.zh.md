@@ -8,19 +8,21 @@ UQMR Harness 的 Windows 桌面壳：Electron 窗口内嵌完整 `uqmr web` 运�
 
 ## 形态
 
-- 主进程掌管一个 `uqmr web` 子进程的完整生命周期：探测空闲端口（经 `--port` 传入，不占用默认端口）→ 轮询 HTTP 200（60 秒预算）→ 打开 1280×800 窗口加载 `http://127.0.0.1:<port>`。
-- 窗口关闭即 `taskkill /T /F` 杀掉整棵运行时进程树；运行时提前退出、就绪超时或会话中途意外退出时，窗口内显示错误页（含运行时输出尾部）。
+- 主进程在空闲端口启动一个 `uqmr web` 子进程。插件加载完成、运行时输出就绪地址且 HTTP 返回 200 后，桌面端在 1280×800 窗口中加载页面，安装版最长等待 60 秒，源码开发版最长等待 180 秒。
+- 窗口关闭时，主进程通过 `taskkill /T /F` 结束运行时进程树。启动超时或运行时意外退出时，错误页显示最近的输出，并保留之前的模块缺失错误。
 - 主进程全局兜底未捕获异常与被拒绝的 Promise（上游桌面端曾因启动期 `fetch failed`/ECONNRESET 未被捕获而整体退出）：写崩溃日志到 `%APPDATA%\UQMR\logs\crash-*.log`（与上游诊断报告同格式）并在窗口内渲染错误页，进程不退出。
 - 界面与 `uqmr web` 完全一致：同一前端 bundle，由 `dsh-host-frontend-static` 内嵌服务。
 
 ## 开发
 
 ```powershell
-# 仓库根执行：一次性前置，然后两个终端
+corepack pnpm install --frozen-lockfile
 corepack pnpm run build
-corepack pnpm run dev:web      # 终端 A：保持运行
-corepack pnpm run desktop:dev  # 终端 B：打开窗口
+corepack pnpm run dev:web      # Terminal A
+corepack pnpm run desktop:dev  # Terminal B
 ```
+
+如果缺少必要的 Web 或插件构建产物，`desktop:dev` 会自动执行根目录构建。拉取更新后请手动执行构建，刷新已有产物。
 
 两个常驻进程构成开发回路，都不打安装包。`dev:web` watch 构建全部 `dsh.client` 插件包到各自 `lib/client.js`，dev 运行时 stat-poll 这些文件并广播 `rebuilt` 帧——保存任何 client 源码改动（ui-sidebar、ui-conversation、外部面板……）都会自动重建并刷新界面，无需重启窗口。`desktop:dev` 以 tsx 直接运行 checkout 的 `apps/cli/src/bin.ts web`（workspace 根 = 仓库根），runtime 源码改动只需关掉再开窗口；Electron 壳本身由脚本的 tsdown 步骤构建（`src/`：`main.ts` 生命周期、`runtime.ts` 运行时拉起、`window.ts` 窗口）。唯一例外是 web 壳本身（`apps/web` 与其 `vite.config.ts` 里 alias 的包）：它们由 vite 编译，改后需重跑 `pnpm run build:web` 并刷新页面。`desktop:package` 是交付路径——只在真正需要安装包时运行。
 

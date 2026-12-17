@@ -50,8 +50,9 @@ export function SshPicker({ t, close, adopt }: Props) {
     setBusy(true)
     void work().catch((e: unknown) => {
       const code = e instanceof Error && /^(SSH|REMOTE|FS)_[A-Z_]+$/.test(e.message) ? e.message : ''
-      const message = code === 'SSH_HOST_KEY_CHANGED' ? t('ssh.changed')
-        : ['SSH_AUTH_FAILED', 'SSH_CREDENTIAL_REQUIRED'].includes(code) ? t('ssh.auth') : t('ssh.failure')
+      const message = code === 'SSH_CLIENT_UNAVAILABLE' ? t('ssh.unavailable')
+        : code === 'SSH_HOST_KEY_CHANGED' ? t('ssh.changed')
+          : ['SSH_AUTH_FAILED', 'SSH_CREDENTIAL_REQUIRED'].includes(code) ? t('ssh.auth') : t('ssh.failure')
       setError([message, code].filter(Boolean).join(' · '))
     }).finally(() => { setBusy(false) })
   }

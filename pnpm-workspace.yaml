@@ -51,6 +51,10 @@ allowBuilds:
   electron: true
   # Cross-platform boundary for the persistent PTY backend, including ConPTY on Windows.
   node-pty: true
+  # ssh2 has a JavaScript implementation. Skip its optional native crypto
+  # accelerator and CPU probe so fresh installs need no C++ toolchain.
+  ssh2: false
+  cpu-features: false
   # Pulled in by @earendil-works/pi-ai (optional LLM API backend). pnpm lists
   # them only because they ship lifecycle scripts, but those are no-ops we don't
   # need, so we deny them — install still succeeds.

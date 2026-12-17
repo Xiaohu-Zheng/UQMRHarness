@@ -8,19 +8,21 @@ The shape decision (why a home-grown shell instead of syncing the upstream deskt
 
 ## Shape
 
-- The main process owns the full lifecycle of one `uqmr web` child: probe a free port (passed via `--port`, never occupying the default port) → poll for HTTP 200 (60-second budget) → open a 1280×800 window loading `http://127.0.0.1:<port>`.
-- Closing the window kills the whole runtime process tree with `taskkill /T /F`; when the runtime exits early, readiness times out, or a session dies unexpectedly mid-run, the window shows an error page (with the tail of the runtime output).
+- The main process starts one `uqmr web` child on a free port. It waits up to 60 seconds (180 seconds in a source checkout) for the runtime to announce its URL after plugin loading and return HTTP 200 before loading the page in a 1280×800 window.
+- Closing the window stops the runtime process tree with `taskkill /T /F`. If startup times out or the runtime exits unexpectedly, the error page includes recent output and preserves missing module errors from earlier in the log.
 - The main process installs a global fallback for uncaught exceptions and rejected Promises (the upstream desktop app once exited wholesale because startup-phase `fetch failed`/ECONNRESET went uncaught): it writes a crash log to `%APPDATA%\UQMR\logs\crash-*.log` (same format as the upstream diagnostics) and renders an error page in the window; the process does not exit.
 - The UI is identical to `uqmr web`: the same frontend bundle, served by `dsh-host-frontend-static`.
 
 ## Development
 
 ```powershell
-# 仓库根执行：一次性前置，然后两个终端
+corepack pnpm install --frozen-lockfile
 corepack pnpm run build
-corepack pnpm run dev:web      # 终端 A：保持运行
-corepack pnpm run desktop:dev  # 终端 B：打开窗口
+corepack pnpm run dev:web      # Terminal A
+corepack pnpm run desktop:dev  # Terminal B
 ```
+
+`desktop:dev` runs the root build automatically if required Web or plugin output is missing. Run the build explicitly after pulling changes to refresh existing output.
 
 Two long-running processes form the loop; neither builds an installer. `dev:web` watch-builds every `dsh.client` plugin package to its `lib/client.js`, and the dev runtime stat-polls those files and broadcasts a `rebuilt` frame — saving a client source change (ui-sidebar, ui-conversation, external panels, …) rebuilds and reloads the UI automatically, no window restart. `desktop:dev` runs the checkout's `apps/cli/src/bin.ts web` directly with tsx (workspace root = repository root), so runtime source changes need only closing and reopening the window; the Electron shell itself is rebuilt by the script's tsdown step (`src/`: `main.ts` lifecycle, `runtime.ts` runtime launch, `window.ts` window). The one exception is the web shell itself (`apps/web` and the packages aliased in its `vite.config.ts`): vite compiles them, so rerun `pnpm run build:web` and reload the page. `desktop:package` is the delivery path — run it only when an installer is actually needed.
 

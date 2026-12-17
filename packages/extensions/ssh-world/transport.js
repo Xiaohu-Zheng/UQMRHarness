@@ -1,7 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { gunzipSync } from 'node:zlib'
-import ssh2 from 'ssh2'
 
 // Only constant error codes cross the connection boundary. Never propagate an SSH
 // exception, a command's stderr, configuration object or authentication failure body.
@@ -13,7 +12,10 @@ export class RemoteError extends Error {
 }
 const fail = code => new RemoteError(code)
 const hash = bytes => createHash('sha256').update(bytes)
-export function dial(profile, secret, probe = false) {
+export async function dial(profile, secret, probe = false) {
+  // Keep the local desktop usable when the optional SSH client cannot load.
+  // An SSH session still fails closed and never switches to the Host.
+  const { default: ssh2 } = await import('ssh2').catch(() => { throw fail('SSH_CLIENT_UNAVAILABLE') })
   return new Promise((resolve, reject) => {
     const client = new ssh2.Client()
     let mismatch = false

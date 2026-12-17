@@ -1,11 +1,30 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync, mkdtempSync, rmSync } from 'node:fs'
+import { registerHooks } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { Worlds } from '../index.js'
 import { bind } from '../services.js'
+import { dial } from '../transport.js'
+
+test('a missing SSH driver only fails the connection and hides loader details', async () => {
+  const hooks = registerHooks({
+    resolve(specifier, context, next) {
+      if (specifier === 'ssh2') throw new Error('private install path')
+      return next(specifier, context)
+    },
+  })
+  try {
+    await assert.rejects(dial({}, {}), {
+      code: 'SSH_CLIENT_UNAVAILABLE',
+      message: 'SSH_CLIENT_UNAVAILABLE',
+    })
+  } finally {
+    hooks.deregister()
+  }
+})
 
 const host = { get() { return { resolve: () => ({ mode: 'workspace-write' }) } } }
 const session = id => ({ header: { executionWorld: id, cwd: '/work' } })

@@ -12,6 +12,8 @@ export interface RuntimeSpec {
   args: string[]
   /** Working directory: the uqmr web default workspace root. */
   cwd: string
+  /** Startup budget for slow source checkouts. Bundled runtimes default to 60 seconds. */
+  timeoutMs?: number
 }
 
 export interface RuntimeSource {
@@ -63,6 +65,7 @@ export function resolveRuntimeSpec(source: RuntimeSource): RuntimeSpec {
       String(source.port),
     ],
     cwd: repoRoot,
+    timeoutMs: 180_000,
   }
 }
 
@@ -90,7 +93,7 @@ export function findFreePort(): Promise<number> {
 export interface RunningRuntime {
   /** The spawned `uqmr web` process tree root. */
   child: ChildProcess
-  /** Resolves when the served root answers 200; rejects on early exit or timeout. */
+  /** Resolves after loader settlement and HTTP readiness. Rejects on early exit or timeout. */
   ready: Promise<void>
   /** Tail of combined runtime output for failure diagnostics. */
   outputTail: () => string
@@ -101,55 +104,79 @@ const READY_POLL_MS = 500
 const OUTPUT_TAIL_LINES = 40
 
 /**
- * Spawn the `uqmr web` process and resolve {@link RunningRuntime.ready} once the
- * served root answers HTTP 200. Runtime output is captured into a bounded tail
- * that failure paths surface; a runtime that exits before serving or stays
- * silent past the timeout rejects.
+ * The static frontend can serve HTTP 200 while a sibling plugin is still loading.
+ * Wait for the Web bundle's post-loader URL line before probing HTTP. Preserve
+ * the cause of startup failures even when long stacks displace the output tail.
  * @param spec - The resolved invocation from {@link resolveRuntimeSpec}.
  * @param port - The port readiness polls; same value passed to `uqmr web`.
  * @returns The running child with its readiness promise and output tail.
  */
 export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
+  const timeoutMs = spec.timeoutMs ?? READY_TIMEOUT_MS
   const lines: string[] = []
   const child = spawn(spec.command, spec.args, {
     cwd: spec.cwd,
     stdio: ['ignore', 'pipe', 'pipe'],
     windowsHide: true,
   })
-  const collect = (chunk: Buffer): void => {
-    for (const line of chunk.toString().split(/\r?\n/)) {
-      if (line.trim() !== '') lines.push(line)
-    }
-    if (lines.length > OUTPUT_TAIL_LINES) lines.splice(0, lines.length - OUTPUT_TAIL_LINES)
+  let announced = false
+  let cause: string | undefined
+  const url = `http://127.0.0.1:${port}`
+  const announcement = `uqmr web: ${url}`
+  const collect = (line: string): void => {
+    if (!line.trim()) return
+    const bounded = line.slice(0, 2048)
+    if (/Cannot find (?:package|module)/.test(line)) {
+      cause = bounded
+    } else if (!cause && /\b(?:Error|failed to load|ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND)\b/i.test(line)) cause = bounded
+    lines.push(bounded)
+    if (lines.length > OUTPUT_TAIL_LINES) lines.shift()
   }
-  // The literal ['ignore', 'pipe', 'pipe'] stdio above types both streams as
-  // present, so the optional chain is unnecessary.
-  child.stdout.on('data', collect)
-  child.stderr.on('data', collect)
+  const capture = (stream: NodeJS.ReadableStream, stdout: boolean): void => {
+    let partial = ''
+    stream.setEncoding('utf8')
+    stream.on('data', (chunk: string) => {
+      const parts = (partial + chunk).split(/\r?\n/)
+      partial = (parts.pop() ?? '').slice(0, 4096)
+      for (const line of parts) {
+        if (stdout && (line === announcement || line.startsWith(`${announcement} `))) announced = true
+        collect(line)
+      }
+    })
+    stream.once('end', () => { collect(partial) })
+  }
+  capture(child.stdout, true)
+  capture(child.stderr, false)
 
-  const outputTail = (): string => lines.join('\n')
+  const outputTail = (): string => {
+    const output = cause && !lines.includes(cause) ? [cause, '…', ...lines] : lines
+    return output.join('\n')
+  }
   const ready = new Promise<void>((resolveReady, rejectReady) => {
     const startedAt = Date.now()
     const fail = (message: string): void => {
       clearInterval(poll)
       rejectReady(new Error(`${message}\n--- uqmr web output ---\n${outputTail()}`))
     }
+    child.once('error', (error) => { fail(`无法启动 UQMR 运行时：${error.message}`) })
+    // close follows exit and the final stderr data, including the actual cause.
+    child.once('close', (code, signal) => {
+      fail(`UQMR 运行时在启动完成前退出 (code: ${code}, signal: ${signal})`)
+    })
     const poll = setInterval(() => {
-      if (child.exitCode !== null) {
-        fail(`uqmr web exited with code ${child.exitCode} before serving`)
+      if (Date.now() - startedAt > timeoutMs) {
+        fail(`uqmr web did not serve on port ${port} within ${timeoutMs / 1000}s`)
         return
       }
-      if (Date.now() - startedAt > READY_TIMEOUT_MS) {
-        fail(`uqmr web did not serve on port ${port} within ${READY_TIMEOUT_MS / 1000}s`)
-        return
-      }
+      if (!announced || child.exitCode !== null || child.signalCode !== null) return
       const request = http.get({ host: '127.0.0.1', port, path: '/' }, (response) => {
         response.resume()
-        if (response.statusCode === 200) {
+        if (response.statusCode === 200 && child.exitCode === null && child.signalCode === null) {
           clearInterval(poll)
           resolveReady()
         }
       })
+      request.setTimeout(2000, () => request.destroy())
       request.on('error', () => {
         // Not serving yet; the next poll retries.
       })
@@ -166,7 +193,7 @@ export function startRuntime(spec: RuntimeSpec, port: number): RunningRuntime {
  * @param child - The runtime process tree root from {@link startRuntime}.
  */
 export function stopRuntime(child: ChildProcess): void {
-  if (child.pid === undefined || child.exitCode !== null) return
+  if (child.pid === undefined || child.exitCode !== null || child.signalCode !== null) return
   if (process.platform === 'win32') {
     spawn('taskkill', ['/pid', String(child.pid), '/T', '/F'], {
       stdio: 'ignore',
