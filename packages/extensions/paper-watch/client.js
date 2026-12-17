@@ -124,7 +124,7 @@ window.__ModuleLoader__.load({
       'library.invalid': '已入库，下载内容不完整或不是 PDF。请重试或在详情中上传。',
       'library.storage': '已入库，PDF 保存失败。请检查 PDF 存储根目录、写入权限或同名文件。',
       'library.tooLarge': '已入库，PDF 超过 64 MiB 的存储上限，未保存。',
-      'library.local': '优先读取本地 PDF。若无法读取，再使用论文链接。',
+      'library.local': '先用 paper_library 的 get 查询 PDF。远程会话请用 export_pdf 传输缓存，无法读取时再使用论文链接。',
       'library.unavailable': '文献库服务不可用：paper-management 插件未装配。',
       'library.dupTitle': '文献库中已有同名论文',
       'library.dupSourceRef': '文献库中已有同来源记录',
@@ -307,7 +307,7 @@ window.__ModuleLoader__.load({
       'library.invalid': 'Paper added. The file was incomplete or was not a PDF. Retry or upload a copy.',
       'library.storage': 'Paper added. Could not save the PDF. Check the folder, permissions or an existing file with the same name.',
       'library.tooLarge': 'Paper added. The PDF exceeds the 64 MiB storage limit.',
-      'library.local': 'Read this local PDF first. Use the paper link only if the file is unavailable.',
+      'library.local': 'Use paper_library get first. For SSH use export_pdf to copy the cached PDF. Use the link only if unavailable.',
       'library.unavailable': 'The library service is unavailable: the paper-management plugin is not assembled.',
       'library.dupTitle': 'A paper with the same title is already in the library',
       'library.dupSourceRef': 'A record from the same source is already in the library',
@@ -1500,11 +1500,11 @@ window.__ModuleLoader__.load({
        */
       const withLibraryPdf = async (lines, paper, key) => {
         try {
-          const { local } = await requestJson('paper-management/actions', {
+          const { local, id } = await requestJson('paper-management/actions', {
             method: 'POST', headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ action: 'source', sourceRef: 'watch:' + key, link: paper.url || paper.pdf }),
           })
-          if (local) lines.splice(1, 0, t('library.local') + ' ' + local)
+          if (local && id) lines.splice(1, 0, t('library.local') + ' · id=' + id)
         } catch { /* The library is optional. Retain the original paper links. */ }
         return lines.join('\n')
       }

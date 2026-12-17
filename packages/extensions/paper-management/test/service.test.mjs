@@ -12,7 +12,7 @@ import { EventEmitter } from 'node:events'
 import { existsSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import https from 'node:https'
-import { Readable } from 'node:stream'
+import { Readable, PassThrough } from 'node:stream'
 import { downloadPdf, pdfCandidates, webUrl } from '../src/pdf.js'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -296,6 +296,50 @@ try {
   assert.ok(open.bytes.equals(pdfBytes), 'read-back bytes match the upload')
   const defaultRoot = path.join(h.root, 'plugin-data', 'uqmr-paper-management', 'pdfs')
   const pdfName = `${pdfPaper.paper.id}.pdf`
+  const session = {
+    header: { executionWorld: 'ssh:test', cwd: '/work' },
+    executionContext: () => ({ fs: { sandboxMode: 'workspace-write' }, executionLifetime: new AbortController().signal }),
+  }
+  const exec = { agent: { session }, signal: new AbortController().signal, callId: 'test' }
+  const getPdf = { action: 'get', id: pdfPaper.paper.id }
+  assert.ok((await tool.execute(getPdf)).includes(defaultRoot))
+  const remoteDetail = await tool.execute(getPdf, exec)
+  assert.ok(!remoteDetail.includes(defaultRoot))
+  assert.match(remoteDetail, /export_pdf/)
+  assert.match(await tool.execute({ action: 'list' }, exec), /all=true/)
+  const transfer = { action: 'export_pdf', directory: 'UQMRHernessTest', all: true }
+  assert.match(await tool.execute(transfer), /SSH/)
+  assert.match(await tool.execute({ ...transfer, id: getPdf.id }, exec), /指定单篇/)
+  assert.match(await tool.execute(transfer, exec), /未获上传授权/)
+  for (const directory of ['../outside', '/work2', 'C:\\papers', '/work/a/../b', 'bad\nname']) {
+    assert.match(await tool.execute({ ...transfer, directory }, exec), /当前远程工作区内/)
+  }
+
+  const sent = []
+  const requests = []
+  await h.ctx.plugin({ name: 'approval', apply(ctx) {
+    ctx.provide('approval', { request: async input => {
+      requests.push(input)
+      return 'allowed-once'
+    } })
+  } })
+  const remoteScope = session.executionContext()
+  session.executionContext = () => ({
+    ...remoteScope,
+    subprocess: { spawn(spec) {
+      const stdin = new PassThrough()
+      stdin.on('data', chunk => sent.push(chunk))
+      const done = new Promise(resolve => stdin.once('end', () => resolve({ exitCode: 0 })))
+      return { stdin, done }
+    } },
+  })
+  const result = await tool.execute({ ...getPdf, action: 'export_pdf', directory: 'UQMRHernessTest' }, exec)
+  assert.match(result, /已上传 1/)
+  assert.ok(!result.includes(defaultRoot))
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].callId, exec.callId)
+  assert.ok(requests[0].reason.includes('/work/UQMRHernessTest'))
+  assert.deepEqual(Buffer.concat(sent), pdfBytes)
 
   // Root migration: with no recorded previous root there is nothing to copy
   // from; after a root change the referenced files copy over additively.

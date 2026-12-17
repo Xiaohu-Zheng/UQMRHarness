@@ -588,14 +588,16 @@ const sendTree = expand(renderBody())
 const sendButton = findButton(sendTree, t('action.send'))
 if (sendButton === undefined) throw new Error('send-to-chat button missing from the card')
 const lookupFetch = globalThis.fetch
-globalThis.fetch = async () => ({ ok: true, json: async () => ({ local: '/papers/local.pdf' }) })
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ local: '/papers/local.pdf', id: 'pm_cache' }) })
 try {
   sendButton.props.onClick()
   await new Promise(resolve => setImmediate(resolve))
 } finally {
   globalThis.fetch = lookupFetch
 }
-if (!conversationSends[0]?.text.includes('/papers/local.pdf')) throw new Error('sent prompt lost the library PDF')
+if (!conversationSends[0]?.text.includes('id=pm_cache') || conversationSends[0].text.includes('/papers/local.pdf')) {
+  throw new Error('sent prompt must reference the library PDF by id')
+}
 if (conversationSends.length !== 1) throw new Error(`send click did not reach the conversation (${conversationSends.length})`)
 if (!conversationSends[0].text.includes('FairCert')) throw new Error('sent prompt lost the title')
 if (!conversationSends[0].text.includes('sikder26a.pdf')) throw new Error('sent prompt lost the PDF link')

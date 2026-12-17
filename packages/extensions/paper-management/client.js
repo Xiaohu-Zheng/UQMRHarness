@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
       'pdf.downloading': '正在下载并校验 PDF…',
       'pdf.saved': 'PDF 已保存到本地。',
       'plan.fallback': '打开原文',
-      'plan.local': '如有本地 PDF，请优先读取。没有本地文件或无法读取时再尝试备用链接，仍不可用请提示我上传文件，切勿推测论文内容。',
+      'plan.local': '先用 paper_library 的 get 查询 PDF。远程会话请用 export_pdf 将缓存传到工作区后读取。没有本地文件或无法读取时再尝试备用链接，仍不可用请提示我上传文件，切勿推测论文内容。',
       'plan.lead': '请先通读论文 PDF，分析算法、数据集和实验设置，再把复现与归档方案写入当前工作区下指定的 Markdown 文件（必要时创建目录）。包括复现步骤、数据获取或模拟方法、结果对比标准、目标归档分类和交付文件。只制定方案，等待我审定后再执行。',
       'plan.execute': '请按已审定的方案依次执行算法复现验证、标准化开发、版权头更新、代码审查和归档。按顺序使用以下技能。',
       'plan.loading': '处理中…',
@@ -196,7 +196,7 @@ window.__ModuleLoader__.load({
       'pdf.downloading': 'Downloading and checking the PDF…',
       'pdf.saved': 'PDF saved locally.',
       'plan.fallback': 'Open original',
-      'plan.local': 'Read the local PDF first when available. Use the fallback links only if needed. Ask for an upload if unavailable. Do not infer the contents.',
+      'plan.local': 'Use paper_library get first. In SSH sessions use export_pdf to copy the cached PDF into the workspace. Use the fallback links only if needed. Ask for an upload if unavailable. Do not infer the contents.',
       'plan.lead': 'Read the full PDF and analyse the algorithm, datasets and experiments. Write the reproduction and archive plan to the specified workspace Markdown file. Create its directory if needed. Include steps, data acquisition or simulation, comparison criteria, target category and deliverables. Wait for approval before executing.',
       'plan.execute': 'Follow the approved plan to reproduce and verify the algorithm, develop the implementation, update headers, review and archive. Use these skills in order.',
       'plan.loading': 'Working…',
@@ -1050,7 +1050,7 @@ window.__ModuleLoader__.load({
             t(execute ? 'plan.execute' : 'plan.lead'),
             execute && 'algorithm-reproducibility-test → uqmlib-developer → uqmrlib-auto-header-docs → uqmlib-codereview → uqmlib-code-archiver',
             latest.file, doc.title, doc.authors?.join(', '), doc.taxonomyRef, doc.direction, doc.codeLink,
-            t('plan.local'), source.local, source.remote, source.link, doc.abstract,
+            t('plan.local'), 'paper_library get · id=' + doc.id, source.remote, source.link, doc.abstract,
           ]
           await conversation.send([...new Set(lines.filter(Boolean))].join('\n'))
           if (!execute) setPlan(null)

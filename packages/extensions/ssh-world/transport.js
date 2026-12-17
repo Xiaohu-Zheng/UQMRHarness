@@ -111,7 +111,7 @@ async function operation(client, command, request, signal, event) {
     let result
     const abort = () => { channel.end(); channel.close(); reject(fail('REMOTE_ABORTED')) }
     const timeout = setTimeout(() => { reject(fail('SSH_TIMEOUT')); abort() }, 60000)
-    const send = frame => channel.write(JSON.stringify(frame) + '\n')
+    const send = (frame, callback) => channel.write(JSON.stringify(frame) + '\n', callback)
     signal?.addEventListener('abort', abort, { once: true })
     channel.once('close', code => {
       clearTimeout(timeout)

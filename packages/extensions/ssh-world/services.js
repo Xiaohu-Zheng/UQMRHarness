@@ -142,6 +142,11 @@ function spawn(call, spec, pty = false, mode) {
   async function control(frame) {
     await started.promise
     if (!send) throw new RemoteError('SSH_DISCONNECTED')
+    if (frame.control === 'stdin') {
+      // Let the SSH channel drain before the producer queues another chunk.
+      return new Promise((resolve, reject) => send(frame, error =>
+        error ? reject(new RemoteError('SSH_DISCONNECTED')) : resolve()))
+    }
     send(frame)
   }
   const write = data => control({ control: 'stdin', data: Buffer.from(data).toString('base64') })

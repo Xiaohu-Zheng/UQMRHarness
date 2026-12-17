@@ -15,6 +15,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { downloadPdf, pdfCandidates, webUrl } from './pdf.js'
+import { exportPdfs } from './remote-pdf.js'
 import { readLibraryPlan } from './plan.js'
 import { Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
@@ -1286,19 +1287,24 @@ export class PaperLibraryService extends Service {
           + 'and show the UQMRLab category taxonomy. Adding a paper that already exists (same source '
           + 'reference or same title) reports the stored copy instead of writing a duplicate; '
           + 'pass force=true to add it anyway. Before looking online for a paper, search the library, '
-          + 'then use get to find its verified local PDF path. Prefer that file when available.',
+          + 'then use get. For SSH workspaces use export_pdf to transfer cached Host PDFs over the current '
+          + 'SSH connection, even if the server cannot access the internet. For the whole library use '
+          + 'all=true once, without pagination. Never try to read a Host path on the server.',
         parameters: {
           type: 'object',
           properties: {
             action: {
               type: 'string',
-              enum: ['list', 'get', 'add', 'remove', 'note', 'search', 'taxonomy'],
+              enum: ['list', 'get', 'add', 'remove', 'note', 'search', 'taxonomy', 'export_pdf'],
               description: 'list: page through the library; get: one paper by id; add: insert a paper '
                 + '(title required, other fields optional); remove: delete by id; note: replace a paper\'s '
                 + 'notes; search: keyword filter over title/abstract/authors/keywords; taxonomy: list the '
-                + 'five directions and 29 sub-categories.',
+                + 'five directions and 29 sub-categories. export_pdf: upload a paper by id or the whole library to an SSH workspace.',
             },
-            id: { type: 'string', description: 'Paper id, for get/remove/note.' },
+            id: { type: 'string', description: 'Paper id, for get/remove/note/export_pdf.' },
+            directory: { type: 'string', description: 'export_pdf: destination within the current SSH workspace, e.g. papers. Created if absent.' },
+            all: { type: 'boolean', description: 'export_pdf: true only for an explicit request to transfer the whole library. Mutually exclusive with id.' },
+            downloadMissing: { type: 'boolean', description: 'export_pdf: also try downloading missing PDFs on the Host before transfer. Defaults to false.' },
             title: { type: 'string', description: 'Paper title, required for add.' },
             link: { type: 'string', description: 'Abs/page URL, optional for add.' },
             codeLink: { type: 'string', description: 'Code repository URL, optional for add.' },
@@ -1323,7 +1329,7 @@ export class PaperLibraryService extends Service {
             return [{ type: 'text', text: String(value) }]
           },
         },
-        execute: async (args) => this.executeTool(args),
+        execute: async (args, exec) => this.executeTool(args, exec),
       }), 'paper-management: paper_library tool')
     })
   }
@@ -1331,14 +1337,17 @@ export class PaperLibraryService extends Service {
   /**
    * Run one `paper_library` invocation.
    * @param args - the tool arguments.
+   * @param exec - invoking agent and cancellation signal.
    * @returns a Markdown report for the model.
    */
-  async executeTool(args) {
+  async executeTool(args, exec) {
     const object = args !== null && typeof args === 'object' ? args : {}
     const action = String(object.action ?? 'list')
     const id = typeof object.id === 'string' ? object.id.trim() : ''
     const limit = clampInt(object.limit, 1, MAX_PAGE_SIZE)
 
+    const remote = !!exec?.agent?.session?.header?.executionWorld
+    if (action === 'export_pdf') return exportPdfs(this, object, exec)
     if (action === 'taxonomy') return this.renderTaxonomy()
 
     if (action === 'list' || action === 'search') {
@@ -1347,6 +1356,7 @@ export class PaperLibraryService extends Service {
       const { total, papers } = this.listPapers({ query, limit, offset: toInt(object.offset, 0) })
       if (total === 0) return query === '' ? '文献库是空的。' : `没有匹配「${query}」的论文。`
       const lines = [query === '' ? `文献库共 ${total} 篇：` : `匹配「${query}」共 ${total} 篇：`]
+      if (remote) lines.push('可用 paper_library 的 export_pdf 直接传输本机缓存。整库传输使用 all=true 和 directory，无需逐篇下载。')
       lines.push(...papers.map((doc) => this.renderPaperLine(doc)))
       if (total > papers.length) lines.push(`（仅显示前 ${papers.length} 篇，可用 offset 翻页）`)
       return lines.join('\n')
@@ -1355,7 +1365,7 @@ export class PaperLibraryService extends Service {
     if (action === 'get') {
       if (id === '') return '请提供 id。'
       const doc = this.getPaper(id)
-      return doc === undefined ? `没有找到论文 ${id}。` : this.renderPaperDetail(doc, await this.localPdf(doc).catch(() => null))
+      return doc === undefined ? `没有找到论文 ${id}。` : this.renderPaperDetail(doc, await this.localPdf(doc).catch(() => null), remote)
     }
 
     if (action === 'add') {
@@ -1382,7 +1392,7 @@ export class PaperLibraryService extends Service {
       return `已更新《${result.paper.title}》的备注。`
     }
 
-    return `未知 action：${action}。可用：list、get、add、remove、note、search、taxonomy。`
+    return `未知 action：${action}。可用：list、get、add、remove、note、search、taxonomy、export_pdf。`
   }
 
   /**
@@ -1403,9 +1413,11 @@ export class PaperLibraryService extends Service {
   /**
    * Render one paper's full fields for the model.
    * @param doc - stored paper.
+   * @param local - verified cache path, if available.
+   * @param ssh - whether to return transfer instructions in place of a Host path.
    * @returns a Markdown block.
    */
-  renderPaperDetail(doc, local) {
+  renderPaperDetail(doc, local, ssh) {
     const lines = [`- [${doc.id}] ${doc.title}`]
     if (doc.authors.length > 0) lines.push(`  作者：${doc.authors.join('、')}`)
     if (doc.link !== '') lines.push(`  链接：${doc.link}`)
@@ -1415,7 +1427,10 @@ export class PaperLibraryService extends Service {
     if (doc.publicationDate !== '') lines.push(`  发表：${doc.publicationDate}`)
     if (doc.keywords.length > 0) lines.push(`  关键词：${doc.keywords.join('、')}`)
     lines.push(`  来源：${doc.source}${doc.sourceRef === '' ? '' : `（${doc.sourceRef}）`}；归档状态：${doc.archiveStatus}`)
-    if (local) lines.push('  优先读取本地 PDF：' + local)
+    if (ssh) {
+      lines.push(local ? '  本机已缓存 PDF。' : '  本机尚无可用 PDF，可用 downloadMissing=true 尝试补齐。')
+      lines.push('  请使用 paper_library 的 export_pdf，指定 id=' + doc.id + ' 和远程工作区内的 directory，再从返回的远端位置读取。')
+    } else if (local) lines.push('  优先读取本地 PDF：' + local)
     const remote = pdfCandidates(doc)[0]
     if (remote) lines.push('  备用 PDF 链接：' + remote)
     if (doc.abstract !== '') lines.push(`  摘要：${doc.abstract}`)
@@ -1560,7 +1575,7 @@ export class PaperLibraryService extends Service {
           if (!doc) return sendJson(res, 404, { error: 'paper-not-found' })
           if (action === 'source' || action === 'pdf') {
             const result = action === 'pdf' ? await this.ensurePdf(doc) : { local: await this.localPdf(doc).catch(() => null) }
-            return sendJson(res, 200, { ...result, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
+            return sendJson(res, 200, { ...result, id: doc.id, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
           }
           if (action !== 'plan' && action !== 'approve') return sendJson(res, 400, { error: 'unknown-action' })
           const plan = await readLibraryPlan(doc, cwd)

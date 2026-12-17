@@ -382,7 +382,7 @@ await setImmediate()
 assert.deepEqual(updates, [{ phase: 'ready', data: { mine: { mounted: 0 }, uqmr: { mounted: 0 } } }])
 for (const dispose of disposers) dispose?.()
 
-// Sending a draft includes both the verified file and fallback. Approve
+// Send a library reference and fallback without embedding a Host path. Approve
 // without a preview must only read the plan, never authorise execution.
 React.useEffect = () => {}
 const sends = []
@@ -394,7 +394,8 @@ const controls = renderView({ view: { name: 'library' } })
 const clickAction = action => controls.elements.find(el => el.props['data-action'] === action).props.onClick()
 await clickAction('make')
 assert.equal(sends.length, 1)
-for (const expected of ['/library/p1.pdf', 'https://example.org', 'ArchReproPlan/p1.md']) {
+assert.ok(!sends[0].includes('/library/p1.pdf'))
+for (const expected of ['paper_library get · id=p1', 'https://example.org', 'ArchReproPlan/p1.md']) {
   assert.ok(sends[0].includes(expected))
 }
 await clickAction('approve')
