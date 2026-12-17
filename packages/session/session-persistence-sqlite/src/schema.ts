@@ -34,6 +34,7 @@ export interface SessionRow {
   version: number
   created_at: number
   cwd: string | null
+  execution_world: string | null
   parent_session: string | null
   seed_length: number | null
   origin: 'subagent' | null
@@ -145,6 +146,9 @@ function configureDatabase(db: DatabaseSync, path: string, journalMode: JournalM
         PRIMARY KEY (session_id, seq)
       ) STRICT
     `)
+    if (!db.prepare("SELECT 1 FROM pragma_table_info('sessions') WHERE name='execution_world'").get()) {
+      db.exec('ALTER TABLE sessions ADD COLUMN execution_world TEXT')
+    }
     db.prepare(
       'INSERT OR IGNORE INTO persistence_state (singleton, store_id) VALUES (1, ?)',
     ).run(randomUUID())
@@ -184,6 +188,7 @@ export function rowToMeta(row: SessionRow): SessionHeader {
     version: row.version,
     id: row.id as SessionId,
     createdAt: row.created_at,
+    ...row.execution_world != null ? { executionWorld: row.execution_world } : {},
     ...row.cwd !== null ? { cwd: row.cwd } : {},
     ...row.parent_session !== null ? { parentSession: row.parent_session as SessionId } : {},
     ...row.seed_length !== null ? { seedLength: row.seed_length } : {},

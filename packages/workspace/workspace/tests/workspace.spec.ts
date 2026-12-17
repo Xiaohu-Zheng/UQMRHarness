@@ -199,6 +199,24 @@ describe('WorkspaceRegistry lifecycle and bootstrap', () => {
     expect(storedState(pool)).toEqual({ initialized: true, workspaceIds: [], archivedSessionIds: [] })
   })
 
+  it('keeps equal offline POSIX paths on distinct SSH targets separate through restart', async () => {
+    const a = 'ssh:00000000-0000-4000-8000-000000000001'
+    const b = 'ssh:00000000-0000-4000-8000-000000000002'
+    const sessions = [
+      { ...header('first', '/work/project', 1), executionWorld: a },
+      { ...header('second', '/work/project', 2), executionWorld: b },
+    ]
+    const first = await harness({ sessions })
+    const restored = await harness({ sessions, pool: first.pool })
+    for (const { registry } of [first, restored]) {
+      expect(registry.list().map(row => [row.executionWorld, row.path, row.sessionIds])).toEqual([
+        [b, '/work/project', ['second']],
+        [a, '/work/project', ['first']],
+      ])
+      await expect(registry.create('/work/project', undefined, a)).rejects.toThrow('REMOTE_UNAVAILABLE')
+    }
+  })
+
   it('bootstraps once from list headers only, in workspace/session createdAt order', async () => {
     const older = await makeDir('older')
     const newer = await makeDir('newer')

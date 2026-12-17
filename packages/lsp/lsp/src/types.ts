@@ -36,6 +36,8 @@ export interface LspRange {
  * result limits — so no field needs implementation defaulting and there is no `resolve()` step.
  */
 export interface LspQueryRequest {
+  /** In-process only. The provider resolves all paths and processes in this session context. */
+  readonly execution?: import('@deepseek-ai/cordis').Context & { executionLifetime?: AbortSignal }
   /** Which semantic query to run. */
   readonly operation: LspOperation
   /** The source file to query (relative to `workspaceRoot` or absolute; the provider canonicalizes). */

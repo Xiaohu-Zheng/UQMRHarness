@@ -6,6 +6,25 @@
 import { realpath } from 'node:fs/promises'
 
 /**
+ * A NUL cannot occur in a local or remote file name.
+ * @param path - Canonical directory.
+ * @param world - Optional SSH target identity.
+ * @returns collision-free registry key.
+ */
+export function identity(path: string, world?: string): string {
+  return world ? world + '\0' + path : path
+}
+
+/**
+ * Project a durable workspace onto its registry key.
+ * @param row - Stored workspace.
+ * @returns the world and path identity.
+ */
+export function recordIdentity(row: { path: string; executionWorld?: string | undefined }): string {
+  return identity(row.path, row.executionWorld)
+}
+
+/**
  * Canonicalize a directory path via `fs.realpath`: trailing slashes, `..`
  * segments, and symlinks are all resolved. This is the ONE uniqueness canon of
  * the package — workspace paths are stored canonicalized, uniqueness is

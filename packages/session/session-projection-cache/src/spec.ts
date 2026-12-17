@@ -39,6 +39,7 @@ export const checkpointRow = z.object({
 export const checkpointIdentity = z.object({
   createdAt: z.number().int().nonnegative(),
   cwd: z.string().optional(),
+  executionWorld: z.string().optional(),
 })
 
 /** The identity fields a record is bound to, inferred from {@link checkpointIdentity}. */

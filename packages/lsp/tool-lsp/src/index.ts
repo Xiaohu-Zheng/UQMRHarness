@@ -56,6 +56,8 @@ export const LSP_PROMPT_TEXT =
 
 /** Plugin configuration: result caps and the timeout budget. */
 export interface Config {
+  /** Advertise this provider group only for remote sessions. */
+  remoteOnly?: boolean
   /** Largest number of rendered locations before an omission marker (default 100). */
   maxLocations?: number
   /** Largest complete rendered result in characters, including truncation metadata (default 16000). */
@@ -65,6 +67,7 @@ export interface Config {
 }
 
 export const Config: z<Config> = z.object({
+  remoteOnly: z.boolean().default(false),
   maxLocations: z.number().default(DEFAULT_MAX_LOCATIONS),
   maxResultChars: z.number().default(DEFAULT_MAX_RESULT_CHARS),
   timeoutMs: z.number().max(MAX_TIMER_DELAY_MS).default(DEFAULT_LSP_TOOL_TIMEOUT_MS),
@@ -105,6 +108,7 @@ export function apply(ctx: Context, config: Config): void {
 
   ctx.tools.register(defineTool({
     name: 'lsp',
+    ...config.remoteOnly ? { executionTarget: 'remote' as const } : {},
     description:
       'Query a language server for precise code navigation. operation is one of goToDefinition, findReferences, goToImplementation, hover. line and character are one-based UTF-16 cursor coordinates. findReferences includes the declaration.',
     parameters: {
@@ -184,6 +188,7 @@ export function apply(ctx: Context, config: Config): void {
         throw new LspError('the lsp tool requires a session workspace cwd', 'LSP_WORKSPACE_REQUIRED')
       }
       const result = await ctx.lsp.query({
+        ...exec.agent?.session.header.executionWorld ? { execution: exec.agent.session.executionContext(ctx) } : {},
         operation: input.operation,
         filePath: input.filePath,
         position: input.position,

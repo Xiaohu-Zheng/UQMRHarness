@@ -220,6 +220,8 @@ export interface ToolOutputDefinition {
 
 /** A registered tool: its schema plus the execution function. */
 export interface ToolDefinition extends ToolSchema {
+  /** Providers can limit a tool to a compatible session target. */
+  readonly executionTarget?: 'local' | 'remote'
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition
   /**
@@ -1181,6 +1183,14 @@ export class ToolRuntime extends Service {
         visible.set(name, definition)
       }
     }
+    const session = (scope as Agent | undefined)?.session
+    if (session) {
+      const target = session.header?.executionWorld ? 'remote' : 'local'
+      for (const [name, tool] of visible) {
+        if (tool.executionTarget && tool.executionTarget !== target) visible.delete(name)
+      }
+    }
+
     // Presentation infrastructure is resolved last and outside capability
     // filtering. Registration rejects this reserved name, so the insertion is
     // an invariant assertion as well as protection against future layer

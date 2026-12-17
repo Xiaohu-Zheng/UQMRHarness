@@ -78,7 +78,7 @@ function filePathFromExecution(exec: ToolExecution): string | undefined {
 }
 
 export function apply(ctx: Context, config: Config): void {
-  const resolved: ResolvedConfig = resolveConfig(config)
+  const settings: ResolvedConfig = resolveConfig(config)
   const instructionVersions: InstructionVersionCache = new WeakMap()
   const baselinePreparations = new WeakMap<Session, {
     identity: string
@@ -110,10 +110,13 @@ export function apply(ctx: Context, config: Config): void {
     touchedPaths: readonly string[] = [],
   ): Promise<UserMessage | undefined> => {
     signal.throwIfAborted()
+    const remote = agent.session.header.executionWorld
+    const execution = remote ? agent.session.executionContext(ctx) : ctx
+    const resolved = remote && execution.fs.userHome ? { ...settings, dshHome: execution.fs.userHome } : settings
     if (resolved.maxBytes <= 0 || !Number.isFinite(resolved.maxBytes)) {
       return undefined
     }
-    const fileSystem = ctx.get('fs')
+    const fileSystem = execution.get('fs')
     if (fileSystem === undefined) return undefined
     if (touchedPaths.length === 0 && pending.length > 0) return pending[0]
     const content: UserMessage['content'][number][] = []
@@ -122,7 +125,7 @@ export function apply(ctx: Context, config: Config): void {
     const authorityMessages = [...claimed]
     /* v8 ignore next -- normal agents carry an absolute session cwd. */
     const cwd = agent.session.header.cwd ?? process.cwd()
-    const projectRoot = await findProjectRoot(cwd, resolved.projectRootMarkers, fileSystem, signal)
+    const projectRoot = remote ? cwd : await findProjectRoot(cwd, resolved.projectRootMarkers, fileSystem, signal)
     const identity = workspaceBaselineIdentity(resolved, cwd, projectRoot)
     const visibleBaseline = visibleBaselineSource(agent, authorityMessages)
     const baselinePresent = visibleBaseline !== undefined

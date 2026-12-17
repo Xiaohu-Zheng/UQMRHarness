@@ -22,6 +22,7 @@ export interface WorkspaceView {
   workspaceId: WorkspaceId
   /** Canonical directory path (host-side realpath canon). */
   path: string
+  executionWorld?: string
   /** Display title (defaults to the path basename at create). */
   title: string
   /**
@@ -53,7 +54,7 @@ export interface WorkspaceApi {
    * distinct canonical paths whose basenames produce the same display title;
    * the registry's basename title default names the new workspace.
    */
-  create(request: RpcRequest<{ path: string }>):
+  create(request: RpcRequest<{ path: string; executionWorld?: string }>):
   Promise<RpcResponse<{ workspace: WorkspaceView; created: boolean }>>
 
   /**

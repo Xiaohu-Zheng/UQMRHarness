@@ -409,7 +409,7 @@ export class AgentLoop extends Service implements AgentFactory {
     persistence: SessionPersistence,
     sessionId: SessionId,
     agentOptions: AgentOptions,
-    meta: Pick<SessionHeader, 'cwd'>,
+    meta: Pick<SessionHeader, 'cwd' | 'executionWorld'>,
   ): Promise<void> {
     await this.waitForDrainingConfiguredIdentity(ownerCtx, sessionId)
     if (!this.ownership.isActive()) return
@@ -586,7 +586,7 @@ export class AgentLoop extends Service implements AgentFactory {
    * @param meta - optional fresh-session workspace metadata.
    * @returns the published running agent.
    */
-  create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd'> = {}): Agent {
+  create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd' | 'executionWorld'> = {}): Agent {
     using preparation = SessionPreparation.create(this.runtime.ctx.sessions.prepare(id, { meta }))
     const prepared = this.prepare(this.ctx, id, options, preparation.session)
     try {

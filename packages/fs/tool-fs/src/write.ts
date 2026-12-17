@@ -66,6 +66,7 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController): void
     text: 'Use the write tool to create files or completely replace file contents. Existing files are overwritten, so read an existing file first (the default fs-observation-policy requires it) and prefer edit for targeted changes.',
   })
 
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'write',
     description: 'Create or fully replace a UTF-8 text file.',
@@ -100,6 +101,7 @@ export function applyWriteTool(ctx: Context, sandbox: FsSandboxController): void
       }),
     },
     async execute(args: WriteToolArgs, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       const input = parseWriteArgs(args)
       // Resolve the per-call sandbox policy (approved mode > session override
       // > backend default, plus the session cwd root) BEFORE anything executes;

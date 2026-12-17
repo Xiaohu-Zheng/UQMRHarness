@@ -39,6 +39,7 @@ interface Workspace {
    * afterwards, even when the directory disappears (see {@link status}).
    */
   readonly path: string
+  readonly executionWorld?: string | undefined
 
   /** Display title. Defaults to `basename(path)` at create; duplicates are allowed. */
   readonly title: string
@@ -165,9 +166,10 @@ Durable workspace registry. Startup waits for `sessionPersistence`, builds one c
  * Different canonical paths may share a display title.
  * @param path - Existing directory to own, in any path spelling.
  * @param title - Display title used only when a new record is created.
+ * @param world - Optional opaque SSH target identity.
  * @returns the existing or newly durable workspace.
  */
-async create(path: string, title?: string): Promise<Workspace>
+async create(path: string, title?: string, world?: string): Promise<Workspace>
 
 /**
  * Look up a workspace by id.
@@ -217,9 +219,10 @@ archiveSession(sessionId: SessionId): Promise<void>
  * workspace. A missing path rejects during `realpath`; an existing unowned
  * directory returns `undefined`.
  * @param path - Existing directory path in any spelling.
+ * @param world - Optional opaque SSH target identity.
  * @returns the workspace owning the canonical path, when one exists.
  */
-async resolveByPath(path: string): Promise<Workspace | undefined>
+async resolveByPath(path: string, world?: string): Promise<Workspace | undefined>
 ```
 
 Types: [SessionId](core.md)

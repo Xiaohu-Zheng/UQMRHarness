@@ -179,14 +179,14 @@ export class PanelsService extends Service {
    * (field syntax) so it can pass to `useSyncExternalStore` as a bare
    * reference without losing `this`.
    */
-  getSnapshot = (): PanelsSnapshot => this.snapshot
+  getSnapshot: () => PanelsSnapshot = () => this.snapshot
 
   /**
    * Subscribe to snapshot changes; bound for the same reason.
    * @param listener - called after each rebuild.
    * @returns the disposer removing the listener.
    */
-  subscribe = (listener: () => void): (() => void) => {
+  subscribe: (listener: () => void) => () => void = (listener) => {
     this.listeners.add(listener)
     return () => {
       this.listeners.delete(listener)

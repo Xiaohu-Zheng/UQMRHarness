@@ -16,6 +16,7 @@ export { workspaceIdSchema } from './sessions.schema.ts'
 export const workspaceViewSchema = z.object({
   workspaceId: workspaceIdSchema,
   path: z.string(),
+  executionWorld: z.string().regex(/^ssh:[a-f0-9-]{36}$/).optional(),
   title: z.string(),
   sessionIds: z.array(sessionIdSchema),
   createdAt: z.string(),
@@ -34,6 +35,7 @@ export const workspaceListValueSchema = z.object({
 /** workspace.create request payload: the existing directory to adopt. */
 export const workspaceCreateRequestSchema = z.object({
   path: z.string(),
+  executionWorld: z.string().regex(/^ssh:[a-f0-9-]{36}$/).optional(),
 }) satisfies z.ZodType<Wire<RequestPayload<'workspace.create'>>>
 
 /** workspace.create response value. */

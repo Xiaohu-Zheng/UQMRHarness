@@ -84,6 +84,9 @@ declare module '@deepseek-ai/cordis' {
  * without changing the unguarded provider contract.
  */
 export abstract class FileSystem extends Service {
+  /** Provider-specific configuration directory when the execution home differs from the Host. */
+  readonly userHome?: string
+
   constructor(ctx: Context) {
     super(ctx, 'fs')
   }

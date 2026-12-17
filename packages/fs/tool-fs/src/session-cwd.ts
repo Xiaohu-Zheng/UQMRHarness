@@ -22,6 +22,7 @@ const PARENT_PATH_SEGMENT = /(?:^|[\\/])\.\.(?:[\\/]|$)/
  */
 export function sessionCwd(exec: ToolExecution, requestedPath: string): string | undefined {
   const cwd = exec.agent?.session.header.cwd
+  if (exec.agent?.session.header.executionWorld) return cwd
   if (cwd === undefined || (!PARENT_PATH_SEGMENT.test(cwd) && !PARENT_PATH_SEGMENT.test(requestedPath))) return cwd
   return canonicalPath(cwd)
 }

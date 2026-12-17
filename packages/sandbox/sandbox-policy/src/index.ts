@@ -134,9 +134,11 @@ export class SandboxPolicyService extends Service {
    */
   resolve(request: SandboxPolicyRequest = {}): SandboxExecutionPolicy {
     const { session } = request
+    const root = session?.header.executionWorld ? session.header.cwd : resolveWorkspaceRoot(session?.header.cwd ?? this.workspaceRoot)
+    if (root === undefined) throw new Error('REMOTE_ROOT_REQUIRED')
     return {
       mode: request.mode ?? (session === undefined ? undefined : this.overrideOf(session)) ?? this.defaultMode,
-      workspaceRoot: resolveWorkspaceRoot(session?.header.cwd ?? this.workspaceRoot),
+      workspaceRoot: root,
       ...session === undefined ? {} : { sessionId: session.id },
     }
   }

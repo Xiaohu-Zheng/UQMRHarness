@@ -73,6 +73,7 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
     text: 'Use the read tool — not shell commands like cat — to inspect text files. Results include line numbers. Use offset and limit to continue reading large files.',
   })
 
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'read',
     description: 'Read a UTF-8 text file and return line-numbered content.',
@@ -134,6 +135,7 @@ export function applyReadTool(ctx: Context, caps: ReadToolCaps): void {
     // Observation races fail closed because guarded mutations re-check the version in-lock.
     isConcurrencySafe: () => true,
     async execute(args, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       const input = parseReadArgs(args, caps.limit)
       // One stat: absence observation OR type check + size routing + present version.
       // A concurrent write can only make a later guarded mutation fail stale and require reread.

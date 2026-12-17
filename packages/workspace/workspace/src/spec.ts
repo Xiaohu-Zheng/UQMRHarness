@@ -20,6 +20,7 @@ const workspaceId = z.string().transform(value => value as WorkspaceId)
  */
 export const workspaceRecord = z.object({
   path: z.string(),
+  executionWorld: z.string().regex(/^ssh:[a-f0-9-]{36}$/).optional(),
   title: z.string(),
   sessionIds: z.array(z.string().transform(SessionId)),
   createdAt: z.string(),

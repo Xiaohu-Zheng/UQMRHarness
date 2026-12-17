@@ -222,6 +222,15 @@ const SERVICE_ROLES: ServiceRole[] = [
     note: 'Owns local per-assistant-message feedback, lifecycle and target validation, per-item compare-and-set, and the Host unary Remote contract without entering Session history or telemetry.',
   },
   {
+    key: 'executionWorld',
+    pkg: 'session',
+    title: 'Session execution providers',
+    mode: 'seam',
+    implementations: ['ssh-world'],
+    consumers: ['workspace', 'apiproxy', 'tool-fs', 'tool-bash', 'tool-fs-search', 'terminal-bash', 'tool-lsp'],
+    note: 'Binds file and process services to the verified remote target and session lifetime.',
+  },
+  {
     key: 'workspaceRegistry',
     pkg: 'workspace',
     title: 'Workspace entity registry',

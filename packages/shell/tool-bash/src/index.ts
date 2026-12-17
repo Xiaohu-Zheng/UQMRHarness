@@ -1,3 +1,4 @@
+import { posix } from 'node:path'
 /**
  * Model-facing Consumer of the `ctx.shell` capability seam. Background calls
  * register process handles with `ctx.jobs`; their work uses job cancellation
@@ -146,6 +147,9 @@ function resolveWorkdir(
   policyWorkspaceRoot?: string,
 ): string | undefined {
   const headerCwd = exec.agent?.session.header.cwd
+  if (exec.agent?.session.header.executionWorld && headerCwd) {
+    return modelWorkdir === undefined ? headerCwd : posix.resolve(headerCwd, modelWorkdir)
+  }
   const sessionCwd = policyWorkspaceRoot ?? (headerCwd === undefined ? undefined : canonicalPath(headerCwd))
   if (modelWorkdir === undefined) return sessionCwd
   if (sessionCwd !== undefined && !isAbsolute(modelWorkdir)) {
@@ -238,8 +242,10 @@ export function apply(ctx: Context, config: Config = {}): void {
     text: 'Check the [exit code: N] marker on every bash result; investigate failures before moving on.',
   })
 
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'bash',
+    ...process.platform === 'win32' ? { executionTarget: 'remote' as const } : {},
     description: bashDescription(backgroundEnabled, escalationModes),
     parameters: {
       command: { type: 'string', required: true, description: 'The bash command to execute.' },
@@ -327,6 +333,7 @@ export function apply(ctx: Context, config: Config = {}): void {
       }],
     },
     async execute(args: BashToolArgs, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       validateBashArgs(args)
       // Description is display metadata; workdir defaults to the caller's session.
       const standingPolicy = resolveSandboxPolicy(exec)
@@ -337,7 +344,7 @@ export function apply(ctx: Context, config: Config = {}): void {
         ? standingPolicy
         : { ...(standingPolicy as SandboxExecutionPolicy), mode: approvedMode }
       const workdir = resolveWorkdir(args.workdir, exec, standingPolicy?.workspaceRoot)
-      const dshEnv = ctx.shellEnv.collect(exec)
+      const dshEnv = exec.agent?.session.header.executionWorld ? {} : ctx.shellEnv.collect(exec)
       const request = {
         command: args.command,
         ...workdir !== undefined ? { workdir } : {},

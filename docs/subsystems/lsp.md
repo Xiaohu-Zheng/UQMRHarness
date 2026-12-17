@@ -48,6 +48,8 @@ Every field is required: `workspaceRoot` is caller-supplied, `languageId` comes 
  * result limits — so no field needs implementation defaulting and there is no `resolve()` step.
  */
 interface LspQueryRequest {
+  /** In-process only. The provider resolves all paths and processes in this session context. */
+  readonly execution?: import('@deepseek-ai/cordis').Context & { executionLifetime?: AbortSignal }
   /** Which semantic query to run. */
   readonly operation: LspOperation
   /** The source file to query (relative to `workspaceRoot` or absolute; the provider canonicalizes). */
@@ -198,5 +200,5 @@ registerProvider(provider: LspProvider): () => void
 query(request: LspQueryRequest, signal?: AbortSignal): Promise<LspQueryResult>
 ```
 
-Source: [`packages/lsp/lsp/src/types.ts:113`](../../packages/lsp/lsp/src/types.ts)
+Source: [`packages/lsp/lsp/src/types.ts:115`](../../packages/lsp/lsp/src/types.ts)
 <!-- END GENERATED cordis-surface -->

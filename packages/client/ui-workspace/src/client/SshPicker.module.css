@@ -1,0 +1,23 @@
+.body { font-size: 13px; overflow: auto; max-height: 65vh; padding: 3px; }
+.body fieldset { display: grid; gap: 13px; padding: 0; margin: 0; min-width: 0; border: 0; }
+.body strong { overflow-wrap: anywhere; font-size: 14px; }
+.row { display: flex; gap: 10px; align-items: center; }
+.body label, .server { flex: 1; display: grid; gap: 5px; min-width: 0; }
+.body .port { flex: 0 0 85px; }
+.body input, .body select, .body code {
+  border: 1px solid color-mix(in srgb, currentColor 16%, transparent);
+  padding: 8px; border-radius: 9px; min-width: 0; width: 100%; box-sizing: border-box;
+  background: transparent; color: inherit; font-size: 13px;
+}
+.body code { overflow-wrap: anywhere; background: #8864de12; }
+.body small { color: var(--dsw-alias-label-secondary); font-size: 12px; line-height: 1.6; }
+.body button { border: 0; background: transparent; color: inherit; text-align: left; font-size: inherit; padding: 7px; cursor: pointer; border-radius: 8px; white-space: nowrap; }
+.body button:hover { background: #8864de19; }
+.body button:disabled { opacity: .55; cursor: default; }
+.body .online { color: #219275; }
+.server span { overflow: hidden; text-overflow: ellipsis; }
+.saved { overflow-y: auto; max-height: 160px; }
+.folders { overflow: auto; min-height: 120px; max-height: 34vh; }
+.folders button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 9px; }
+.folders svg { color: #8864de; flex: none; }
+.error { color: var(--dsw-alias-state-error-primary); display: block; margin-top: 10px; }

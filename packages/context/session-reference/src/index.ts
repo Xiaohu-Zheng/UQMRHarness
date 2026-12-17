@@ -121,7 +121,7 @@ export class SessionReferenceResolver extends Service {
     const targetCwd = agent.session.header.cwd
     assertNotCancelled(signal)
     const records = (await settleWithCancellation(this.ctx.sessionQuery.listSessions(signal), signal))
-      .filter(record => record.header.id !== agent.id)
+      .filter(record => record.header.id !== agent.id && record.header.executionWorld === agent.session.header.executionWorld)
       .map((record, index) => ({ record, index }))
     const inspected = needle === ''
       ? records

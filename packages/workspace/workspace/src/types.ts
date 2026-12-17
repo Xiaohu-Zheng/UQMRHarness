@@ -30,6 +30,7 @@ export interface Workspace {
    * afterwards, even when the directory disappears (see {@link status}).
    */
   readonly path: string
+  readonly executionWorld?: string | undefined
 
   /** Display title. Defaults to `basename(path)` at create; duplicates are allowed. */
   readonly title: string

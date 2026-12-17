@@ -80,6 +80,7 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void 
     text: 'Use the edit tool for targeted changes to existing UTF-8 text files. It replaces literal old_string with new_string; by default old_string must appear exactly once. If old_string appears multiple times, provide a more specific old_string or set replace_all to true. Read the file first (the default fs-observation-policy requires it), unless you just created or edited it in this session.',
   })
 
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'edit',
     description: 'Edit an existing UTF-8 text file by replacing literal text.',
@@ -110,6 +111,7 @@ export function applyEditTool(ctx: Context, sandbox: FsSandboxController): void 
       }),
     },
     async execute(args: EditToolArgs, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       const input = parseEditArgs(args)
       // Resolve the per-call sandbox policy (approved mode > session override
       // > backend default, plus the session cwd root) BEFORE anything executes.

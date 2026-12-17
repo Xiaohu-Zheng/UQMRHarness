@@ -36,6 +36,7 @@ export interface HeaderLine {
   id: SessionId
   createdAt: number
   cwd?: string
+  executionWorld?: string
   parentSession?: SessionId
   seedLength?: number
   origin?: 'subagent'
@@ -54,6 +55,7 @@ export function toHeaderLine(header: SessionHeader): HeaderLine {
     version: header.version,
     id: header.id,
     createdAt: header.createdAt,
+    ...header.executionWorld !== undefined ? { executionWorld: header.executionWorld } : {},
     ...header.cwd !== undefined ? { cwd: header.cwd } : {},
     ...header.parentSession !== undefined ? { parentSession: header.parentSession } : {},
     ...header.seedLength !== undefined ? { seedLength: header.seedLength } : {},
@@ -76,6 +78,7 @@ export function fromHeaderLine(line: HeaderLine): SessionHeader {
     version: line.version,
     id: line.id,
     createdAt: line.createdAt,
+    ...line.executionWorld !== undefined ? { executionWorld: line.executionWorld } : {},
     ...line.cwd !== undefined ? { cwd: line.cwd } : {},
     ...line.parentSession !== undefined ? { parentSession: line.parentSession } : {},
     ...line.seedLength !== undefined ? { seedLength: line.seedLength } : {},

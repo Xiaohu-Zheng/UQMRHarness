@@ -125,6 +125,8 @@ export function apply(ctx: Context, config: Config): void {
     const outputs: HookOutput[] = []
     // Run hooks in the agent's session workspace so relative paths address the
     // user's project rather than the server launch directory.
+    // Host hook commands and their environment are never forwarded to another machine.
+    if (opts.agent?.session.header.executionWorld) return mergeHookOutputs([])
     const workdir = opts.agent?.session.header.cwd
     for (const group of groups) {
       // Codex always interprets matchers as regexes; it has no literal fast path.

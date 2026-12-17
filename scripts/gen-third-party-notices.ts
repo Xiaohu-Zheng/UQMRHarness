@@ -67,6 +67,8 @@ export function isOwnerAuthorizedRuntime(name: string): boolean {
  */
 const OVERRIDES: Record<string, { license?: string; repo?: string }> = {
   // Rust workspaces publishing npm bins without `license` in package.json.
+  // ssh2 publishes the MIT grant in LICENSE without a license field in package.json.
+  'ssh2': { license: 'MIT', repo: 'https://github.com/mscdex/ssh2' },
   'oxlint': { license: 'MIT', repo: 'https://github.com/oxc-project/oxc' },
   'oxlint-tsgolint': { license: 'MIT', repo: 'https://github.com/oxc-project/tsgolint' },
   // `license: SEE LICENSE IN LICENSE`: the servers repo is mid MIT→Apache-2.0

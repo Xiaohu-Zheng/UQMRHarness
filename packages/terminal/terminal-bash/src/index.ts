@@ -123,9 +123,14 @@ export class BashTerminalBackend implements TerminalBackend {
     spec.signal?.throwIfAborted()
     ensureSandboxModeFence(this.ctx, spec.owner)
     const policy = this.ctx.sandboxPolicy.resolve({ session: spec.owner.session })
-    const argv = spawnArgv(this.ctx, this.config, policy)
+    const remote = spec.owner.session.header.executionWorld
+      ? spec.owner.session.executionContext(this.ctx) : undefined
+    const argv = remote ? [this.config.shellPath, ...this.config.shellArgs] : spawnArgv(this.ctx, this.config, policy)
     if (argv[0] === undefined) throw new Error('terminal-bash: sandbox returned empty argv')
-    const terminal = await this.spawnTerminal({
+    const spawnTerminal = remote
+      ? (input: SubprocessTerminalSpawnSpec) => remote.subprocess.spawnTerminal(input)
+      : this.spawnTerminal
+    const terminal = await spawnTerminal({
       argv,
       cwd: spec.cwd ?? policy.workspaceRoot,
       env: childEnvironment(spec),

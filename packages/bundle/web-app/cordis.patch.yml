@@ -302,6 +302,38 @@
     # Built-in research paper watch: the dock panel plus the
     # paper_updates/paper_search/archive model tools over one shared store
     # (default: sweep all PMLR volumes daily; sites are panel-manageable).
+    - id: ssh-world
+      name: '@deepseek-ai/dsh-ssh-world'
+
+    - id: ssh-languages
+      name: cordis:group
+      group: true
+      isolate:
+        lsp: true
+      config:
+        - id: lsp
+          name: '@deepseek-ai/dsh-lsp'
+        - id: stdio
+          name: '@deepseek-ai/dsh-lsp-stdio'
+          config:
+            remoteOnly: true
+            servers:
+              typescript:
+                command: typescript-language-server
+                args: [--stdio]
+                extensionToLanguage: { .ts: typescript, .js: javascript, .tsx: typescriptreact, .jsx: javascriptreact }
+              python:
+                command: pyright-langserver
+                args: [--stdio]
+                extensionToLanguage: { .py: python }
+              rust:
+                command: rust-analyzer
+                extensionToLanguage: { .rs: rust }
+        - id: tool
+          name: '@deepseek-ai/dsh-tool-lsp'
+          config:
+            remoteOnly: true
+
     - id: pmlr-watch
       name: '@deepseek-ai/dsh-paper-watch'
       config:

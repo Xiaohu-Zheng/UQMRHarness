@@ -80,6 +80,8 @@ export interface LspLocalServerConfig {
 
 /** Plugin configuration: provider id → local language-server configuration. */
 export interface Config {
+  /** Defer executable lookup to the target's PATH. */
+  remoteOnly?: boolean
   /** Non-empty table of stable provider ids to independent local server configurations. */
   servers: Record<string, LspLocalServerConfig>
 }
@@ -103,6 +105,7 @@ const LspLocalServerConfig: z<LspLocalServerConfig> = z.object({
 })
 
 export const Config: z<Config> = z.object({
+  remoteOnly: z.boolean().default(false),
   servers: z.dict(LspLocalServerConfig).required(),
 })
 
@@ -143,7 +146,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
       if (providerId.trim() === '') throw new Error('lsp-stdio: server ids must be non-empty strings')
       const resolved = rawConfig as ResolvedServerConfig
       validateServerConfig(providerId, resolved)
-      const executable = await ctx.subprocess.resolveExecutable(
+      const executable = config.remoteOnly ? resolved.command : await ctx.subprocess.resolveExecutable(
         resolved.command,
         resolved.env,
         setupAbort.signal,
@@ -155,6 +158,7 @@ export async function apply(ctx: Context, config: Config): Promise<void> {
         resolved,
         executable,
         spec => ctx.subprocess.spawn(spec),
+        config.remoteOnly,
       )
     })
     try {
@@ -224,6 +228,7 @@ class LocalLspProvider implements LspProvider {
   /** Workspace canonicalizations that have not entered a provider-owned queue yet. */
   private readonly workspaceLookups = new Set<Promise<void>>()
   private readonly lifetime = new AbortController()
+  private readonly remotes = new Map<Context, LocalLspProvider>()
   private disposed = false
 
   constructor(
@@ -232,6 +237,7 @@ class LocalLspProvider implements LspProvider {
     private readonly config: ResolvedServerConfig,
     private readonly executable: string,
     private readonly spawner: ConnectionSpawner,
+    private readonly remoteOnly = false,
   ) {
     this.id = LspProviderId(providerId)
     this.extensionToLanguage = config.extensionToLanguage
@@ -260,6 +266,22 @@ class LocalLspProvider implements LspProvider {
   async query(request: LspProviderQuery, signal?: AbortSignal): Promise<LspQueryResult> {
     // Honor an already-aborted signal before provider I/O so a canceled request never starts a server.
     this.assertActive(signal)
+    if (request.execution) {
+      const { execution, ...query } = request
+      execution.executionLifetime?.throwIfAborted()
+      let provider = this.remotes.get(execution)
+      if (!provider) {
+        provider = new LocalLspProvider(this.id, execution.fs, this.config, this.config.command,
+          spec => execution.subprocess.spawn(spec))
+        this.remotes.set(execution, provider)
+        execution.executionLifetime?.addEventListener('abort', () => {
+          this.remotes.delete(execution)
+          void provider?.disposeAll().catch(() => {})
+        }, { once: true })
+      }
+      return provider.query(query, signal)
+    }
+    if (this.remoteOnly) throw new LspError('Remote session required', 'LSP_UNAVAILABLE')
     const querySignal = this.querySignal(signal)
     const workspaceResult = canonicalizeWorkspace(this.fs, request.workspaceRoot, querySignal)
     const workspaceLookup = workspaceResult.then(() => undefined, () => undefined)
@@ -352,6 +374,8 @@ class LocalLspProvider implements LspProvider {
   /** Dispose every live instance and block further queries. */
   async disposeAll(): Promise<void> {
     this.disposed = true
+    await Promise.allSettled([...this.remotes.values()].map(provider => provider.disposeAll()))
+    this.remotes.clear()
     this.lifetime.abort(new LspError('lsp-stdio provider is disposed', 'LSP_DISPOSED'))
     const live = [...this.instances.values()]
     const draining = [...this.queues.values()]

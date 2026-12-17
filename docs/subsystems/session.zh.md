@@ -381,6 +381,12 @@ declare class Session {
    * storage concern, not replayable conversation state.
    */
   readonly header: SessionHeader;
+  /**
+   * Resolve once per operation. Background jobs retain this session binding.
+   * @param ctx - Host context of the calling consumer.
+   * @returns execution providers scoped to the session target and permission lifetime.
+   */
+  executionContext(ctx: Context): Context & { executionLifetime?: AbortSignal };
   /** The session identity, derived from its durable header's single copy. */
   get id(): SessionId;
   /**
@@ -614,6 +620,33 @@ interface TurnEndReasonMap {
 
 Generated from source by `scripts/gen-cordis-catalog.ts` (verified fresh by `pnpm run verify-cordis-catalog` in doc-sync; regenerate with `pnpm run gen-cordis-catalog`) — this section is byte-identical in both language sides of the page. Signature blocks use a `ts cordis-catalog` fence and keep the original source JSDoc; dispatch modes are defined in the [primer](../cordis-primer.md#dispatch-modes), and the framework-inherited `ctx` API lives in [cordis-api/inherited.md](../cordis-api/inherited.md).
 
+<a id="ctxexecutionworld--executionworld"></a>
+
+### `ctx.executionWorld` — `ExecutionWorld`
+
+Bind execution providers to a session without mutating a shared preset.
+
+```ts cordis-catalog
+/**
+ * Select providers for the current session and sandbox mode.
+ * @param ctx - Calling consumer's context.
+ * @param session - Session whose target is authoritative.
+ * @returns scoped services and the signal for invalidating long-lived resources.
+ */
+scope(ctx: Context, session: Session): Context & { executionLifetime: AbortSignal }
+
+/**
+ * Validate and canonicalize a directory on the execution target.
+ * @param id - Opaque execution target ID.
+ * @param path - Absolute target path.
+ * @param signal - Caller cancellation.
+ * @returns the canonical directory path.
+ */
+directory(id: string, path: string, signal?: AbortSignal): Promise<string>
+```
+
+Source: [`packages/core/session/src/index.ts:38`](../../packages/core/session/src/index.ts)
+
 <a id="ctxsessions--sessionstore"></a>
 
 ### `ctx.sessions` — `SessionStore`
@@ -748,7 +781,7 @@ fork(source: SessionForkSource, boundary?: number, childSessionId?: SessionId): 
 
 Types: [CreateSessionOptions](persistence.md) · [PrepareSessionOptions](persistence.md) · [SessionId](core.md)
 
-Source: [`packages/core/session/src/index.ts:792`](../../packages/core/session/src/index.ts)
+Source: [`packages/core/session/src/index.ts:829`](../../packages/core/session/src/index.ts)
 
 <a id="session-events"></a>
 
@@ -777,7 +810,7 @@ Creation announcement during session publication. A synchronous throw vetoes and
 
 Types: [Scoped](scope.md)
 
-Source: [`packages/core/session/src/index.ts:54`](../../packages/core/session/src/index.ts)
+Source: [`packages/core/session/src/index.ts:74`](../../packages/core/session/src/index.ts)
 
 <a id="sessiondisposed--emit"></a>
 
@@ -800,7 +833,7 @@ Emitted once when an announced session leaves the store, including publication r
 
 Types: [Scoped](scope.md)
 
-Source: [`packages/core/session/src/index.ts:64`](../../packages/core/session/src/index.ts)
+Source: [`packages/core/session/src/index.ts:84`](../../packages/core/session/src/index.ts)
 
 <a id="sessionevent--emit"></a>
 
@@ -825,7 +858,7 @@ Post-commit, fire-and-forget append feed. The listener snapshot resolves before 
 
 Types: [Scoped](scope.md)
 
-Source: [`packages/core/session/src/index.ts:76`](../../packages/core/session/src/index.ts)
+Source: [`packages/core/session/src/index.ts:96`](../../packages/core/session/src/index.ts)
 
 <a id="sessionflush--parallel"></a>
 
@@ -847,5 +880,5 @@ Awaited parallel durability checkpoint: every listener runs and the caller await
 
 Types: [Scoped](scope.md)
 
-Source: [`packages/core/session/src/index.ts:85`](../../packages/core/session/src/index.ts)
+Source: [`packages/core/session/src/index.ts:105`](../../packages/core/session/src/index.ts)
 <!-- END GENERATED cordis-surface -->

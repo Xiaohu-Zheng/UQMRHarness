@@ -419,6 +419,7 @@ function presentEditorCall(args: {
 /** Register the model-facing `str_replace_editor` tool. */
 function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
   const policy = new MutationPolicy(ctx)
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'str_replace_editor',
     description: config.description,
@@ -461,6 +462,7 @@ function registerStrReplaceEditor(ctx: Context, config: ResolvedConfig): void {
       render: (_args, value) => [{ type: 'text', text: value }],
     },
     async execute(args, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       switch (args.command) {
         case 'view':
           return viewPath(ctx, args.path, args.view_range, config.maxOutputChars, exec)

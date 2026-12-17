@@ -21,7 +21,7 @@ export default defineConfig(({ env }) => {
     // build and remain consumed from source.
     workspace: {
       include: ['vendor/*', 'packages/*/*', 'apps/cli'],
-      exclude: ['packages/extensions/paper-watch', 'packages/extensions/paper-taxonomy', 'packages/extensions/paper-management'],
+      exclude: ['packages/extensions/ssh-world', 'packages/extensions/paper-watch', 'packages/extensions/paper-taxonomy', 'packages/extensions/paper-management'],
     },
     entry: client ? '' : ['lib/types/{index,invariant,startup}.js'],
     outDir: 'lib',

@@ -39,6 +39,7 @@ export function apply(ctx: Context): void {
   }
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_inspect_list',
     description:
       'List every Cordis Inspect Provider currently known to the Host, including local Host Providers and the latest '
@@ -58,6 +59,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_inspect_query',
     description:
       'Run a read-only query explicitly declared by an Inspect Provider. platform, provider, and method must come '
@@ -94,6 +96,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_inspect_self',
     description:
       'Inspect dynamic Cordis objects owned by the current Session at increasing levels of detail. With no IDs, '
@@ -146,6 +149,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_define',
     description:
       'Define an immutable Cordis Package. For a new Plugin, use kind:"new" and provide only a semantic prefix of '
@@ -238,6 +242,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_run',
     description:
       'Activate one exact Package of a dynamic Plugin. Use mode:"run" for the first activation, restarting '
@@ -327,6 +332,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_stop',
     description:
       'Stop the current Run of a dynamic Plugin and cancel unfinished approval or activation requests. Retain the '
@@ -349,6 +355,7 @@ export function apply(ctx: Context): void {
   }))
 
   ctx.tools.register(defineTool({
+    executionTarget: 'local',
     name: 'cordis_undefine',
     description:
       'Permanently remove a dynamic Plugin owned by the current Session. If it is running or awaiting approval, '

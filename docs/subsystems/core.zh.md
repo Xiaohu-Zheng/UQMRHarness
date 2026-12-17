@@ -364,7 +364,7 @@ Concrete agent factory and driver service.
  * @param meta - optional fresh-session workspace metadata.
  * @returns the published running agent.
  */
-create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd'> = {}): Agent
+create(id: SessionId, options: AgentOptions = {}, meta: Pick<SessionHeader, 'cwd' | 'executionWorld'> = {}): Agent
 
 /**
  * Create an owned agent on a caller-supplied session id.

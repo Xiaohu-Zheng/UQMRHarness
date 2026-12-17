@@ -16,7 +16,7 @@ import { WorkspaceEntity } from './entity.ts'
 import type { WorkspaceEntityHost } from './entity.ts'
 
 export { WorkspaceMoveInvalidError } from './entity.ts'
-import { realpathNormalize } from './paths.ts'
+import { identity, recordIdentity, realpathNormalize } from './paths.ts'
 import { workspaceDomainSpec } from './spec.ts'
 import type { WorkspaceDomainState, WorkspaceRecord } from './spec.ts'
 import type { Workspace, WorkspaceId as WorkspaceIdBrand } from './types.ts'
@@ -103,6 +103,7 @@ export class WorkspaceRegistry extends Service {
 
   private readonly host: WorkspaceEntityHost = {
     table: () => this.requireTable(),
+    remoteDirectory: (world, path) => this.remoteDirectory(world, path),
     sessionPath: id => this.sessionPaths.get(id),
     readSessionHeader: id => this.readSessionHeader(id),
     rememberSessionPath: (id, path) => {
@@ -148,6 +149,7 @@ export class WorkspaceRegistry extends Service {
    * Different canonical paths may share a display title.
    * @param path - Existing directory to own, in any path spelling.
    * @param title - Display title used only when a new record is created.
+   * @param world - Optional opaque SSH target identity.
    * @returns the existing or newly durable workspace.
    */
   // TODO: `title` lost its last production caller when the gateway's
@@ -155,7 +157,11 @@ export class WorkspaceRegistry extends Service {
   // (.agents/notes/implemented/simplification/2026-07-31-one-route-to-add-a-workspace.md);
   // drop the parameter with its @param clause and the `create(path, title?)`
   // lines in this package's README pair.
-  async create(path: string, title?: string): Promise<Workspace> {
+  async create(path: string, title?: string, world?: string): Promise<Workspace> {
+    if (world !== undefined) {
+      const pathOnServer = await this.remoteDirectory(world, path)
+      return this.enqueueOperation(() => this.createCanonical(pathOnServer, title, world))
+    }
     const canonical = await realpathNormalize(path)
     if (!(await stat(canonical)).isDirectory()) {
       throw new Error(`cannot create a workspace at '${canonical}': path is not a directory`)
@@ -272,28 +278,36 @@ export class WorkspaceRegistry extends Service {
    * workspace. A missing path rejects during `realpath`; an existing unowned
    * directory returns `undefined`.
    * @param path - Existing directory path in any spelling.
+   * @param world - Optional opaque SSH target identity.
    * @returns the workspace owning the canonical path, when one exists.
    */
-  async resolveByPath(path: string): Promise<Workspace | undefined> {
-    const canonical = await realpathNormalize(path)
+  async resolveByPath(path: string, world?: string): Promise<Workspace | undefined> {
+    const canonical = world === undefined ? await realpathNormalize(path) : await this.remoteDirectory(world, path)
     for (const entity of this.entities.values()) {
-      if (entity.path === canonical) return entity
+      if (entity.executionWorld === world && entity.path === canonical) return entity
     }
     return undefined
   }
 
-  private async createCanonical(canonical: string, title?: string): Promise<WorkspaceEntity> {
+  private async remoteDirectory(world: string, path: string): Promise<string> {
+    const provider = this.ctx.get('executionWorld')
+    if (!provider) throw new Error('REMOTE_UNAVAILABLE')
+    return provider.directory(world, path)
+  }
+
+  private async createCanonical(canonical: string, title?: string, world?: string): Promise<WorkspaceEntity> {
     for (const entity of this.entities.values()) {
-      if (entity.path === canonical) return entity
+      if (entity.executionWorld === world && entity.path === canonical) return entity
     }
 
-    const workspaceName = title ?? basename(canonical)
+    const workspaceName = title ?? (world ? `SSH · ${basename(canonical) || '/'} · ${world.slice(4, 10)}` : basename(canonical))
     const table = this.requireTable()
     const state = this.requireState()
     const id = WorkspaceId(randomUUID())
     const now = new Date().toISOString()
     const record: WorkspaceRecord = {
       path: canonical,
+      ...world ? { executionWorld: world } : {},
       title: workspaceName,
       sessionIds: [],
       createdAt: now,
@@ -444,7 +458,7 @@ export class WorkspaceRegistry extends Service {
     const byPath = new Map<string, WorkspaceId>()
     const accounted = new Map<SessionId, WorkspaceId>()
     for (const [id, record] of table.entries()) {
-      byPath.set(record.path, id)
+      byPath.set(recordIdentity(record), id)
       for (const sessionId of record.sessionIds) accounted.set(sessionId, id)
     }
 
@@ -458,8 +472,9 @@ export class WorkspaceRegistry extends Service {
         id = WorkspaceId(randomUUID())
         const createdAt = new Date(group.newestAt).toISOString()
         const record: WorkspaceRecord = {
-          path: group.path,
-          title: basename(group.path),
+          path: group.path.slice(group.path.lastIndexOf('\0') + 1),
+          ...group.headers[0]?.executionWorld ? { executionWorld: group.headers[0].executionWorld } : {},
+          title: basename(group.path.slice(group.path.lastIndexOf('\0') + 1)),
           sessionIds,
           createdAt,
           updatedAt: createdAt,
@@ -492,8 +507,8 @@ export class WorkspaceRegistry extends Service {
     const priorRank = new Map(state.workspaceIds.map((id, index) => [id, index]))
     const workspaceIds = [...table.entries()]
       .sort(([leftId, left], [rightId, right]) => {
-        const leftTime = groupRank.get(left.path) ?? Date.parse(left.createdAt)
-        const rightTime = groupRank.get(right.path) ?? Date.parse(right.createdAt)
+        const leftTime = groupRank.get(recordIdentity(left)) ?? Date.parse(left.createdAt)
+        const rightTime = groupRank.get(recordIdentity(right)) ?? Date.parse(right.createdAt)
         return rightTime - leftTime
           || (priorRank.get(leftId) ?? Number.MAX_SAFE_INTEGER)
             - (priorRank.get(rightId) ?? Number.MAX_SAFE_INTEGER)
@@ -529,14 +544,14 @@ export class WorkspaceRegistry extends Service {
     const paths = new Map<string, WorkspaceId>()
     const accounted = new Map<SessionId, WorkspaceId>()
     for (const [id, record] of table.entries()) {
-      const pathHolder = paths.get(record.path)
+      const pathHolder = paths.get(recordIdentity(record))
       if (pathHolder !== undefined) {
         throw new Error(
           `workspace domain is inconsistent: path '${record.path}' is claimed `
           + `by both workspace '${pathHolder}' and workspace '${id}'`,
         )
       }
-      paths.set(record.path, id)
+      paths.set(recordIdentity(record), id)
       for (const sessionId of record.sessionIds) {
         const holder = accounted.get(sessionId)
         if (holder !== undefined) {
@@ -577,6 +592,10 @@ export class WorkspaceRegistry extends Service {
       return
     }
     try {
+      if (header.executionWorld) {
+        this.sessionPaths.set(header.id, identity(header.cwd, header.executionWorld))
+        return
+      }
       const path = await realpathNormalize(header.cwd)
       if (!(await stat(path)).isDirectory()) {
         this.invalidSessionPaths.set(header.id, `cwd '${header.cwd}' is not a directory`)
@@ -600,7 +619,7 @@ export class WorkspaceRegistry extends Service {
       const record = this.requireTable().get(entity.id) as WorkspaceRecord
       for (const sessionId of record.sessionIds) {
         const path = this.sessionPaths.get(sessionId)
-        if (path === record.path) continue
+        if (path === recordIdentity(record)) continue
         const reason = this.invalidSessionPaths.get(sessionId)
           ?? (this.headers.has(sessionId)
             ? `canonical cwd '${path}' differs from workspace path '${record.path}'`

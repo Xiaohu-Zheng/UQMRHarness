@@ -136,12 +136,39 @@ export class LocalBashExecutor extends ShellExecutor {
     })
   }
 
+  private runner(): BashRunner {
+    return new BashRunner(this.config, spec => this.ctx.subprocess.spawn(spec),
+      (proc, stderr, failed, error) => { this.onProcessDone(proc, stderr, failed, error) })
+  }
+
+  resolve(request: ShellExecRequest): ShellExecSpec { return this.runner().resolve(request) }
+  run(spec: ShellExecSpec): Promise<ShellRunResult> { return this.runner().run(spec) }
+  start(spec: ShellExecSpec): ShellProcess { return this.runner().start(spec) }
+  protected runArgv(spec: ShellExecSpec, argv: readonly string[]): Promise<ShellRunResult> {
+    return this.runner().runArgv(spec, argv)
+  }
+  protected startArgv(spec: ShellExecSpec, argv: readonly string[]): ShellProcess {
+    return this.runner().startArgv(spec, argv)
+  }
+  protected onProcessDone(_proc: ShellProcess, _stderr: string, _spawnFailed: boolean, _spawnError?: unknown): void {}
+}
+
+/** Stateless Bash mechanics shared by execution worlds without publishing another Cordis service. */
+export class BashRunner {
+  constructor(
+    readonly config: ResolvedConfig,
+    private readonly spawn: (spec: SubprocessSpawnSpec, command: ShellExecSpec) => SubprocessHandle,
+    private readonly onProcessDone: (proc: ShellProcess, stderr: string, failed: boolean, error?: unknown) => void = () => {},
+  ) {}
+
   /**
    * Resolve a request into a fully-specified spec: fill `workdir` from
    * `config.cwd` (else `process.cwd()`), and `timeoutMs` from
    * `config.timeoutMs`, capped at `config.maxTimeoutMs`. The tool layer calls
    * this before {@link run}/{@link start}, so those methods receive explicit
    * values and never re-default.
+   * @param request - Command and optional execution controls.
+   * @returns the resolved invocation.
    */
   resolve(request: ShellExecRequest): ShellExecSpec {
     const timeoutMs = clampTimeout(
@@ -208,6 +235,11 @@ export class LocalBashExecutor extends ShellExecutor {
     return { stdout, stderr }
   }
 
+  /**
+   * Run a foreground Bash command.
+   * @param spec - Resolved invocation.
+   * @returns bounded output and exit facts.
+   */
   async run(spec: ShellExecSpec): Promise<ShellRunResult> {
     return this.runArgv(spec, ['bash', '-c', spec.command])
   }
@@ -220,12 +252,12 @@ export class LocalBashExecutor extends ShellExecutor {
    * @param argv - exact executable and arguments to hand to `ctx.subprocess`.
    * @returns the settled foreground result with collected output and cause facts.
    */
-  protected async runArgv(spec: ShellExecSpec, argv: readonly string[]): Promise<ShellRunResult> {
+  async runArgv(spec: ShellExecSpec, argv: readonly string[]): Promise<ShellRunResult> {
     // One deadline combines timeout and upstream cancellation; disposal clears its timer.
     using d = deadline(spec.signal, spec.timeoutMs, 'BASH_TIMEOUT')
-    const handle = this.ctx.subprocess.spawn(this.spawnSpec(spec, argv, spec.stdoutMaxBytes, d.signal))
+    const handle = this.spawn(this.spawnSpec(spec, argv, spec.stdoutMaxBytes, d.signal), spec)
     const outcome = await handle.done
-    const collected = LocalBashExecutor.collected(handle)
+    const collected = BashRunner.collected(handle)
     // Only this executor's timeout reason counts as timedOut; outer deadlines count as aborts.
     const timedOut = timeoutOf(d.signal, 'BASH_TIMEOUT') !== undefined
     const aborted = d.signal.aborted && !timedOut
@@ -239,6 +271,11 @@ export class LocalBashExecutor extends ShellExecutor {
     }
   }
 
+  /**
+   * Run a background Bash command.
+   * @param spec - Resolved invocation.
+   * @returns live process control and output readers.
+   */
   start(spec: ShellExecSpec): ShellProcess {
     return this.startArgv(spec, ['bash', '-c', spec.command])
   }
@@ -252,10 +289,10 @@ export class LocalBashExecutor extends ShellExecutor {
    * @param argv - exact executable and arguments to hand to `ctx.subprocess`.
    * @returns the live background handle; spawn rejection settles it as killed.
    */
-  protected startArgv(spec: ShellExecSpec, argv: readonly string[]): ShellProcess {
+  startArgv(spec: ShellExecSpec, argv: readonly string[]): ShellProcess {
     // Background runs ignore timeoutMs; callers stop them through kill() or spec.signal.
-    const running = this.ctx.subprocess.spawn(this.spawnSpec(spec, argv, this.config.maxOutputBytes, spec.signal))
-    const collected = LocalBashExecutor.collected(running)
+    const running = this.spawn(this.spawnSpec(spec, argv, this.config.maxOutputBytes, spec.signal), spec)
+    const collected = BashRunner.collected(running)
 
     // A spawn failure produces no process output, so the subprocess service has nothing
     // to buffer; the note is delivered exactly once through the read path.
@@ -317,17 +354,6 @@ export class LocalBashExecutor extends ShellExecutor {
     return proc
   }
 
-  /**
-   * Settlement hook for subclasses that attach execution facts to a process.
-   * Called after exit facts or spawn-failure output are stamped and before
-   * {@link ShellProcess.done} resolves. The base implementation is intentionally
-   * empty.
-   * @param _proc - the settled process handle.
-   * @param _stderr - the process's retained stderr tail used by subclasses for settlement classification.
-   * @param _spawnFailed - whether the subprocess promise rejected before a process started.
-   * @param _spawnError - the original spawn rejection reason, which may itself be undefined.
-   */
-  protected onProcessDone(_proc: ShellProcess, _stderr: string, _spawnFailed: boolean, _spawnError?: unknown): void {}
 }
 
 export default LocalBashExecutor

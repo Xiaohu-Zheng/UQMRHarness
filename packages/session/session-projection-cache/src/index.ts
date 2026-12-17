@@ -289,12 +289,16 @@ export class SessionProjectionCache extends Service {
 
 /** Project a header onto the identity fields a record is bound to. */
 function identityOf(header: SessionHeader): CheckpointIdentity {
-  return { createdAt: header.createdAt, ...header.cwd === undefined ? {} : { cwd: header.cwd } }
+  return {
+    createdAt: header.createdAt,
+    ...header.cwd === undefined ? {} : { cwd: header.cwd },
+    ...header.executionWorld ? { executionWorld: header.executionWorld } : {},
+  }
 }
 
 /** Whether a stored record's bound identity names the caller's lifecycle. */
 function identityMatches(stored: CheckpointIdentity, expected: CheckpointIdentity): boolean {
-  return stored.createdAt === expected.createdAt && stored.cwd === expected.cwd
+  return stored.createdAt === expected.createdAt && stored.cwd === expected.cwd && stored.executionWorld === expected.executionWorld
 }
 
 export default SessionProjectionCache

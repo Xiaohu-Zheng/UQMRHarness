@@ -6,7 +6,8 @@
 
 import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
+import * as native from 'node:path'
+
 import type { FileSystem, FsInfo, FsTarget, FsVersion } from '@deepseek-ai/dsh-fs'
 import { assertNever } from '@deepseek-ai/dsh-llm'
 import { dshHomeDisplay } from '@deepseek-ai/dsh-home-paths'
@@ -19,6 +20,16 @@ import {
   USER_GLOBAL_DIRECTORY,
   USER_GLOBAL_FILE,
 } from './render.ts'
+
+// Absolute POSIX roots retain their own grammar on Windows Hosts.
+function paths(root: string) {
+  return root.startsWith('/') ? native.posix : native
+}
+const resolve = (root: string, ...segments: string[]) => paths(root).resolve(root, ...segments)
+const join = (root: string, ...segments: string[]) => paths(root).join(root, ...segments)
+const dirname = (path: string) => paths(path).dirname(path)
+const relative = (root: string, path: string) => paths(root).relative(root, path)
+const isAbsolute = (path: string) => paths(path).isAbsolute(path)
 
 /** An instruction candidate identified by absolute and model-facing paths. */
 export interface InstructionFile {
@@ -269,6 +280,7 @@ async function discoverInstructionFiles(
   fileSystem?: FileSystem,
 ): Promise<DiscoveredInstructionFile[]> {
   const config = resolveDiscoveryConfig(options)
+  if (fileSystem?.userHome) config.dshHome = fileSystem.userHome
   const files: DiscoveredInstructionFile[] = []
   const seen = new Set<string>()
   const addFile = (file: DiscoveredInstructionFile): void => {

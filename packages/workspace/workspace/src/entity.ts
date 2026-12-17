@@ -13,7 +13,7 @@ import type { SessionHeader, SessionId } from '@deepseek-ai/dsh-session'
 import type { KvTable } from '@deepseek-ai/dsh-storage-domain'
 import type { WorkspaceRecord } from './spec.ts'
 import type { Workspace, WorkspaceId } from './types.ts'
-import { realpathNormalize } from './paths.ts'
+import { identity, recordIdentity, realpathNormalize } from './paths.ts'
 
 /** An insertSessionBefore request named a session or anchor not on the account (storage failures stay plain errors). */
 export class WorkspaceMoveInvalidError extends Error {
@@ -44,6 +44,7 @@ export interface WorkspaceEntityHost {
    * @returns the canonical directory, or `undefined` when the header is
    * missing or its cwd cannot identify an existing directory.
    */
+  remoteDirectory(world: string, path: string): Promise<string>
   sessionPath(id: SessionId): string | undefined
 
   /**
@@ -82,6 +83,8 @@ export class WorkspaceEntity implements Workspace {
     this.record = record
   }
 
+  get executionWorld(): string | undefined { return this.record.executionWorld }
+
   get path(): string {
     return this.record.path
   }
@@ -99,7 +102,7 @@ export class WorkspaceEntity implements Workspace {
   }
 
   get sessionIds(): readonly SessionId[] {
-    return this.record.sessionIds.filter(id => this.host.sessionPath(id) === this.record.path)
+    return this.record.sessionIds.filter(id => this.host.sessionPath(id) === recordIdentity(this.record))
   }
 
   async setTitle(title: string): Promise<void> {
@@ -121,7 +124,7 @@ export class WorkspaceEntity implements Workspace {
       }
       let cwd: string
       try {
-        cwd = await realpathNormalize(header.cwd)
+        cwd = header.executionWorld ? header.cwd : await realpathNormalize(header.cwd)
       } catch (error) {
         throw new Error(
           `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
@@ -129,19 +132,19 @@ export class WorkspaceEntity implements Workspace {
           { cause: error },
         )
       }
-      if (!(await stat(cwd)).isDirectory()) {
+      if (!header.executionWorld && !(await stat(cwd)).isDirectory()) {
         throw new Error(
           `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
           + `its cwd '${header.cwd}' is not a directory`,
         )
       }
-      if (cwd !== this.record.path) {
+      if (cwd !== this.record.path || header.executionWorld !== this.executionWorld) {
         throw new Error(
           `cannot attach session '${sessionId}' to workspace '${this.record.path}': `
           + `its cwd resolves to '${cwd}'`,
         )
       }
-      this.host.rememberSessionPath(sessionId, cwd)
+      this.host.rememberSessionPath(sessionId, identity(cwd, header.executionWorld))
     }
     await this.mutate(record => record.sessionIds.includes(sessionId)
       ? record
@@ -179,6 +182,7 @@ export class WorkspaceEntity implements Workspace {
 
   async status(): Promise<'ok' | 'missing-dir'> {
     try {
+      if (this.executionWorld) return await this.host.remoteDirectory(this.executionWorld, this.path) === this.path ? 'ok' : 'missing-dir'
       return (await stat(this.record.path)).isDirectory() ? 'ok' : 'missing-dir'
     } catch {
       // Any stat failure (ENOENT, dangling parent, permission loss) means the
@@ -205,7 +209,7 @@ export class WorkspaceEntity implements Workspace {
       next = await this.host.table().update(this.id, (current) => {
         const changed = fn(current)
         const sessionIds = changed.sessionIds.filter(
-          id => this.host.sessionPath(id) === changed.path,
+          id => this.host.sessionPath(id) === recordIdentity(changed),
         )
         if (changed === current && sessionIds.length === current.sessionIds.length) {
           throw unchangedSentinel

@@ -1248,7 +1248,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
         // the stored header's cwd. The seed guard then ensures the live events
         // reproduce the persisted prefix; otherwise a fresh session reusing the
         // id could have its leading events filtered as already written.
-        if (tracked.meta.cwd !== session.header.cwd) {
+        if (tracked.meta.executionWorld !== session.header.executionWorld || tracked.meta.cwd !== session.header.cwd) {
           throw new Error(`session "${id}" is already persisted at a different cwd (persisted: ${String(tracked.meta.cwd)}, live: ${String(session.header.cwd)}) (id collision)`)
         }
         if (!await this.seedMatchesPersisted(id, seed, tracked.cursor)) {
@@ -1301,7 +1301,7 @@ export class PersistenceCoordinator<TornMarker = unknown> {
   private async adoptLivePrefix(session: Session, seed: readonly SessionEvent[], stored: StoredPrefix<TornMarker>): Promise<void> {
     const { meta, events, tornMarker } = stored
     this.assertStoredId(session.header.id, meta)
-    if (meta.cwd !== session.header.cwd) {
+    if (meta.executionWorld !== session.header.executionWorld || meta.cwd !== session.header.cwd) {
       throw new Error(`session "${session.header.id}" is already persisted at a different cwd (persisted: ${String(meta.cwd)}, live: ${String(session.header.cwd)}) (id collision)`)
     }
     this.assertVersion(meta)

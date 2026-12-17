@@ -196,7 +196,7 @@ export class WorkspaceRuntime implements IWorkspaces {
    * @param input - the Host create payload.
    * @returns the created or idempotently resolved Workspace.
    */
-  async create(input: { path: string }): Promise<WorkspaceView> {
+  async create(input: { path: string; executionWorld?: string }): Promise<WorkspaceView> {
     const result = await this.manager.create(input)
     if (!result.ok) throw new WorkspaceCreateError(result.error)
     return result.value.workspace

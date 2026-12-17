@@ -25,6 +25,8 @@ interface ToolOutputDefinition {
 ```ts type-equiv
 /** A registered tool: its schema plus the execution function. */
 interface ToolDefinition extends ToolSchema {
+  /** Providers can limit a tool to a compatible session target. */
+  readonly executionTarget?: 'local' | 'remote'
   /** Mandatory canonical output declaration. */
   readonly output: ToolOutputDefinition
   /**
@@ -571,7 +573,7 @@ async execute(exec: ToolExecutionInput): Promise<ToolExecutionResult>
 
 Types: [ScopeKey](scope.md)
 
-Source: [`packages/core/tools/src/index.ts:787`](../../packages/core/tools/src/index.ts)
+Source: [`packages/core/tools/src/index.ts:789`](../../packages/core/tools/src/index.ts)
 
 <a id="tools-events"></a>
 

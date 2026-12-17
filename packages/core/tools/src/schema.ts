@@ -497,6 +497,7 @@ export interface DefineToolOptions<S extends ParameterSchemaSpec, O extends Valu
     presentationMeta?(args: InferArgs<S>, value: InferValue<NoInfer<O>>): JsonValue
   }
   /** Optional positive cooperative timeout budget in milliseconds. */
+  readonly executionTarget?: 'local' | 'remote'
   readonly timeoutMs?: number
   /**
    * Pure classifier for sibling overlap.
@@ -568,6 +569,7 @@ export function defineTool<const S extends ParameterSchemaSpec, const O extends 
   const validate = (args: unknown): string[] => validateJsonSchemaValue(parameters, args, '')
   const tool: ToolDefinition = {
     name: options.name,
+    ...options.executionTarget ? { executionTarget: options.executionTarget } : {},
     description: options.description,
     parameters: parameters as unknown as Record<string, unknown>,
     output: {

@@ -34,8 +34,28 @@ export { deriveEventMessage, foldSurface, isAppendSurfaceEvent, isReplacementSur
 export { canonicalHeader, foldRequestHeader, headerEquals } from './request-header.ts'
 export { KNOWN_SESSION_EVENT_TYPES } from './known-event-types.ts'
 
+/** Bind execution providers to a session without mutating a shared preset. */
+export interface ExecutionWorld {
+  /**
+   * Select providers for the current session and sandbox mode.
+   * @param ctx - Calling consumer's context.
+   * @param session - Session whose target is authoritative.
+   * @returns scoped services and the signal for invalidating long-lived resources.
+   */
+  scope(ctx: Context, session: Session): Context & { executionLifetime: AbortSignal }
+  /**
+   * Validate and canonicalize a directory on the execution target.
+   * @param id - Opaque execution target ID.
+   * @param path - Absolute target path.
+   * @param signal - Caller cancellation.
+   * @returns the canonical directory path.
+   */
+  directory(id: string, path: string, signal?: AbortSignal): Promise<string>
+}
+
 declare module '@deepseek-ai/cordis' {
   interface Context {
+    executionWorld: ExecutionWorld
     sessions: SessionStore
   }
 
@@ -108,6 +128,11 @@ function validateSessionHeader(id: SessionId, input: unknown): SessionHeader {
     || !Number.isSafeInteger(record.createdAt)
     || record.createdAt < 0) {
     throw new Error('session header createdAt must be a non-negative safe integer')
+  }
+  if (record.executionWorld !== undefined && (typeof record.executionWorld !== 'string'
+    || !/^ssh:[a-f0-9-]{36}$/.test(record.executionWorld)
+    || typeof record.cwd !== 'string' || !record.cwd.startsWith('/') || record.cwd.includes('\0'))) {
+    throw new Error('invalid remote session identity')
   }
   if (record.cwd !== undefined) {
     if (typeof record.cwd !== 'string') throw new Error('session header cwd must be a string')
@@ -441,6 +466,18 @@ export class Session {
    * storage concern, not replayable conversation state.
    */
   readonly header: SessionHeader
+
+  /**
+   * Resolve once per operation. Background jobs retain this session binding.
+   * @param ctx - Host context of the calling consumer.
+   * @returns execution providers scoped to the session target and permission lifetime.
+   */
+  executionContext(ctx: Context): Context & { executionLifetime?: AbortSignal } {
+    if (!this.header.executionWorld) return ctx
+    const provider = ctx.get('executionWorld')
+    if (!provider) throw new Error('REMOTE_UNAVAILABLE')
+    return provider.scope(ctx, this)
+  }
 
   /** The session identity, derived from its durable header's single copy. */
   get id(): SessionId {
@@ -878,6 +915,7 @@ export class SessionStore extends Service {
       version: SESSION_FORMAT_VERSION,
       id: sessionId,
       createdAt: meta?.createdAt ?? Date.now(),
+      ...meta?.executionWorld === undefined ? {} : { executionWorld: meta.executionWorld },
       ...meta?.cwd === undefined ? {} : { cwd: meta.cwd },
       ...meta?.parentSession === undefined ? {} : { parentSession: meta.parentSession },
       ...meta?.seedLength === undefined ? {} : { seedLength: meta.seedLength },
@@ -1087,6 +1125,7 @@ export class SessionStore extends Service {
     return this.create(childSessionId, {
       seed,
       meta: {
+        ...liveSource.header.executionWorld ? { executionWorld: liveSource.header.executionWorld } : {},
         ...liveSource.header.cwd !== undefined ? { cwd: liveSource.header.cwd } : {},
         parentSession: liveSource.id,
         seedLength: seed.length,

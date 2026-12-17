@@ -127,6 +127,7 @@ function imageReadContent(value: ImageReadValue): ContentBlock[] {
  *   the optional `attachments`/`llm` services.
  */
 export function applyReadImageTool(ctx: Context): void {
+  const host = ctx
   ctx.tools.register(defineTool({
     name: 'read_image',
     description: 'Read a PNG/JPEG/WebP/GIF file and return the image itself. Requires the current model to accept image input.',
@@ -160,6 +161,7 @@ export function applyReadImageTool(ctx: Context): void {
     // of the same file cannot conflict.
     isConcurrencySafe: () => true,
     async execute(args, exec) {
+      const ctx = exec.agent?.session.header.executionWorld ? exec.agent.session.executionContext(host) : host
       if (args.file_path.trim().length === 0) throw new Error('file_path must be a non-empty string')
 
       // Every gate runs before any filesystem I/O so a refusal never leaks

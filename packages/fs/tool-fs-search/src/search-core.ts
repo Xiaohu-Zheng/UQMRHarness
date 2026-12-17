@@ -19,7 +19,7 @@
  * @module @deepseek-ai/dsh-tool-fs-search/search-core
  */
 
-import { isAbsolute, relative, sep } from 'node:path'
+import * as hostPath from 'node:path'
 import type { Context } from '@deepseek-ai/cordis'
 import { HarnessError } from '@deepseek-ai/dsh-llm'
 import { ItemRetainer, TextRetainer } from '@deepseek-ai/dsh-output-retention'
@@ -224,8 +224,10 @@ export async function runRipgrep(
   const workdir = cwd ?? process.cwd()
   let handle: SubprocessHandle
   try {
-    handle = ctx.subprocess.spawn({
-      argv: [await resolveRgPath(), '--no-config', ...argv],
+    const remote = exec.agent?.session.header.executionWorld
+    const execution = remote && exec.agent ? exec.agent.session.executionContext(ctx) : ctx
+    handle = execution.subprocess.spawn({
+      argv: [remote ? 'rg' : await resolveRgPath(), '--no-config', ...argv, ...remote && !argv.includes('--') ? ['--', '.'] : []],
       cwd: workdir,
       stdio: {
         stdin: 'ignore',
@@ -287,6 +289,7 @@ export async function runRipgrep(
  * @returns the workdir-relative display path when possible, else `path` unchanged.
  */
 export function toWorkdirRelative(path: string, workdir: string): string {
+  const { isAbsolute, relative, sep } = workdir.startsWith('/') ? hostPath.posix : hostPath
   if (!isAbsolute(path)) return path
   const rel = relative(workdir, path)
   if (rel.length === 0) return '.'
