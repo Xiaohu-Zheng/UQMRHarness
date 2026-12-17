@@ -168,7 +168,13 @@ window.__ModuleLoader__.load({
       'check.failed': '扫描失败',
       'sources.title': '监测来源',
       'sources.addTitle': '添加来源',
-      'sources.hint': '添加 RSS/Atom 订阅源（kind=feed），或按链接列表抓取任意页面（kind=listing，需填写链接匹配正则）；PMLR 版式用 kind=pmlr。',
+      'sources.hint': '最常见的做法：选「订阅源」，把网站提供的 RSS 地址粘贴进来；没有订阅源的网站选「列表页」。来源可随时删除或重置。',
+      'sources.kindFeed': '订阅源 — RSS / Atom 地址（最常用）',
+      'sources.kindListing': '列表页 — 抓取网页上的论文链接',
+      'sources.kindPmlr': 'PMLR 论文集 — proceedings.mlr.press',
+      'sources.kindFeedHint': '把期刊、会议或博客提供的 RSS / Atom 订阅地址粘贴到「地址」里，例如 https://example.org/feed.xml。订阅地址通常在网页底部的 RSS 链接上。',
+      'sources.kindListingHint': '把论文列表页的网址填到「地址」；再用「链接正则」说明哪些链接算论文——按链接地址匹配，输入框里的示例即可匹配 /papers/ 下以 .html 结尾的链接。',
+      'sources.kindPmlrHint': 'PMLR（ICML、AISTATS 等的论文集平台）已在默认来源中监测；只有要单独关注某个卷时才需要添加。',
       'sources.empty': '还没有任何来源。',
       'sources.managed': '当前使用面板里自定义的来源列表。',
       'sources.configured': '当前使用插件配置里的来源。',
@@ -333,7 +339,13 @@ window.__ModuleLoader__.load({
       'check.failed': 'Scan failed',
       'sources.title': 'Monitored sources',
       'sources.addTitle': 'Add a source',
-      'sources.hint': 'Add an RSS/Atom feed (kind=feed), or scrape any link listing (kind=listing, needs a link pattern); use kind=pmlr for the PMLR layout.',
+      'sources.hint': 'The common path: pick the first kind and paste the RSS address a site offers; sites without feeds work through Listing. Sources can be removed or reset here at any time.',
+      'sources.kindFeed': 'Feed — RSS / Atom address (most common)',
+      'sources.kindListing': 'Listing — scrape paper links from a page',
+      'sources.kindPmlr': 'PMLR proceedings — proceedings.mlr.press',
+      'sources.kindFeedHint': 'Paste the RSS / Atom address a journal, conference, or blog offers into URL, e.g. https://example.org/feed.xml. Feed addresses usually sit behind an RSS link near the page footer.',
+      'sources.kindListingHint': 'Put the listing page into URL, then describe in Link pattern which links count as papers — a regex over the link address; the placeholder example matches links under /papers/ ending in .html.',
+      'sources.kindPmlrHint': 'PMLR (the proceedings platform for ICML, AISTATS, …) is already watched by the default source; add one only to follow a specific volume.',
       'sources.empty': 'No sources yet.',
       'sources.managed': 'Using the source list managed here.',
       'sources.configured': 'Using the sources from the plugin configuration.',
@@ -414,6 +426,7 @@ window.__ModuleLoader__.load({
 .pw-form-title { color: var(--pw-ink); font-size: 15px; font-weight: 600; }
 .pw-form-row { display: flex; flex-direction: column; gap: 5px; }
 .pw-label { font-size: 12px; font-weight: 500; }
+.pw-hint { font-size: 12px; line-height: 1.5; color: var(--pw-muted); overflow-wrap: anywhere; }
 .pw-form :is(input, select, textarea) { width: 100%; background: var(--dsw-alias-bg-layer-1); }
 .pw-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pw-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--pw-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -2478,9 +2491,14 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pw-form-row' },
             h('label', { className: 'pw-label' }, t('sources.kind')),
             h('select', { value: draft.kind, onChange: set('kind') },
-              h('option', { value: 'feed' }, 'feed — RSS / Atom'),
-              h('option', { value: 'listing' }, 'listing — link page'),
-              h('option', { value: 'pmlr' }, 'pmlr — proceedings'))),
+              h('option', { value: 'feed' }, t('sources.kindFeed')),
+              h('option', { value: 'listing' }, t('sources.kindListing')),
+              h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
+            h('div', { className: 'pw-hint' }, t({
+              feed: 'sources.kindFeedHint',
+              listing: 'sources.kindListingHint',
+              pmlr: 'sources.kindPmlrHint',
+            }[draft.kind]))),
           h('div', { className: 'pw-form-row' },
             h('label', { className: 'pw-label' }, t('sources.url')),
             h('input', { type: 'url', value: draft.url, placeholder: t('sources.urlHint'), onChange: set('url') })),
