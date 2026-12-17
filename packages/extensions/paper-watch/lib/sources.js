@@ -486,7 +486,7 @@ export function selectVolumes(previous, source, extraIds = []) {
 /**
  * Match one item against a source's keyword list.
  *
- * Matching is case-insensitive and requires every keyword to appear somewhere in
+ * Matching is case-insensitive and fires when at least one keyword appears in
  * the title, authors, or abstract. An empty keyword list matches everything.
  * @param item - parsed item.
  * @param keywords - lowercase keywords.
@@ -495,7 +495,7 @@ export function selectVolumes(previous, source, extraIds = []) {
 export function matchesKeywords(item, keywords) {
   if (keywords.length === 0) return true
   const haystack = `${item.title}\n${item.authors ?? ''}\n${item.abstract ?? ''}`.toLowerCase()
-  return keywords.every((keyword) => haystack.includes(keyword.toLowerCase()))
+  return keywords.some((keyword) => haystack.includes(keyword.toLowerCase()))
 }
 
 /**

@@ -504,6 +504,61 @@ const reset = JSON.parse(resetResponse.body)
 console.log('DELETE sources:', resetResponse.status, '| managed', reset.managed)
 if (resetResponse.status !== 200 || reset.managed !== false) throw new Error('resetting the source list failed')
 
+console.log('\n=== 12h. the paper_sources tool drives the same paths ===')
+const sourcesTool = tools.get('paper_sources')
+if (sourcesTool === undefined) throw new Error('the paper_sources tool was not registered')
+console.log(await call(sourcesTool, { action: 'list' }))
+
+// Adding through the tool lands in the same managed list, with the keywords
+// parsed by the shared validator.
+const addedTool = await call(sourcesTool, {
+  action: 'add', kind: 'feed', id: 'tool-feed', url: `${fixtureOrigin}/feed.xml`, keywords: 'fairness, robustness',
+})
+if (!addedTool.includes('已添加来源 tool-feed')) throw new Error(`the tool add did not report the source: ${addedTool}`)
+const toolAddState = JSON.parse(await fs.readFile(statePath, 'utf8'))
+if (toolAddState.sources['tool-feed'] === undefined) throw new Error('the tool add did not reach the snapshot')
+const toolAddRows = JSON.parse((await readBody(routes.get('exact:/paper-watch/sources'), { method: 'GET', headers: {} })).body)
+const toolFeedRow = toolAddRows.sources.find((source) => source.id === 'tool-feed')
+if (toolFeedRow === undefined || JSON.stringify(toolFeedRow.keywords) !== JSON.stringify(['fairness', 'robustness'])) {
+  throw new Error('the tool add did not carry the keywords into the source')
+}
+
+// A keyword-only edit keeps the baseline: the record must survive untouched.
+const keyedTool = await call(sourcesTool, { action: 'update', id: 'tool-feed', keywords: 'robustness' })
+if (keyedTool.includes('已重新建立基线')) throw new Error('a keyword-only edit reset the baseline')
+const keyedState = JSON.parse(await fs.readFile(statePath, 'utf8'))
+if (keyedState.sources['tool-feed'] === undefined || keyedState.sources['tool-feed'].baselineAt === null) {
+  throw new Error('a keyword-only edit dropped the record')
+}
+
+// A content change (kind, url, pattern) re-establishes the baseline quietly
+// instead of reporting the new address's catalogue as one burst of updates.
+const movedTool = await call(sourcesTool, {
+  action: 'update', id: 'tool-feed', kind: 'listing', url: `${fixtureOrigin}/list/`, hrefPattern: '/papers/[^/]+\\.html$',
+})
+if (!movedTool.includes('已重新建立基线：tool-feed')) throw new Error(`a changed kind kept the old baseline: ${movedTool}`)
+// The sweep after the rebase rebuilds the record quietly: the new baseline sits
+// later than the previous one, and the listing's stored paper is not an update.
+const movedState = JSON.parse(await fs.readFile(statePath, 'utf8'))
+const movedRecord = movedState.sources['tool-feed']
+if (movedRecord === undefined || movedRecord.baselineAt === null
+  || movedRecord.baselineAt <= keyedState.sources['tool-feed'].baselineAt) {
+  throw new Error('the rebased source did not re-establish a later baseline')
+}
+if (!movedTool.includes('新论文 0 篇')) throw new Error(`the rebased sweep reported updates: ${movedTool}`)
+
+// An unknown id answers with the current list instead of failing.
+const missingTool = await call(sourcesTool, { action: 'update', id: 'no-such', title: 'x' })
+if (!missingTool.includes('没有 id 为 no-such 的来源')) throw new Error('an unknown id was not reported')
+
+// Remove through the tool, then reset to the configured sources.
+const removedTool = await call(sourcesTool, { action: 'remove', id: 'tool-feed' })
+if (!removedTool.includes('已移除来源 tool-feed')) throw new Error('the tool remove did not report the source')
+const toolReset = await call(sourcesTool, { action: 'reset' })
+if (!toolReset.includes('回到插件配置的默认来源')) throw new Error('the tool reset did not report the fallback')
+const toolResetRows = JSON.parse((await readBody(routes.get('exact:/paper-watch/sources'), { method: 'GET', headers: {} })).body)
+if (toolResetRows.managed !== false) throw new Error('the tool reset left a managed list behind')
+
 console.log('\n=== 12b. a volume whose earlier read failed is caught up quietly ===')
 // A container that failed last sweep and answers now is being indexed for the
 // first time, not republished: its whole paper list must not arrive as one burst

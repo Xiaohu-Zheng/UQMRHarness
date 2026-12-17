@@ -21,7 +21,8 @@
 
 import { normalizeConfig } from './lib/config.js'
 import { searchPapers } from './lib/search.js'
-import { indexPath, loadIndex, loadState, paperKey, stateFile } from './lib/store.js'
+import { normalizeSource } from './lib/sources.js'
+import { indexPath, loadIndex, loadState, paperKey, saveState, stateFile } from './lib/store.js'
 import { analysePaper, normaliseVerdict } from './lib/archive-analysis.js'
 import { DIRECTIONS, CATEGORIES, findCategory, directionOf } from './lib/archive-taxonomy.js'
 import {
@@ -172,6 +173,50 @@ function publicState(state, settings, options = {}) {
 }
 
 /**
+ * Render one source as a compact line for the model.
+ * @param source - normalized source.
+ * @returns one line.
+ */
+function sourceLine(source) {
+  const keywords = source.keywords.length === 0 ? '全部论文' : `关键词（任一命中即提醒）${source.keywords.join('、')}`
+  const coverage = source.kind === 'pmlr'
+    ? `，${source.recentVolumes < 0 ? '全站所有卷' : `最新 ${source.recentVolumes} 个卷`}`
+    : ''
+  return `- ${source.id}（${source.kind}）${source.title}：${source.url}，${keywords}${coverage}`
+}
+
+/**
+ * Drop the stored record of every source whose content-defining fields changed
+ * or whose id returns after having been managed before, so the next sweep
+ * re-establishes that baseline quietly instead of reporting the new content as
+ * one burst of updates. Title and keyword edits keep the record: they never
+ * reclassify stored papers.
+ * @param file - absolute snapshot path.
+ * @param before - effective sources prior to the change.
+ * @param after - effective sources after the change.
+ * @returns the ids whose baseline was reset.
+ */
+async function resetChangedBaselines(file, before, after) {
+  const previous = new Map(before.map((source) => [source.id, source]))
+  const { state } = await loadState(file)
+  const reset = []
+  for (const source of after) {
+    if (state.sources[source.id] === undefined) continue
+    const old = previous.get(source.id)
+    const contentChanged = old === undefined
+      || old.kind !== source.kind
+      || old.url !== source.url
+      || (old.hrefPattern?.source ?? null) !== (source.hrefPattern?.source ?? null)
+      || (old.recentVolumes ?? null) !== (source.recentVolumes ?? null)
+    if (!contentChanged) continue
+    delete state.sources[source.id]
+    reset.push(source.id)
+  }
+  if (reset.length > 0) await saveState(file, state)
+  return reset
+}
+
+/**
  * Plugin body.
  * @param ctx - Cordis plugin context.
  * @param config - the row's `config` mapping.
@@ -282,6 +327,33 @@ export function apply(ctx, config) {
         progress = null
       })
     return running
+  }
+
+  /**
+   * Validate and save a candidate source list, then sweep so callers report
+   * real outcomes. A source whose content-defining fields changed, or whose id
+   * returns after having been removed, loses its stored record and starts from
+   * a fresh quiet baseline.
+   * @param entries - raw source entries, as the panel or a tool composed them.
+   * @returns `{ sources, added, reset, sweep }`, or `{ error }` from the validator.
+   */
+  const mutateSources = async (entries) => {
+    const previous = await effectiveSettings()
+    const validated = validateSources(entries, configured)
+    if (validated.error !== undefined) return { error: validated.error }
+    await saveUserSources(file, entries)
+    // A source absent from the stored state is new: report which are new
+    // rather than leaving the caller to guess.
+    const known = new Set(Object.keys((await loadState(file)).state.sources))
+    const added = validated.sources.filter((source) => !known.has(source.id)).map((source) => source.id)
+    const reset = await resetChangedBaselines(file, previous.sources, validated.sources)
+    let swept = null
+    try {
+      swept = await runSweep()
+    } catch (error) {
+      swept = { newPapers: 0, errors: [String(error instanceof Error ? error.message : error)] }
+    }
+    return { sources: validated.sources, added, reset, sweep: swept }
   }
 
   // Background sweep. It never wakes an agent: the panel and the tools read
@@ -554,6 +626,135 @@ export function apply(ctx, config) {
         ].join('\n')
       }),
     }), 'paper-watch: paper_updates tool')
+
+    scoped.effect(() => scoped.tools.register({
+      name: 'paper_sources',
+      description: 'Manage the monitored sources of the background paper watch: list them, add one, update one, remove one, or reset to the configured defaults. '
+        + 'A changed url, kind, link pattern, or volume window re-establishes that source\'s baseline, so already-published papers are never reported as new. '
+        + 'Keywords are a reminder filter: a new paper mentioning any keyword is reported as an update, and every paper stays indexed and searchable regardless. '
+        + 'Use paper_updates to read recorded updates and paper_search to query the index.',
+      parameters: {
+        type: 'object',
+        properties: {
+          action: {
+            type: 'string',
+            enum: ['list', 'add', 'update', 'remove', 'reset'],
+            description: 'list: show every source; add: register a new source; update: change one source\'s fields; remove: drop one source; reset: discard the panel-managed list and return to the configured sources.',
+          },
+          id: { type: 'string', description: 'Source id. Required by update and remove; give one on add so later updates stay stable.' },
+          kind: { type: 'string', enum: ['feed', 'listing', 'pmlr'], description: 'feed: an RSS/Atom document; listing: an announcement page whose paper links match hrefPattern; pmlr: the PMLR proceedings platform.' },
+          url: { type: 'string', description: 'The feed or page address; required by add.' },
+          title: { type: 'string', description: 'Optional display name.' },
+          keywords: { type: 'string', description: 'Comma-separated keywords for the update filter; a new paper mentioning any of them is reported. Empty string clears the filter.' },
+          hrefPattern: { type: 'string', description: 'Listing kind only: a regular expression over link addresses deciding which links are papers, e.g. /papers/[^/]+\\.html$.' },
+          recentVolumes: { type: 'integer', description: 'PMLR kind only: window of the newest volumes per series; -1 watches every volume.' },
+        },
+        required: ['action'],
+      },
+      output: {
+        schema: { type: 'string' },
+        render(_args, value) {
+          return [{ type: 'text', text: String(value) }]
+        },
+      },
+      execute: withAgentNotice('paper_sources', async (args, exec) => {
+        const object = args !== null && typeof args === 'object' ? args : {}
+        const action = String(object.action ?? 'list')
+
+        if (action === 'list') {
+          const settings = await effectiveSettings()
+          return [
+            `监测源：${settings.sources.length} 个`,
+            ...settings.sources.map((source) => sourceLine(source)),
+          ].join('\n')
+        }
+
+        if (action === 'reset') {
+          await clearUserSources(file)
+          const settings = await effectiveSettings()
+          return ['已清除面板管理的来源列表，回到插件配置的默认来源：',
+            ...settings.sources.map((source) => sourceLine(source))].join('\n')
+        }
+
+        // add / update / remove share one path: read the raw entries, apply the
+        // change, and commit through the same validate-save-rebase-sweep path
+        // the panel POST uses.
+        const loaded = await loadUserSources(file, configured)
+        if (loaded.error !== undefined) return `来源列表不可读：${loaded.error}`
+        const base = loaded.entries !== null
+          ? loaded.entries
+          : rawSources((await effectiveSettings()).sources)
+        const patch = {}
+        if (typeof object.kind === 'string' && object.kind.length > 0) patch.kind = object.kind
+        if (typeof object.url === 'string' && object.url.trim().length > 0) patch.url = object.url.trim()
+        if (typeof object.title === 'string') patch.title = object.title
+        if (typeof object.keywords === 'string') patch.keywords = object.keywords
+        if (Array.isArray(object.keywords)) patch.keywords = object.keywords
+        if (typeof object.hrefPattern === 'string') patch.hrefPattern = object.hrefPattern
+        if (object.recentVolumes !== undefined && object.recentVolumes !== null && object.recentVolumes !== ''
+          && Number.isFinite(Number(object.recentVolumes))) {
+          patch.recentVolumes = Math.trunc(Number(object.recentVolumes))
+        }
+        const id = typeof object.id === 'string' ? object.id.trim() : ''
+
+        if (action === 'add') {
+          if (patch.url === undefined) return '缺少 url：请给出要监测的 feed 或列表页地址。'
+          // The id is add-only: an update must keep matching by the existing id.
+          const entry = { ...patch, ...(id.length > 0 ? { id } : {}) }
+          const result = await mutateSources([...base, entry])
+          if (result.error !== undefined) return `来源未保存：${result.error}`
+          return [
+            `已添加来源 ${result.added.join('、')}。`,
+            result.reset.length === 0 ? '' : `已重新建立基线：${result.reset.join('、')}（其存量论文不作为新增报告）。`,
+            `已重扫：新论文 ${result.sweep.newPapers} 篇${result.sweep.errors.length === 0 ? '' : `；部分请求失败：${result.sweep.errors.join('; ')}`}`,
+          ].filter((line) => line.length > 0).join('\n')
+        }
+
+        if (action === 'update') {
+          if (id.length === 0) return '缺少 id：请给出要更新的来源 id。'
+          if (Object.keys(patch).length === 0) return '没有给出任何要修改的字段。'
+          const position = base.findIndex((entry, at) => {
+            const normalized = normalizeSource(entry, configured, at)
+            return normalized.error === undefined && normalized.source.id === id
+          })
+          if (position === -1) {
+            const settings = await effectiveSettings()
+            return `没有 id 为 ${id} 的来源。现有来源：\n${settings.sources.map((source) => sourceLine(source)).join('\n')}`
+          }
+          const merged = { ...base[position], ...patch }
+          // A new non-listing kind drops the stale pattern; a new listing kind
+          // keeps the provided one, and its absence fails the validator loudly.
+          if (patch.kind !== undefined && patch.kind !== base[position].kind && patch.kind !== 'listing') delete merged.hrefPattern
+          const entries = base.slice()
+          entries[position] = merged
+          const result = await mutateSources(entries)
+          if (result.error !== undefined) return `来源未保存：${result.error}`
+          return [
+            `已更新来源 ${id}。`,
+            result.reset.length === 0 ? '' : `已重新建立基线：${result.reset.join('、')}（其存量论文不作为新增报告）。`,
+            `已重扫：新论文 ${result.sweep.newPapers} 篇${result.sweep.errors.length === 0 ? '' : `；部分请求失败：${result.sweep.errors.join('; ')}`}`,
+          ].filter((line) => line.length > 0).join('\n')
+        }
+
+        if (action === 'remove') {
+          if (id.length === 0) return '缺少 id：请给出要移除的来源 id。'
+          const entries = base.filter((entry, at) => {
+            const normalized = normalizeSource(entry, configured, at)
+            return !(normalized.error === undefined && normalized.source.id === id)
+          })
+          if (entries.length === base.length) {
+            const settings = await effectiveSettings()
+            return `没有 id 为 ${id} 的来源。现有来源：\n${settings.sources.map((source) => sourceLine(source)).join('\n')}`
+          }
+          const result = await mutateSources(entries)
+          if (result.error !== undefined) return `来源未移除：${result.error}`
+          return `已移除来源 ${id}。已重扫：新论文 ${result.sweep.newPapers} 篇`
+            + `${result.sweep.errors.length === 0 ? '' : `；部分请求失败：${result.sweep.errors.join('; ')}`}`
+        }
+
+        return `未知 action "${action}"：可用 list、add、update、remove、reset。`
+      }),
+    }), 'paper-watch: paper_sources tool')
 
     scoped.effect(() => scoped.tools.register({
       name: 'paper_search',
@@ -996,29 +1197,17 @@ export function apply(ctx, config) {
           sendJson(res, 400, { error: 'body must carry a sources array' })
           return
         }
-        const validated = validateSources(entries, configured)
-        if (validated.error !== undefined) {
-          sendJson(res, 400, { error: validated.error })
+        const result = await mutateSources(entries)
+        if (result.error !== undefined) {
+          sendJson(res, 400, { error: result.error })
           return
-        }
-        await saveUserSources(file, entries)
-        // A new source starts from a fresh baseline, so report which are new
-        // rather than leaving the panel to guess.
-        const known = new Set(Object.keys((await loadState(file)).state.sources))
-        const added = validated.sources.filter((source) => !known.has(source.id)).map((source) => source.id)
-        let swept = null
-        try {
-          const result = await runSweep()
-          swept = { newPapers: result.newPapers, errors: result.errors }
-        } catch (error) {
-          swept = { newPapers: 0, errors: [String(error instanceof Error ? error.message : error)] }
         }
         sendJson(res, 200, {
           ok: true,
           managed: true,
-          added,
-          sources: validated.sources.map((source) => ({ id: source.id, kind: source.kind, title: source.title, url: source.url })),
-          sweep: swept,
+          added: result.added,
+          sources: result.sources.map((source) => ({ id: source.id, kind: source.kind, title: source.title, url: source.url })),
+          sweep: { newPapers: result.sweep.newPapers, errors: result.sweep.errors },
         })
       } catch (error) {
         sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })

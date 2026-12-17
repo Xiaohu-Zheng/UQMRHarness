@@ -186,7 +186,7 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the component's hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy. PendingArchive's own hooks run after these and fall back to their initials. */
+/** Seed the body's leading hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy. Later useState calls — the body's feed/options/revision/statuses/planTarget and every child view's — take their initials unless more values are pushed first; the edit/smart-add test seeds SourceManager's draft, editing, pending, notice, smartText, smartBusy that way. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
   view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, savingLib = {}, libDup = {}, pending = { phase: 'idle' }, agentBusy = null,
@@ -318,7 +318,55 @@ if (!sourcesText.includes('https://example.org/feed.xml')) throw new Error('sour
 if (!sourcesText.includes(t('action.add'))) throw new Error('add control missing')
 if (!sourcesText.includes(t('action.remove'))) throw new Error('remove control missing')
 if (!/pw-form/.test(sourcesText)) throw new Error('add form did not render')
+if (!sourcesText.includes(t('action.edit'))) throw new Error('edit control missing')
 console.log('source management lists sources and renders the add form')
+
+// 7b. the edit form and the smart-add box. The body consumes the seed's
+// sixteen values plus its five trailing hooks, so the six SourceManager values
+// are pushed after placeholders for those; the no-op state setters cannot
+// drive editing or smartText.
+seed({
+  state: { phase: 'ready', data: READY },
+  view: 'sources',
+  sources: {
+    phase: 'ready',
+    data: {
+      managed: true,
+      sources: [
+        { id: 'pmlr', kind: 'pmlr', title: 'PMLR', url: 'https://proceedings.mlr.press/', keywords: [] },
+        { id: 'feed', kind: 'feed', title: 'Example feed', url: 'https://example.org/feed.xml', keywords: ['fairness'] },
+      ],
+      raw: [{ id: 'pmlr', kind: 'pmlr', url: 'https://proceedings.mlr.press/' }],
+    },
+  },
+})
+hookQueue.push(
+  null, {}, 0, {}, null,
+  { kind: 'feed', url: 'https://example.org/feed.xml', id: 'feed', title: 'Example feed', hrefPattern: '', keywords: 'fairness' },
+  { id: 'feed', kind: 'feed', title: 'Example feed', url: 'https://example.org/feed.xml', keywords: ['fairness'] },
+  false, null,
+  '监视 https://example.org 的新论文，关键词 fairness',
+  false,
+)
+const editTree = expand(renderBody())
+const editText = JSON.stringify(editTree)
+if (!editText.includes(t('sources.editTitle'))) throw new Error('edit form title missing')
+// The id is the entry's address in the stored list, so editing must not change it.
+if (!editText.includes('"disabled":true')) throw new Error('the id input is not disabled while editing')
+if (findButton(editTree, t('action.cancel')) === undefined) throw new Error('edit cancel button missing')
+if (!editText.includes(t('sources.smartTitle'))) throw new Error('smart-add title missing')
+if (!/pw-smart-input/.test(editText)) throw new Error('smart-add textarea missing')
+const smartButton = findButton(editTree, t('sources.smartSend'))
+if (smartButton === undefined) throw new Error('smart-add send button missing')
+smartButton.props.onClick()
+await new Promise((resolve) => setImmediate(resolve))
+if (conversationSends.length !== 1) throw new Error(`the smart add did not reach the conversation (${conversationSends.length})`)
+const smartSent = conversationSends[0].text
+if (!smartSent.includes(t('sources.smartLead'))) throw new Error('the smart send lost the lead')
+if (!smartSent.includes('监视 https://example.org 的新论文')) throw new Error('the smart send lost the user text')
+if (conversationSends[0].id !== 'session-1') throw new Error('the smart send did not address the current session')
+conversationSends.length = 0
+console.log('the sources view renders the edit form and sends the smart-add prompt')
 
 // 8. no new papers, after a baseline
 seed({

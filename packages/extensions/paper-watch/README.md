@@ -57,8 +57,9 @@ The two model services (`llm`, `agentDefaultModel`) are mounted by the compositi
   - **Add to library** saves a paper from an update, a search result, or the archive queue to [Papers](../paper-management/README.md). If the library finds a duplicate, the card shows the existing record before you decide whether to add another copy.
   - After saving the record, the library downloads the PDF to the folder selected in **Papers** → **Settings**. If the download fails, the paper stays in the library. Click **Download PDF** there to retry or upload a copy from paper details. Chat and plan tasks use the local copy first and keep the source links as a fallback.
   - Click **PDF** in an update, search result or archive entry to preview the paper in a new tab. The preview uses a local library copy when available. Otherwise it fetches and validates the PDF from the source or a mirror. Previewing a paper does not add it to the library. If the preview fails, retry or follow the original link.
-  - **Sources** (the sliders button): list the monitored sites, remove one, or add one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for `listing` — the link pattern that decides which anchors are papers. Saving stores the list beside the plugin's snapshot and re-scans immediately; **Reset** drops the stored list and returns to the configured sources.
+  - **Sources** (the sliders button): list the monitored sites and add, edit, or remove one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for `listing` — the link pattern that decides which anchors are papers. **Add with the assistant** takes a natural-language description (site address, keywords, …), sends it to the chat on the left, and the assistant configures the source from there. Saving stores the list beside the plugin's snapshot and re-scans immediately; **Reset** drops the stored list and returns to the configured sources.
 - **`paper_updates` tool.** `list` returns recorded updates, `check` sweeps now, `status` reports every configured source.
+- **`paper_sources` tool.** Manages sources from the chat: `list` shows the current sources, `add`/`update`/`remove` change sites, `reset` returns to the configured defaults. A change to a content-defining field (address, kind, link pattern) quietly re-establishes the baseline, so the new address's existing catalogue is never reported as one burst of updates.
 - **`paper_search` tool.** `query` (keywords), optional `source`, `since`, `limit`, and `abstracts`. Results carry labelled `abs:` and `PDF:` links.
 
 Search semantics: case-insensitive; **every** content word must appear in the title, authors, or abstract. Common English function words (`from`, `the`, `with`, …) are dropped when the query keeps at least one real word, so a natural-language phrase such as "reinforcement learning from human feedback" searches for its topic instead of failing on `from`. A word in the title ranks above one in the authors, which ranks above one in the abstract; a whole-phrase title match wins. An empty query lists the newest indexed papers.
@@ -67,7 +68,7 @@ Search semantics: case-insensitive; **every** content word must appear in the ti
 
 The plugin watches PMLR with no configuration. Sites can be managed two ways:
 
-- **From the panel** — the sliders button opens **监测来源**, where adding and removing sites takes effect immediately. That list is stored as `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
+- **From the panel** — the sliders button opens **Monitored sources**, where adding, editing, and removing sites take effect immediately. That list is stored as `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
 - **From configuration** — a `sources` list in the plugin's row, which serves as the default whenever no panel-managed list exists. It replaces the built-in PMLR source entirely, so include a `pmlr` entry if you still want PMLR.
 
 ```yaml
@@ -92,7 +93,7 @@ The plugin watches PMLR with no configuration. Sites can be managed two ways:
       - id: my-feed
         kind: feed
         url: https://example.org/feed.xml
-        keywords: [fairness, robustness]   # only these are reported as updates
+        keywords: [fairness, robustness]   # report updates matching any keyword
         maxItems: 100
 
       # Any page whose items are links; hrefPattern decides which anchors count.
@@ -104,7 +105,7 @@ The plugin watches PMLR with no configuration. Sites can be managed two ways:
         maxItems: 200
 ```
 
-Every source accepts `title`, `keywords`, and the shared sweep settings. `keywords` only filters which new items become **updates**; the search index always covers everything a source published, so a keyword list never hides a paper from search.
+Every source accepts `title`, `keywords`, and the shared sweep settings. `keywords` only filters which new items become **updates**: matching is case-insensitive, and a new item is reported when **any** keyword appears in its title, authors, or abstract (an empty list reports everything). The search index always covers everything a source published, so a keyword list never hides a paper from search.
 
 Configuration errors are logged and the offending entry is skipped; the remaining sources still run.
 

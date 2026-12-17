@@ -57,8 +57,9 @@
   - 在监测更新、检索结果或待归档列表中，点击**加入文献库**可将论文保存到[论文管理](../paper-management/README.md)。如有重复，卡片会先展示已有记录，由你决定是否仍要添加。
   - 保存记录后，系统会把 PDF 下载到**论文管理** → **设置**中的 **PDF 存储根目录**。下载失败不影响入库，可在文献库点击**下载 PDF** 重试，或在详情页上传。发送到对话和制定方案时优先使用本地文件，并保留原始链接备用。
   - 在监测、检索或待归档列表中，点击 **PDF** 可在新标签页预览论文。系统优先读取文献库中的本地文件，找不到时尝试从来源或镜像获取并校验 PDF。仅预览不会将论文加入文献库。预览失败时可重试或前往原文。
-  - **来源**（滑块按钮）：列出监视的站点，移除一个，或添加一个。表单接受一个类型（`feed`、`listing` 或 `pmlr`）、一个 URL，以及 —— 对 `listing` —— 决定哪些锚点是论文的链接模式。保存把列表存储在插件快照旁并立即重扫；**重置**丢弃已存列表，回到配置的来源。
+  - **来源**（滑块按钮）：列出监视的站点，添加、编辑或移除一个。表单接受一个类型（`feed`、`listing` 或 `pmlr`）、一个 URL，以及 —— 对 `listing` —— 决定哪些锚点是论文的链接模式。**智能添加来源**接受一段自然语言描述（站点地址、关键词等），发送后由左侧对话中的助手代为配置。保存把列表存储在插件快照旁并立即重扫；**重置**丢弃已存列表，回到配置的来源。
 - **`paper_updates` 工具。** `list` 返回已记录的更新，`check` 立即扫描，`status` 报告每个已配置来源。
+- **`paper_sources` 工具。** 在对话中管理来源：`list` 列出当前来源，`add`/`update`/`remove` 增改删站点，`reset` 回到配置的默认来源。内容定义字段（地址、类型、链接模式）变化时自动重建基线，存量论文不作为新增报告。
 - **`paper_search` 工具。** `query`（关键词）、可选 `source`、`since`、`limit` 和 `abstracts`。结果携带标注的 `abs:` 与 `PDF:` 链接。
 
 检索语义：大小写不敏感；**每个**内容词都必须出现在标题、作者或摘要中。常见英文虚词（`from`、`the`、`with` 等）在查询保留至少一个实词时被丢弃，所以 "reinforcement learning from human feedback" 这样的自然语言短语检索其主题而不是在 `from` 上失败。标题中的词排名高于作者中的词，后者高于摘要中的词；整短语的标题命中获胜。空查询列出最新索引的论文。
@@ -67,7 +68,7 @@
 
 插件无需配置即监视 PMLR。站点可按两种方式管理：
 
-- **从面板** —— 滑块按钮打开 **监测来源**，增删站点立即生效。该列表存储为 `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`，所以无需改 profile，也从不重启插件。**重置**删除它。
+- **从面板** —— 滑块按钮打开 **监测来源**，增删改站点立即生效。该列表存储为 `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`，所以无需改 profile，也从不重启插件。**重置**删除它。
 - **从配置** —— 插件行里的 `sources` 列表，在没有面板管理列表时作为默认。它整体替换内置 PMLR 来源，所以若仍需要 PMLR，请包含一个 `pmlr` 条目。
 
 ```yaml
@@ -92,7 +93,7 @@
       - id: my-feed
         kind: feed
         url: https://example.org/feed.xml
-        keywords: [fairness, robustness]   # only these are reported as updates
+        keywords: [fairness, robustness]   # report updates matching any keyword
         maxItems: 100
 
       # Any page whose items are links; hrefPattern decides which anchors count.
@@ -104,7 +105,7 @@
         maxItems: 200
 ```
 
-每个来源都接受 `title`、`keywords` 和共享的扫描设置。`keywords` 只过滤哪些新条目成为**更新**；检索索引始终覆盖来源发布的一切，所以关键词列表从不在检索中隐藏一篇论文。
+每个来源都接受 `title`、`keywords` 和共享的扫描设置。`keywords` 只过滤哪些新条目成为**更新**：大小写不敏感，新条目的标题、作者或摘要命中**任一**关键词即提醒，列表为空报告全部。检索索引始终覆盖来源发布的一切，所以关键词列表从不在检索中隐藏一篇论文。
 
 配置错误被记录且出错条目被跳过；其余来源继续运行。
 

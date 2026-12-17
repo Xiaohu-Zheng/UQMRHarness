@@ -72,6 +72,10 @@ window.__ModuleLoader__.load({
       'action.adding': '添加中…',
       'action.remove': '移除',
       'action.reset': '恢复默认来源',
+      'action.edit': '编辑',
+      'action.cancel': '取消',
+      'action.save': '保存',
+      'action.saving': '保存中…',
       'search.placeholder': '关键词，例如 fairness LLM',
       'search.venuePlaceholder': '限定会议名称（可选），例如 ICML',
       'search.venueLabel': '会议筛选',
@@ -175,6 +179,14 @@ window.__ModuleLoader__.load({
       'sources.kindFeedHint': '把期刊、会议或博客提供的 RSS / Atom 订阅地址粘贴到「地址」里，例如 https://example.org/feed.xml。订阅地址通常在网页底部的 RSS 链接上。',
       'sources.kindListingHint': '把论文列表页的网址填到「地址」；再用「链接正则」说明哪些链接算论文——按链接地址匹配，输入框里的示例即可匹配 /papers/ 下以 .html 结尾的链接。',
       'sources.kindPmlrHint': 'PMLR（ICML、AISTATS 等的论文集平台）已在默认来源中监测；只有要单独关注某个卷时才需要添加。',
+      'sources.editTitle': '编辑来源',
+      'sources.editDone': '来源已保存。',
+      'sources.smartTitle': '智能添加来源',
+      'sources.smartHint': '描述要监测的站点、粘贴地址或写关键词，交给助手配置',
+      'sources.smartSend': '发送给助手',
+      'sources.smartSending': '发送中…',
+      'sources.smartSent': '已发送到左侧对话，助手将开始配置。',
+      'sources.smartLead': '请把下面的信息配置为论文监测来源（调用 paper_sources 工具）。若缺少地址，先向用户确认；若地址是网站主页而不是 RSS 订阅链接，先访问该地址寻找 RSS/Atom 链接；列表页类型需要链接正则。完成后报告结果。用户信息：\n',
       'sources.empty': '还没有任何来源。',
       'sources.managed': '当前使用面板里自定义的来源列表。',
       'sources.configured': '当前使用插件配置里的来源。',
@@ -188,7 +200,7 @@ window.__ModuleLoader__.load({
       'sources.hrefPattern': '链接正则',
       'sources.hrefPatternHint': '/papers/[^/]+\\.html$',
       'sources.keywords': '关键词',
-      'sources.keywordsHint': '可选，逗号分隔；只影响新增提醒',
+      'sources.keywordsHint': '可选，逗号分隔；任一命中即提醒新增',
       'sources.added': '已添加：{ids}',
       'sources.addFailed': '添加失败',
       'sources.removeFailed': '移除失败',
@@ -243,6 +255,10 @@ window.__ModuleLoader__.load({
       'action.adding': 'Adding…',
       'action.remove': 'Remove',
       'action.reset': 'Reset to configured',
+      'action.edit': 'Edit',
+      'action.cancel': 'Cancel',
+      'action.save': 'Save',
+      'action.saving': 'Saving…',
       'search.placeholder': 'Keywords, e.g. fairness LLM',
       'search.venuePlaceholder': 'Venue name (optional), e.g. ICML',
       'search.venueLabel': 'Venue filter',
@@ -346,6 +362,14 @@ window.__ModuleLoader__.load({
       'sources.kindFeedHint': 'Paste the RSS / Atom address a journal, conference, or blog offers into URL, e.g. https://example.org/feed.xml. Feed addresses usually sit behind an RSS link near the page footer.',
       'sources.kindListingHint': 'Put the listing page into URL, then describe in Link pattern which links count as papers — a regex over the link address; the placeholder example matches links under /papers/ ending in .html.',
       'sources.kindPmlrHint': 'PMLR (the proceedings platform for ICML, AISTATS, …) is already watched by the default source; add one only to follow a specific volume.',
+      'sources.editTitle': 'Edit a source',
+      'sources.editDone': 'Source saved.',
+      'sources.smartTitle': 'Add with the assistant',
+      'sources.smartHint': 'Describe the site, paste an address, or list keywords; the assistant configures it.',
+      'sources.smartSend': 'Send to the assistant',
+      'sources.smartSending': 'Sending…',
+      'sources.smartSent': 'Sent to the conversation; the assistant will configure it.',
+      'sources.smartLead': 'Configure the following as a monitored paper source (use the paper_sources tool). If the address is missing, ask the user first; if it is a site homepage rather than an RSS/Atom feed, fetch the address and look for the feed link; a listing source needs a link pattern. Report the outcome when done. User text:\n',
       'sources.empty': 'No sources yet.',
       'sources.managed': 'Using the source list managed here.',
       'sources.configured': 'Using the sources from the plugin configuration.',
@@ -359,7 +383,7 @@ window.__ModuleLoader__.load({
       'sources.hrefPattern': 'Link pattern',
       'sources.hrefPatternHint': '/papers/[^/]+\\.html$',
       'sources.keywords': 'Keywords',
-      'sources.keywordsHint': 'Optional, comma separated; affects alerts only',
+      'sources.keywordsHint': 'Optional, comma separated; any hit reports an update',
       'sources.added': 'Added: {ids}',
       'sources.addFailed': 'Add failed',
       'sources.removeFailed': 'Remove failed',
@@ -428,6 +452,7 @@ window.__ModuleLoader__.load({
 .pw-label { font-size: 12px; font-weight: 500; }
 .pw-hint { font-size: 12px; line-height: 1.5; color: var(--pw-muted); overflow-wrap: anywhere; }
 .pw-form :is(input, select, textarea) { width: 100%; background: var(--dsw-alias-bg-layer-1); }
+.pw-smart-input { resize: vertical; min-height: 64px; }
 .pw-form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .pw-list-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--pw-muted); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pw-list-head strong { color: var(--pw-ink); font-weight: 600; }
@@ -1901,7 +1926,7 @@ window.__ModuleLoader__.load({
       })
 
       const body = view === 'sources'
-        ? h(SourceManager, { t, sources, onReload: loadSources, onReset: resetSources, writeSources })
+        ? h(SourceManager, { t, sources, onReload: loadSources, onReset: resetSources, writeSources, sessions: props.sessions })
         : view === 'pending'
           ? h(PendingArchive, {
             t,
@@ -2384,19 +2409,62 @@ window.__ModuleLoader__.load({
     }
 
     /**
-     * The source-management view: the current list, and a form to add one site.
-     * @param props - copy, loaded sources, and the write paths.
+     * The source-management view: the current list, a form to add or edit one
+     * site, and an assistant box that hands a free-text request to the
+     * conversation, where the model configures the source through its tool.
+     * @param props - copy, loaded sources, the write paths, and the sessions service.
      * @returns the view element.
      */
-    function SourceManager({ t, sources, onReload, onReset, writeSources }) {
-      const [draft, setDraft] = React.useState({ kind: 'feed', url: '', id: '', title: '', hrefPattern: '', keywords: '' })
+    function SourceManager({ t, sources, onReload, onReset, writeSources, sessions }) {
+      const emptyDraft = { kind: 'feed', url: '', id: '', title: '', hrefPattern: '', keywords: '' }
+      const [draft, setDraft] = React.useState(emptyDraft)
+      const [editing, setEditing] = React.useState(null)
       const [pending, setPending] = React.useState(false)
       const [notice, setNotice] = React.useState(null)
+      const [smartText, setSmartText] = React.useState('')
+      const [smartBusy, setSmartBusy] = React.useState(false)
 
       const set = (field) => (event) => {
         const value = event.target.value
         setDraft((previous) => ({ ...previous, [field]: value }))
       }
+
+      /** Fill the form from a listed source; the id stays fixed while editing. */
+      const startEdit = (source) => {
+        setEditing(source)
+        setDraft({
+          kind: source.kind,
+          url: source.url,
+          id: source.id,
+          title: typeof source.title === 'string' ? source.title : '',
+          hrefPattern: typeof source.hrefPattern === 'string' ? source.hrefPattern : '',
+          keywords: Array.isArray(source.keywords) ? source.keywords.join(', ') : '',
+        })
+        setNotice(null)
+      }
+
+      const cancelEdit = () => {
+        setEditing(null)
+        setDraft(emptyDraft)
+      }
+
+      /** One raw entry composed from the draft, keeping PMLR window fields. */
+      const draftEntry = () => ({
+        kind: draft.kind,
+        url: draft.url.trim(),
+        ...draft.id.trim().length > 0 ? { id: draft.id.trim() } : {},
+        ...draft.title.trim().length > 0 ? { title: draft.title.trim() } : {},
+        ...draft.kind === 'listing' ? { hrefPattern: draft.hrefPattern.trim() } : {},
+        ...draft.keywords.trim().length > 0
+          ? { keywords: draft.keywords.split(/[,，\s]+/).map((word) => word.trim()).filter((word) => word.length > 0) }
+          : {},
+        ...draft.kind === 'pmlr' && editing !== null && editing.kind === 'pmlr' && editing.recentVolumes !== undefined
+          ? { recentVolumes: editing.recentVolumes }
+          : {},
+        ...draft.kind === 'pmlr' && editing !== null && editing.kind === 'pmlr' && Array.isArray(editing.volumes) && editing.volumes.length > 0
+          ? { volumes: editing.volumes }
+          : {},
+      })
 
       const onAdd = React.useCallback(async () => {
         if (pending) return
@@ -2407,28 +2475,32 @@ window.__ModuleLoader__.load({
         }
         setPending(true)
         setNotice(null)
+        const isEdit = editing !== null
         try {
           const current = sources.phase === 'ready' ? sources.data.raw : []
-          const entry = {
-            kind: draft.kind,
-            url,
-            ...draft.id.trim().length > 0 ? { id: draft.id.trim() } : {},
-            ...draft.title.trim().length > 0 ? { title: draft.title.trim() } : {},
-            ...draft.kind === 'listing' ? { hrefPattern: draft.hrefPattern.trim() } : {},
-            ...draft.keywords.trim().length > 0
-              ? { keywords: draft.keywords.split(/[,，\s]+/).map((word) => word.trim()).filter((word) => word.length > 0) }
-              : {},
+          let next
+          if (isEdit) {
+            // Replace the edited entry in place; the id is fixed while editing.
+            const position = current.findIndex((entry) => entry.id === editing.id)
+            if (position === -1) throw new Error(t('sources.editTitle'))
+            next = current.slice()
+            next[position] = draftEntry()
+          } else {
+            next = [...current, draftEntry()]
           }
-          const result = await writeSources([...current, entry])
-          setDraft({ kind: 'pmlr', url: '', id: '', title: '', hrefPattern: '', keywords: '' })
-          setNotice({ tone: 'note', text: fill(t('sources.added'), { ids: (result.added ?? []).join(', ') || '—' }) })
+          const result = await writeSources(next)
+          setEditing(null)
+          setDraft(emptyDraft)
+          setNotice(isEdit
+            ? { tone: 'note', text: t('sources.editDone') }
+            : { tone: 'note', text: fill(t('sources.added'), { ids: (result.added ?? []).join(', ') || '—' }) })
           await onReload()
         } catch (error) {
           setNotice({ tone: 'error', text: `${t('sources.addFailed')}: ${String(error?.message ?? error)}` })
         } finally {
           setPending(false)
         }
-      }, [draft, onReload, pending, sources, t, writeSources])
+      }, [draft, editing, onReload, pending, sources, t, writeSources])
 
       const onRemove = React.useCallback(async (id) => {
         if (pending) return
@@ -2437,13 +2509,15 @@ window.__ModuleLoader__.load({
         try {
           const current = sources.phase === 'ready' ? sources.data.raw : []
           await writeSources(current.filter((entry) => entry.id !== id))
+          // Removing the source under edit leaves a form pointing at nothing.
+          if (editing !== null && editing.id === id) cancelEdit()
           await onReload()
         } catch (error) {
           setNotice({ tone: 'error', text: `${t('sources.removeFailed')}: ${String(error?.message ?? error)}` })
         } finally {
           setPending(false)
         }
-      }, [onReload, pending, sources, t, writeSources])
+      }, [editing, onReload, pending, sources, t, writeSources])
 
       const onResetSources = React.useCallback(async () => {
         if (pending) return
@@ -2451,6 +2525,7 @@ window.__ModuleLoader__.load({
         setNotice(null)
         try {
           await onReset()
+          cancelEdit()
           setNotice({ tone: 'note', text: t('sources.resetDone') })
           await onReload()
         } catch (error) {
@@ -2459,6 +2534,37 @@ window.__ModuleLoader__.load({
           setPending(false)
         }
       }, [onReload, onReset, pending, t])
+
+      /**
+       * Hand the smart-add text to the current conversation as a prompt; the
+       * model configures the source through its paper_sources tool.
+       */
+      const sendSmart = React.useCallback(async () => {
+        const text = smartText.trim()
+        if (text.length === 0 || smartBusy) return
+        if (sessions === undefined || sessions === null) {
+          setNotice({ tone: 'error', text: t('send.noSession') })
+          return
+        }
+        const current = sessions.list.getSnapshot().current
+        const actx = typeof current === 'string' && current.length > 0 ? sessions.scope(current) : undefined
+        const conversation = actx === undefined || actx === null ? undefined : actx.get('conversation')
+        if (conversation === undefined || conversation === null) {
+          setNotice({ tone: 'error', text: t('send.noSession') })
+          return
+        }
+        setSmartBusy(true)
+        setNotice(null)
+        try {
+          await conversation.send(t('sources.smartLead') + text)
+          setSmartText('')
+          setNotice({ tone: 'note', text: t('sources.smartSent') })
+        } catch (error) {
+          setNotice({ tone: 'error', text: `${t('sources.smartSend')}: ${String(error?.message ?? error)}` })
+        } finally {
+          setSmartBusy(false)
+        }
+      }, [smartText, smartBusy, sessions, t])
 
       if (sources.phase === 'loading' || sources.phase === 'idle') {
         return h('div', { className: 'pw-status', role: 'status' }, t('status.loading'))
@@ -2471,6 +2577,7 @@ window.__ModuleLoader__.load({
 
       const data = sources.data
       const list = Array.isArray(data.sources) ? data.sources : []
+      const editingTitle = editing !== null
       return h('div', { className: 'pw-stack' },
         h('div', { className: 'pw-note' }, data.managed ? t('sources.managed') : t('sources.configured')),
         h('div', { className: 'pw-note' }, t('sources.hint')),
@@ -2481,13 +2588,14 @@ window.__ModuleLoader__.load({
               h('div', { className: 'pw-src-head' },
                 h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconSliders)),
                 h('div', { className: 'pw-src-name' }, source.title),
+                h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
                 h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
               h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
               Array.isArray(source.keywords) && source.keywords.length > 0
                 ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
                 : null))),
         h('div', { className: 'pw-form' },
-          h('div', { className: 'pw-form-title' }, t('sources.addTitle')),
+          h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
           h('div', { className: 'pw-form-row' },
             h('label', { className: 'pw-label' }, t('sources.kind')),
             h('select', { value: draft.kind, onChange: set('kind') },
@@ -2512,14 +2620,28 @@ window.__ModuleLoader__.load({
             h('input', { type: 'text', value: draft.title, placeholder: t('sources.titleHint'), onChange: set('title') })),
           h('div', { className: 'pw-form-row' },
             h('label', { className: 'pw-label' }, t('sources.id')),
-            h('input', { type: 'text', value: draft.id, placeholder: t('sources.idHint'), onChange: set('id') })),
+            h('input', { type: 'text', value: draft.id, placeholder: t('sources.idHint'), disabled: editingTitle, onChange: set('id') })),
           h('div', { className: 'pw-form-row' },
             h('label', { className: 'pw-label' }, t('sources.keywords')),
             h('input', { type: 'text', value: draft.keywords, placeholder: t('sources.keywordsHint'), onChange: set('keywords') })),
           h('div', { className: 'pw-form-actions' },
             h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || draft.url.trim().length === 0, onClick: () => { void onAdd() } },
-              pending ? t('action.adding') : t('action.add')),
-            h('button', { type: 'button', className: 'pw-btn', disabled: pending || !data.managed, onClick: () => { void onResetSources() } }, t('action.reset')))),
+              pending ? (editingTitle ? t('action.saving') : t('action.adding')) : (editingTitle ? t('action.save') : t('action.add'))),
+            editingTitle
+              ? h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: cancelEdit }, t('action.cancel'))
+              : h('button', { type: 'button', className: 'pw-btn', disabled: pending || !data.managed, onClick: () => { void onResetSources() } }, t('action.reset')))),
+        h('div', { className: 'pw-form' },
+          h('div', { className: 'pw-form-title' }, t('sources.smartTitle')),
+          h('div', { className: 'pw-form-row' },
+            h('textarea', {
+              className: 'pw-smart-input', rows: 3,
+              value: smartText,
+              placeholder: t('sources.smartHint'),
+              onChange: (event) => setSmartText(event.target.value),
+            })),
+          h('div', { className: 'pw-form-actions' },
+            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: smartBusy || smartText.trim().length === 0, onClick: () => { void sendSmart() } },
+              smartBusy ? t('sources.smartSending') : t('sources.smartSend')))),
         notice === null
           ? null
           : h('div', { className: notice.tone === 'error' ? 'pw-error' : 'pw-note', role: notice.tone === 'error' ? 'alert' : 'status' }, notice.text),
