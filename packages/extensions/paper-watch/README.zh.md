@@ -70,6 +70,8 @@
 
 ## 配置来源
 
+论文索引保留发现的论文标识和元数据，用于检索和去重，不设固定篇数上限。索引会随监测范围增长。独立的 `maxEvents` 设置限制状态快照中的更新记录数量。
+
 插件无需配置即监视 PMLR。站点可按两种方式管理：
 
 - **从面板** —— 滑块按钮打开 **监测来源**，增删改站点立即生效。该列表存储为 `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`，所以无需改 profile，也从不重启插件。**重置**删除它。
@@ -80,7 +82,6 @@
   name: '@deepseek-ai/dsh-paper-watch'
   config:
     intervalMinutes: 1440      # sweep interval, at least 60
-    indexLimit: 200000         # indexed papers retained for search
     maxEvents: 400             # updates kept in the JSON snapshot
     initialDelaySeconds: 20    # first sweep after the Host starts
     sources:

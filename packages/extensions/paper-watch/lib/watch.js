@@ -7,12 +7,9 @@
  */
 
 import { fetchVolumeAbstracts, mergeAbstracts } from './abstracts.js'
-import { loadIndex, loadState, saveIndex, saveState, indexPaper, paperKey, pruneIndex, stateFile } from './store.js'
+import { loadIndex, loadState, saveIndex, saveState, indexPaper, paperKey, stateFile } from './store.js'
 import { recordEvents } from './history.js'
 import { matchesKeywords, readSource } from './sources.js'
-
-/** Default ceiling on indexed papers. */
-export const DEFAULT_INDEX_LIMIT = 200_000
 
 /** Default ceiling on retained update events. */
 export const DEFAULT_MAX_EVENTS = 400
@@ -236,8 +233,6 @@ export async function sweep(ctx, config, options = {}) {
   recordEvents(file, state.events)
   // Keep the snapshot bounded.
   if (state.events.length > config.maxEvents) state.events = state.events.slice(0, config.maxEvents)
-  const dropped = pruneIndex(papers, config.indexLimit)
-  if (dropped > 0) ctx.logger?.info?.(`paper-watch: dropped ${dropped} old indexed paper(s) over the ${config.indexLimit} cap`)
   state.lastCheckOk = summary.errors.length === 0
   state.lastError = summary.errors.length === 0 ? null : summary.errors.join('; ')
   state.lastSweep = summary

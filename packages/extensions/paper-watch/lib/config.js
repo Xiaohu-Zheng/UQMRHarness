@@ -7,7 +7,7 @@
  */
 
 import { defaultSources, normalizeSource } from './sources.js'
-import { DEFAULT_INDEX_LIMIT, DEFAULT_MAX_EVENTS } from './watch.js'
+import { DEFAULT_MAX_EVENTS } from './watch.js'
 
 /** Longest accepted sweep interval: a year. */
 const MAX_INTERVAL_MINUTES = 525_600
@@ -76,7 +76,6 @@ export function normalizeConfig(config) {
   // an opt-in trade of coverage for a shorter sweep.
   const recentVolumes = Number.isFinite(recent) ? Math.trunc(recent) : -1
 
-  const indexLimit = Number(raw.indexLimit)
   const maxEvents = Number(raw.maxEvents)
 
   const defaults = {
@@ -110,7 +109,6 @@ export function normalizeConfig(config) {
     settings: {
       intervalMinutes,
       recentVolumes,
-      indexLimit: Number.isFinite(indexLimit) && indexLimit > 0 ? Math.trunc(indexLimit) : DEFAULT_INDEX_LIMIT,
       maxEvents: Number.isFinite(maxEvents) && maxEvents > 0 ? Math.trunc(maxEvents) : DEFAULT_MAX_EVENTS,
       statePath: typeof raw.statePath === 'string' && raw.statePath.length > 0 ? raw.statePath : undefined,
       initialDelaySeconds: Number.isFinite(Number(raw.initialDelaySeconds)) ? Math.max(5, Number(raw.initialDelaySeconds)) : 20,

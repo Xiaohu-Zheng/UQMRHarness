@@ -83,7 +83,6 @@ const ctx = {
 
 apply(ctx, {
   intervalMinutes: 1440,
-  indexLimit: 5000,
   initialDelaySeconds: 3600,
   statePath,
   sources: [

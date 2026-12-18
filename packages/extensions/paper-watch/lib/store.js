@@ -325,23 +325,3 @@ export function indexPaper(papers, sourceId, item, now) {
   }
   return existing === undefined
 }
-
-/**
- * Drop the oldest indexed papers beyond the configured limit.
- * @param papers - keyed index to prune.
- * @param limit - maximum indexed papers.
- * @returns how many were dropped.
- */
-export function pruneIndex(papers, limit) {
-  const keys = Object.keys(papers)
-  if (keys.length <= limit) return 0
-  const ordered = keys
-    .map((key) => ({ key, at: papers[key].firstSeenAt ?? '' }))
-    .sort((left, right) => (left.at < right.at ? -1 : left.at > right.at ? 1 : 0))
-  let dropped = 0
-  for (const entry of ordered.slice(0, keys.length - limit)) {
-    delete papers[entry.key]
-    dropped += 1
-  }
-  return dropped
-}

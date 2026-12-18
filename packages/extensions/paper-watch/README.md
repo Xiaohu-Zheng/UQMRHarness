@@ -70,6 +70,8 @@ Search semantics: case-insensitive; **every** content word must appear in the ti
 
 ## Configuring sources
 
+The paper index retains all discovered paper identities and metadata for search and deduplication without a fixed paper-count limit. It grows with the monitored corpus. The separate `maxEvents` setting limits updates in the state snapshot.
+
 The plugin watches PMLR with no configuration. Sites can be managed two ways:
 
 - **From the panel** — the sliders button opens **Monitored sources**, where adding, editing, and removing sites take effect immediately. That list is stored as `<UQMR_HOME>/plugin-data/uqmr-paper-watch/sources.json`, so it needs no profile edit and never restarts the plugin. **Reset** deletes it.
@@ -80,7 +82,6 @@ The plugin watches PMLR with no configuration. Sites can be managed two ways:
   name: '@deepseek-ai/dsh-paper-watch'
   config:
     intervalMinutes: 1440      # sweep interval, at least 60
-    indexLimit: 200000         # indexed papers retained for search
     maxEvents: 400             # updates kept in the JSON snapshot
     initialDelaySeconds: 20    # first sweep after the Host starts
     sources:
