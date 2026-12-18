@@ -48,6 +48,7 @@ const React = {
 
 const requireShim = (name) => {
   if (name === 'react') return React
+  if (name === '@deepseek-ai/dsh-client-ui-primitives') return { MarkdownText: ({ text }) => text }
   throw new Error(`unexpected require(${name})`)
 }
 
@@ -148,7 +149,7 @@ if (!found.text.includes('正在读取文献库…')) throw new Error('body miss
 
 // Every view renders from a scripted state. Hook order: view, summary,
 // library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings,
-// busy, notice, dup, form error, tree editor, side collapsed.
+// busy, notice, dup, form error, tree editor, side collapsed, plan reader.
 const paper = (over = {}) => ({
   id: 'p1', title: 'Test paper', link: 'https://example.com', codeLink: '',
   direction: '可靠性', taxonomyRef: 'multiscale/xxx',
@@ -172,7 +173,7 @@ const treesReady = {
 }
 const renderView = ({ view, library = { phase: 'ready', data: { total: 1, papers: [paper()] } }, filters = { q: '', source: '', page: 0, mode: 'grid' }, dicts = ready, taxonomy = null, trees = { phase: 'loading' }, treeViews = { mine: freshBrowse, uqmr: freshBrowse }, treePapers = { phase: 'ready', data: { total: 0, papers: [] } }, settings = ready, dupPrompt = null, treeEditor = null, sideCollapsed = false }) => {
   const found = { classes: [], text: [], elements: [] }
-  collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null, treeEditor, sideCollapsed]), found)
+  collect(renderBody([view, ready, library, filters, dicts, taxonomy, trees, treeViews, treePapers, settings, false, null, dupPrompt, null, treeEditor, sideCollapsed, null]), found)
   return found
 }
 const assertClasses = (found, label, expected) => {
@@ -188,7 +189,29 @@ for (const name of ['library', 'dicts', 'taxonomy', 'detail']) {
     treePapers: { phase: 'ready', data: { total: 1, papers: [paper()] } },
   })
   assert.deepEqual(result.elements.map(el => el.props?.['data-action']).filter(Boolean),
-    ['pdf', 'make', 'view', 'approve'], name)
+    ['pdf', 'abstract', 'send', 'analyse', 'make', 'view', 'approve'], name)
+}
+
+// An approved plan alone must never mark the paper as archived.
+for (const [archiveStatus, label] of [['none', '未归档'], ['pending', '待归档'], ['archived', '已归档']]) {
+  const doc = paper({ source: 'pending', archiveStatus, planApproval: 'reviewed' })
+  const papers = { phase: 'ready', data: { total: 1, papers: [doc] } }
+  for (const [name, mode] of [['library', 'grid'], ['library', 'list'], ['dicts'], ['taxonomy'], ['detail']]) {
+    const result = renderView({
+      view: { name, doc }, library: papers, trees: treesReady, treePapers: papers,
+      filters: { q: '', source: '', page: 0, mode },
+    })
+    const badges = result.elements.filter(el => el.props.className === 'pm-archive')
+    assert.equal(badges.length, 1, name)
+    assert.equal(badges[0].props['data-state'], archiveStatus)
+    assert.ok(result.text.includes(label))
+    if (name !== 'detail') {
+      assert.equal(result.text.filter(text => text === '待归档').length, archiveStatus === 'pending' ? 1 : 0)
+      assert.ok(!result.classes.includes('pm-source'))
+      const meta = result.elements.find(el => el.props.className === 'pm-card-meta')
+      assert.ok(!meta.props.title.includes('归档队列'))
+    }
+  }
 }
 
 // Opening a saved paper must be visibly distinct from fetching a missing PDF.
@@ -299,7 +322,7 @@ for (const view of [{ name: 'add' }, { name: 'edit', doc: paper({ direction: '�
     const state = [
       view, ready, ready, { q: '', source: '', page: 0, mode: 'grid' }, ready, taxonomy, treesReady, { mine: freshBrowse, uqmr: freshBrowse },
       ready, ready, false, null, null, null, null, false,
-      undefined, mine ? menu : null, mine ? null : menu,
+      null, undefined, mine ? menu : null, mine ? null : menu,
     ]
     found = { classes: [], text: [], elements: [] }
     collect(renderBody(state), found)
@@ -398,10 +421,16 @@ assert.ok(!sends[0].includes('/library/p1.pdf'))
 for (const expected of ['paper_library get · id=p1', 'https://example.org', 'ArchReproPlan/p1.md']) {
   assert.ok(sends[0].includes(expected))
 }
+await clickAction('send')
+assert.equal(sends.length, 2)
+assert.ok(sends[1].includes('paper_library get · id=p1'))
+assert.ok(sends[1].includes('Abstract text'))
+assert.ok(!sends[1].includes('/library/p1.pdf'))
+assert.ok(!sends[1].includes('ArchReproPlan'))
 await clickAction('approve')
 assert.deepEqual(calls.map(call => call.action), ['source', 'plan', 'plan'])
 assert.equal(calls[2].cwd, '/work')
-assert.equal(sends.length, 1)
+assert.equal(sends.length, 2)
 
 // Failed downloads keep the user in the library. Successful downloads
 // offer a separate view action so delayed responses never rely on a popup.

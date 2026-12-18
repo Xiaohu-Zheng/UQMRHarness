@@ -14,8 +14,7 @@
  * the paper-watch panel and the `paper_library` tool — arrive over the
  * plugin's event stream and refresh the visible view.
  *
- * No Harness Client package is imported as a module; React comes from the
- * browser module table.
+ * React and the shared Markdown renderer come from the browser module table.
  */
 
 window.__ModuleLoader__.load({
@@ -23,6 +22,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
 
     /** This plugin's identity: package name, panel id, and locale namespace. */
     const ID = '@deepseek-ai/dsh-paper-management'
@@ -34,14 +34,70 @@ window.__ModuleLoader__.load({
     /** Copy for the two shipped languages; the locale service falls back to English. */
     const zh = {
       'dock.collapse': '收起侧栏', 'dock.expand': '展开侧栏',
+      'paperTool.abstract': '摘要',
+      'paperTool.noAbstract': '暂无摘要。可在编辑论文中补充。',
+      'paperTool.send': '发送给对话',
+      'paperTool.sendLead': '请分析这篇论文，概括核心问题、方法、实验结论和局限。请区分论文原文和你的判断，标明可核对的依据。',
+      'paperTool.analyse': '归档分析',
+      'paperTool.analysing': '正在评估归档价值…',
+      'paperTool.again': '重新分析',
+      'paperTool.worth': '值得归档',
+      'paperTool.maybe': '待定',
+      'paperTool.pass': '不建议归档',
+      'paperTool.confidence': '置信度',
+      'paperTool.keywords': '主题词评分',
+      'paperTool.target': '建议分类',
+      'paperTool.failed': '归档分析失败，请确认已启用论文监测后重试。',
+      'paperTool.titleOnly': '缺少摘要，仅根据标题分析。',
       'plan.make': '制定方案',
       'plan.view': '查看方案',
       'plan.approve': '审定通过',
       'plan.run': '发送执行',
-      'plan.close': '收起方案',
+      'reader.Title': '复现归档方案',
+      'reader.Save': '保存方案',
+      'reader.Saved': '方案已保存。内容有改动，之前的审定已撤销，需重新审定。',
+      'reader.Back': '返回{origin}',
+      'reader.Source': '源码',
+      'reader.Preview': '预览',
+      'reader.Reload': '重新读取',
+      'reader.Reloaded': '已读取最新方案',
+      'reader.Dirty': '未保存',
+      'reader.Discard': '方案有未保存的编辑或未发送的修改要求，确定放弃吗？',
+      'reader.Conflict': '方案文件已变化。请先复制需要保留的内容，再重新读取。',
+      'reader.Switched': '会话或工作区已切换。请回到原会话，或返回列表重新打开方案。',
+      'reader.Empty': '方案内容为空，可切换到源码编辑。',
+      'reader.SaveFirst': '请先保存方案，再发给对话修改',
+      'reader.Revision': '修改方案',
+      'reader.Scope': '修改范围',
+      'reader.Whole': '全文',
+      'reader.Selection': '选中内容',
+      'reader.Tip': '划选段落，可让对话只修改选中内容',
+      'reader.Placeholder': '希望如何修改？例如，补充表 2 的复现实验，注明随机种子和评价指标。',
+      'reader.Steps': '细化复现步骤',
+      'reader.StepsText': '将复现步骤拆成可执行的任务，逐项列出输入、操作和预期输出。',
+      'reader.Data': '补充数据来源',
+      'reader.DataText': '补充数据集的获取方式、预处理流程和训练集与测试集的划分依据。',
+      'reader.Criteria': '完善验收标准',
+      'reader.CriteriaText': '对照论文中的实验结果，列出评价指标、参考值和可接受的误差范围。',
+      'reader.Review': '预览消息',
+      'reader.Send': '发送到当前对话',
+      'reader.Edit': '返回编辑',
+      'reader.Close': '关闭修改面板',
+      'reader.Request': '修改要求',
+      'reader.EditLead': '请读取下列复现归档方案，按指定范围和要求修改原文件，保留无关内容。完成后概述改动。只修改方案，不执行复现或归档。',
+      'reader.RefreshHint': '智能体完成后，点击「重新读取」查看修改。',
+      'reader.Section': '章节「{title}」',
+      'reader.Long': '选中内容超过 4,000 字符，请缩短选区或选择章节。',
+      'reader.CloseDraft': '放弃未发送的修改要求？',
+      'reader.EditButton': '发给对话修改',
+      'reader.EditSent': '方案修改任务已发送到当前会话',
+      'reader.Detail': '论文详情',
+      'reader.Size': '方案内容不能为空，且须小于 1 MB。',
+      'reader.File': '方案文件',
+      'reader.Paper': '论文',
       'plan.missing': '尚无方案，请先制定方案，待智能体写入后再查看。',
       'plan.changed': '方案或工作区已变化，请重新查看并审定。',
-      'plan.review': '请先阅读下方方案，确认后再点“审定通过”。',
+      'plan.review': '请阅读方案，确认后点击“审定通过”。',
       'plan.approved': '已审定。点击“发送执行”后才会开始执行。',
       'plan.sent': '任务已发送到当前会话。',
       'plan.workspace': '请先打开工作区中的会话。',
@@ -83,9 +139,10 @@ window.__ModuleLoader__.load({
       'source.manual': '手动',
       'source.monitor': '监测',
       'source.search': '检索',
-      'source.pending': '待归档',
+      'source.pending': '归档队列',
       'archive.none': '未归档',
-      'archive.pending': '归档待定',
+      'archive.status': '归档状态',
+      'archive.pending': '待归档',
       'archive.archived': '已归档',
       'view.grid': '网格',
       'view.list': '列表',
@@ -176,14 +233,70 @@ window.__ModuleLoader__.load({
     /** English copy for the same keys. */
     const en = {
       'dock.collapse': 'Collapse panel', 'dock.expand': 'Expand panel',
+      'paperTool.abstract': 'Abstract',
+      'paperTool.noAbstract': 'No abstract yet. Add one in Edit paper.',
+      'paperTool.send': 'Send to chat',
+      'paperTool.sendLead': 'Analyse this paper’s question, methods, experimental results and limitations. Cite evidence and distinguish findings from interpretation.',
+      'paperTool.analyse': 'Assess',
+      'paperTool.analysing': 'Assessing archive value…',
+      'paperTool.again': 'Reassess',
+      'paperTool.worth': 'Worth archiving',
+      'paperTool.maybe': 'Undecided',
+      'paperTool.pass': 'Skip archiving',
+      'paperTool.confidence': 'Confidence',
+      'paperTool.keywords': 'Keyword score',
+      'paperTool.target': 'Suggested category',
+      'paperTool.failed': 'Archive analysis failed. Check that Paper Watch is enabled and retry.',
+      'paperTool.titleOnly': 'No abstract available. Based on the title only.',
       'plan.make': 'Draft plan',
       'plan.view': 'View plan',
       'plan.approve': 'Approve',
       'plan.run': 'Send for execution',
-      'plan.close': 'Hide plan',
+      'reader.Title': 'Reproduction and archive plan',
+      'reader.Save': 'Save plan',
+      'reader.Saved': 'Plan saved. The content changed, so a previous approval was cleared — approve again before executing.',
+      'reader.Back': 'Back to {origin}',
+      'reader.Source': 'Source',
+      'reader.Preview': 'Preview',
+      'reader.Reload': 'Reload file',
+      'reader.Reloaded': 'Latest plan loaded',
+      'reader.Dirty': 'Unsaved',
+      'reader.Discard': 'Discard unsaved edits or unsent revision instructions?',
+      'reader.Conflict': 'The file has changed. Copy any edits you want to keep, then reload it.',
+      'reader.Switched': 'The session or workspace changed. Return to the original chat or reopen the plan from the library.',
+      'reader.Empty': 'This plan is empty. Switch to Source to edit it.',
+      'reader.SaveFirst': 'Save the plan before requesting edits',
+      'reader.Revision': 'Revise plan',
+      'reader.Scope': 'Scope',
+      'reader.Whole': 'Whole plan',
+      'reader.Selection': 'Selection',
+      'reader.Tip': 'Highlight a passage to revise just that part.',
+      'reader.Placeholder': 'Describe your changes, e.g. add a reproduction of Table 2 with seeds and evaluation metrics.',
+      'reader.Steps': 'Expand steps',
+      'reader.StepsText': 'Break down the reproduction into tasks with inputs, actions and expected outputs.',
+      'reader.Data': 'Data sources',
+      'reader.DataText': 'Specify dataset access, preprocessing, and how training and test sets are split.',
+      'reader.Criteria': 'Acceptance criteria',
+      'reader.CriteriaText': 'List evaluation metrics, reference values from the paper and acceptable error ranges.',
+      'reader.Review': 'Preview message',
+      'reader.Send': 'Send to current chat',
+      'reader.Edit': 'Edit instructions',
+      'reader.Close': 'Close revision panel',
+      'reader.Request': 'Instructions',
+      'reader.EditLead': 'Read the following plan and edit the original file within the requested scope. Preserve unrelated content and summarise the changes. Do not run the reproduction or archive the paper.',
+      'reader.RefreshHint': 'Reload the file after the agent finishes.',
+      'reader.Section': 'Section “{title}”',
+      'reader.Long': 'Select up to 4,000 characters or choose a section.',
+      'reader.CloseDraft': 'Discard the unsent instructions?',
+      'reader.EditButton': 'Send to chat for edits',
+      'reader.EditSent': 'Plan revision task sent to the current conversation',
+      'reader.Detail': 'paper details',
+      'reader.Size': 'Enter a non-empty plan smaller than 1 MB.',
+      'reader.File': 'Plan file',
+      'reader.Paper': 'Paper',
       'plan.missing': 'No plan yet. Draft one and check again after the assistant saves it.',
       'plan.changed': 'The plan or workspace changed. Review the current version again.',
-      'plan.review': 'Read the plan below before clicking Approve again.',
+      'plan.review': 'Review the plan before clicking Approve.',
       'plan.approved': 'Approved. Click Send for execution to start.',
       'plan.sent': 'Sent to the current conversation.',
       'plan.workspace': 'Open a conversation in a workspace first.',
@@ -225,7 +338,8 @@ window.__ModuleLoader__.load({
       'source.manual': 'Manual',
       'source.monitor': 'Watch',
       'source.search': 'Search',
-      'source.pending': 'Pending archive',
+      'source.pending': 'Archive queue',
+      'archive.status': 'Archive status',
       'archive.none': 'Unfiled',
       'archive.pending': 'Pending',
       'archive.archived': 'Archived',
@@ -434,28 +548,116 @@ window.__ModuleLoader__.load({
 .pm-card-foot { margin-top: auto; padding-top: 6px; border-top: 1px solid var(--pm-line); }
 .pm-grid .pm-card { padding-bottom: 9px; }
 .pm-card-foot-actions { flex: none; gap: 1px; margin-inline-start: auto; }
-.pm-archive { font-size: 11px; color: var(--pm-muted); }
-.pm-archive::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dsw-alias-label-caption); }
-.pm-archive[data-state="archived"]::before { background: var(--dsw-alias-state-success-primary); }
-.pm-archive[data-state="pending"]::before { background: var(--dsw-alias-state-warn-primary); }
+.pm-archive { display: inline-flex; flex: none; gap: 4px; padding: 3px 8px; font-size: 11.5px; font-weight: 550; border-radius: 99px; color: var(--pm-muted); background: color-mix(in srgb, currentColor 8%, var(--pm-surface)); white-space: nowrap; }
+.pm-archive svg { width: 13px; height: 13px; }
+.pm-archive[data-state="archived"] { color: color-mix(in srgb, #00976e 72%, var(--pm-ink)); background: color-mix(in srgb, #12b886 13%, var(--pm-surface)); }
+.pm-archive[data-state="pending"] { color: color-mix(in srgb, #cc8000 70%, var(--pm-ink)); background: color-mix(in srgb, #f5ac22 16%, var(--pm-surface)); }
+.pm-card-foot .pm-card-date { color: var(--pm-muted); font-size: 11px; }
+.pm-card-foot-actions .pm-archive { margin-inline-end: 5px; }
+.pm-list-card .pm-card-foot-actions { max-width: 100%; flex-wrap: wrap; justify-content: end; }
 .pm-list-card { flex-flow: row wrap; align-items: center; gap: 7px 10px; padding: 12px 13px 7px; }
 .pm-paper-tools { container: pm-tools / inline-size; width: 100%; min-width: 0; grid-column: 1 / -1; padding-top: 5px; border-top: 1px solid var(--pm-line); cursor: default; }
-.pm-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; margin-inline: -5px; }
-.pm-tool-row .pm-link-btn { padding: 0 5px; gap: 4px; min-height: 27px; font-weight: 500; border-radius: 7px; }
+.pm-tool-row { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 12px; }
+.pm-reading, .pm-workflow { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; min-width: 0; }
+.pm-workflow { padding: 3px; border-radius: 10px; background: color-mix(in srgb, var(--pm-soft) 46%, var(--pm-surface)); }
+.pm-tool-row .pm-link-btn { padding: 0 6px; gap: 4px; min-height: 28px; font-weight: 500; border-radius: 7px; overflow-wrap: anywhere; }
+.pm-tool-row [aria-expanded="true"], .pm-tool-row [data-action="analyse"] { color: var(--pm-accent); font-weight: 600; }
+.pm-tool-row [aria-expanded="true"] { background: var(--pm-soft); box-shadow: inset 0 0 0 1px var(--pm-edge); }
 .pm-page .pm-tool-row svg { width: 14px; height: 14px; }
 .pm-page .pm-tool-row .pm-pdf-file { width: 18px; height: 18px; color: #dc343c; }
 .pm-tool-row [data-local="false"] svg { color: var(--dsw-alias-state-error-primary); }
 .pm-tool-row [data-local="true"] { padding-inline: 8px; background: var(--pm-soft); color: var(--pm-accent); font-weight: 600; }
 .pm-page .pm-tool-row [data-local="true"]:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--pm-accent); }
 .pm-paper-tools .pm-row { margin-top: 6px; user-select: text; }
-@container pm-tools (max-width: 304px) {
-  .pm-tool-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-inline: 0; gap: 3px 6px; }
+.pm-tool-panel { margin-block: 8px 4px; border-radius: 10px; padding: 10px 12px; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; background: var(--pm-canvas); user-select: text; }
+.pm-assessment-head { display: flex; flex-wrap: wrap; align-items: center; gap: 3px 9px; margin-bottom: 4px; color: var(--pm-muted); }
+.pm-assessment-head strong { color: var(--pm-accent); }
+.pm-assessment-head button { margin-inline-start: auto; }
+.pm-assessment ul { margin: 4px 0 0; padding-inline-start: 17px; }
+.pm-assessment li::marker { color: var(--pm-accent); }
+@container pm-tools (max-width: 650px) {
+  .pm-reading, .pm-workflow { width: 100%; }
+  .pm-reading { gap: 5px; }
+  .pm-workflow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .pm-tool-row .pm-link-btn { padding-inline: 4px; }
+}
+@container pm-tools (max-width: 342px) {
+  .pm-reading { justify-content: space-between; gap: 1px; }
+  .pm-workflow .pm-link-btn { flex-direction: column; padding: 6px 1px; gap: 3px; }
+  .pm-reading .pm-link-btn { padding-inline: 2px; }
+}
+@container pm-tools (max-width: 220px) {
+  .pm-reading, .pm-workflow { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pm-reading .pm-link-btn:first-child { grid-column: 1 / -1; }
 }
 .pm-tool-row [data-action="run"] { color: var(--pm-accent); background: var(--pm-soft); }
-.pm-tool-status, .pm-plan { font-size: 12px; line-height: 1.6; color: var(--pm-muted); margin-block: 5px; overflow-wrap: anywhere; }
+.pm-tool-status { font-size: 12px; line-height: 1.6; color: var(--pm-muted); margin-block: 5px; overflow-wrap: anywhere; }
 .pm-tool-status a { margin-inline: 5px; color: var(--pm-accent); }
-.pm-plan { padding: 10px; border-radius: 9px; background: var(--pm-soft); color: var(--pm-ink); user-select: text; }
-.pm-plan pre { white-space: pre-wrap; max-height: 42vh; overflow: auto; font: inherit; }
+.pm-body[hidden] { display: none; }
+.pm-reader .pm-empty { margin: auto; }
+.pm-spin { width: 13px; height: 13px; border: 1.5px solid color-mix(in srgb, currentColor 24%, transparent); border-top-color: currentColor; border-radius: 50%; animation: pm-spin .7s linear infinite; }
+@keyframes pm-spin { to { transform: rotate(360deg); } }
+.pm-reader { display: flex; flex-direction: column; min-height: 0; flex: 1; background: var(--pm-surface); color: var(--pm-ink); }
+.pm-reader-top, .pm-reader-file, .pm-reader-foot, .pm-revise-head, .pm-revise-actions {
+  display: flex; flex: none; align-items: center; gap: 9px; min-width: 0;
+}
+.pm-reader-top { padding: 12px 18px 6px 9px; justify-content: space-between; }
+.pm-reader-top > button { color: var(--pm-accent); font-weight: 600; }
+.pm-reader-modes { display: flex; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
+.pm-reader-modes button { min-width: 72px; }
+.pm-reader-modes button[aria-pressed=true] { background: var(--pm-surface); color: var(--pm-accent); font-weight: 600; box-shadow: 0 1px 4px rgb(34 23 76 / 13%); }
+.pm-reader-file { padding: 0 16px 9px 20px; color: var(--pm-muted); font-size: 12px; border-bottom: 1px solid var(--pm-line); }
+.pm-doc-icon svg, .pm-revise-head > svg, .pm-reader .pm-empty > svg { flex: none; width: 17px; height: 17px; }
+.pm-doc-icon { display: grid; place-items: center; color: var(--pm-accent); }
+.pm-file-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm-unsaved { flex: none; color: var(--pm-accent); font-weight: 600; }
+.pm-unsaved::before { display: inline-block; content: ""; width: 6px; height: 6px; margin: 0 5px 2px 0; border-radius: 50%; background: currentColor; }
+.pm-reader-preview, .pm-plan-editor {
+  width: 100%; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: clamp(18px, 4cqi, 36px) clamp(16px, 4.8cqi, 52px) 48px; outline-offset: -3px;
+}
+.pm-reader-preview > div { max-width: 820px; margin: 0 auto; font-size: 15px; line-height: 1.85; }
+.pm-reader-preview :is(h1,h2,h3,h4) { line-height: 1.45; letter-spacing: -.01em; text-wrap: pretty; }
+.pm-reader-preview h1 { font-size: clamp(20px, 3.4cqi, 26px); font-weight: 670; }
+.pm-reader-preview h2 { font-size: 19px; font-weight: 650; }
+.pm-reader-preview h3 { font-size: 16px; }
+.pm-reader-preview > div > :first-child { margin-top: 0; }
+.pm-reader-preview blockquote, .pm-quote { padding: 10px 16px; margin-inline: 0; color: var(--pm-muted); background: color-mix(in srgb, var(--pm-soft) 65%, var(--pm-surface)); border-left: 3px solid var(--pm-edge); border-radius: 0 10px 10px 0; }
+.pm-reader-preview blockquote p { margin-block: 4px; }
+.pm-page .pm-plan-editor { resize: none; outline-offset: -3px; font: 14px/1.8 ui-monospace, Consolas, monospace; tab-size: 2; border-radius: 0; }
+.pm-reader-foot, .pm-revise { border-top: 1px solid var(--pm-line); background: var(--pm-surface); box-shadow: 0 -4px 18px rgb(30 22 76 / 3%); }
+.pm-reader-foot { justify-content: flex-end; flex-wrap: wrap; padding: 12px 18px; }
+.pm-reader-foot .pm-hint { margin-right: auto; }
+.pm-reader-foot .pm-hint { flex: 1; min-width: 130px; }
+.pm-reader-foot .pm-btn { min-height: 35px; }
+.pm-reader-foot .pm-hint:empty { display: none; }
+.pm-reader > .pm-notice { flex: none; margin: 6px 14px; max-height: 18%; overflow: auto; }
+.pm-revise { flex: none; display: flex; flex-direction: column; gap: 11px; max-height: 72%; overflow: auto; padding: 13px 18px 16px; }
+.pm-revise-head > svg { color: var(--pm-accent); }
+.pm-revise-head strong { white-space: nowrap; }
+.pm-revise-head .pm-select { min-height: 30px; max-width: 55%; padding-block: 4px; text-overflow: ellipsis; }
+.pm-revise-head .pm-icon-btn, .pm-revise-actions .pm-btn-primary { margin-left: auto; }
+.pm-revise .pm-quote { flex: none; margin: 0; max-height: 72px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-instructions, .pm-message { flex: none; padding: 11px 13px; border-radius: 11px; background: var(--dsw-alias-bg-layer-1); color: var(--pm-ink); font: inherit; line-height: 1.7; }
+.pm-instructions { resize: vertical; min-height: 76px; border: 1px solid var(--dsw-alias-border-l3); }
+.pm-message { margin: 0; max-height: 32vh; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; user-select: text; }
+.pm-revise-actions { flex-wrap: wrap; gap: 6px; }
+.pm-revise-actions .pm-suggest { background: var(--pm-soft); color: var(--pm-accent); border-radius: 14px; }
+.pm-revise-actions .pm-suggest svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pm-revise { animation: pm-reveal .18s ease-out; }
+  @keyframes pm-reveal { from { opacity: 0; transform: translateY(6px); } }
+}
+@container pm-panel (max-width: 480px) {
+  .pm-reader-top { padding: 9px 10px 4px 2px; gap: 2px; }
+  .pm-reader-modes button { min-width: 0; }
+  .pm-reader-file, .pm-reader-foot, .pm-revise { padding-inline: 12px; }
+  .pm-reader-foot .pm-hint { flex-basis: 100%; }
+  .pm-reader-foot .pm-selection-hint { display: none; }
+  .pm-revise-head { gap: 5px; }
+  .pm-reader-preview > div { font-size: 14px; }
+}
+
 .pm-grid .pm-card, .pm-list-card { scroll-margin-top: 68px; }
 .pm-list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .pm-list-title { -webkit-line-clamp: 2; }
@@ -467,6 +669,7 @@ window.__ModuleLoader__.load({
   .pm-list-title, .pm-list-card:has(.pm-list-side) .pm-card-meta { grid-column: 1 / -1; }
   .pm-list-side { max-width: 100%; }
   .pm-card-foot-actions { grid-column: 2; }
+  .pm-list-card:not(:has(.pm-list-side, .pm-card-meta)) .pm-card-foot-actions { grid-column: 1 / -1; }
 }
 @container pm-panel (max-width: 510px) {
   .pm-grid .pm-card, .pm-list-card { scroll-margin-top: 113px; }
@@ -497,6 +700,7 @@ window.__ModuleLoader__.load({
 .pm-detail-chips { flex-wrap: wrap; }
 .pm-detail-section { display: flex; flex-direction: column; gap: 5px; padding-top: 12px; border-top: 1px solid var(--pm-line); }
 .pm-section-label { font-size: 13px; font-weight: 600; color: var(--pm-accent); }
+.pm-abstract[data-paper-abstract]:focus { outline: 2px solid var(--pm-edge); outline-offset: 4px; border-radius: 5px; }
 .pm-abstract { font-size: 13px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
 .pm-row { display: flex; gap: 8px; padding: 3px 0; font-size: 12px; }
 .pm-row-label { flex: 0 0 82px; color: var(--pm-muted); }
@@ -655,7 +859,17 @@ window.__ModuleLoader__.load({
     /** The source and view glyphs share a 20px canvas. */
     function PaperIcon({ name }) {
       const paths = {
+        source: 'm6 6-4 4 4 4m8-8 4 4-4 4M12 3 8 17',
+        preview: 'M10 5Q6 2 1 4v12q5-2 9 1 4-3 9-1V4q-5-2-9 1v12',
+        save: 'M4 2h10l4 4v12H2V2zM6 2v6h8V2M6 18v-6h8v6',
+        close: 'M5 5l10 10M15 5 5 15',
+        send: 'M18 2 2 8l7 3 3 7 6-16ZM9 11 18 2',
+        spark: 'M8 2l2 5 5 2-5 2-2 5-2-5-5-2 5-2zM16 12v6m-3-3h6',
+        reload: 'M17 8a7 7 0 1 0 0 5M17 3v5h-5',
         download: 'M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4',
+        clock: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0ZM10 5v5l3 2',
+        check: 'M17 10a7 7 0 1 1-3-5.75M7 9l3 3 8-9',
+        draft: 'M10 3H3v14h14v-7M7 13l1-4 7-7 3 3-7 7z',
         chat: 'M2 3h16v11H9l-4 4v-4H2z',
         search: 'M15 9a6 6 0 1 1-12 0 6 6 0 1 1 12 0Zm-2 4 4.5 4.5',
         grid: 'M3 3h5.5v5.5H3zM11.5 3H17v5.5h-5.5zM3 11.5h5.5V17H3zM11.5 11.5H17V17h-5.5z',
@@ -896,6 +1110,7 @@ window.__ModuleLoader__.load({
         codeLink: initial?.codeLink ?? '',
         direction: initial?.direction ?? '',
         taxonomyRef: initial?.taxonomyRef ?? '',
+        archiveStatus: initial?.archiveStatus ?? 'none',
         abstract: initial?.abstract ?? '',
         keywords: Array.isArray(initial?.keywords) ? initial.keywords.join(', ') : '',
         authors: Array.isArray(initial?.authors) ? initial.authors.join(', ') : '',
@@ -916,6 +1131,7 @@ window.__ModuleLoader__.load({
           codeLink: draft.codeLink.trim(),
           direction: draft.direction.trim(),
           taxonomyRef: draft.taxonomyRef,
+          archiveStatus: draft.archiveStatus,
           abstract: draft.abstract.trim(),
           keywords: splitList(draft.keywords),
           authors: splitList(draft.authors),
@@ -950,6 +1166,10 @@ window.__ModuleLoader__.load({
           rows: presets, value: draft.taxonomyRef, onChange: taxonomyRef => setDraft(previous => ({ ...previous, taxonomyRef })),
         }),
         h('div', { className: 'pm-form-row' },
+          h('label', { className: 'pm-label', htmlFor: 'pm-archive-status' }, t('archive.status')),
+          h('select', { id: 'pm-archive-status', value: draft.archiveStatus, onChange: set('archiveStatus') },
+            ['none', 'pending', 'archived'].map(value => h('option', { key: value, value }, t('archive.' + value))))),
+        h('div', { className: 'pm-form-row' },
           h('label', { className: 'pm-label' }, t('form.authors')),
           h('input', { type: 'text', value: draft.authors, placeholder: t('form.authorsHint'), onChange: set('authors') })),
         h('div', { className: 'pm-form-row' },
@@ -973,13 +1193,222 @@ window.__ModuleLoader__.load({
           h('button', { type: 'button', className: 'pm-btn', disabled: pending, onClick: onCancel }, t('action.back'))))
     }
 
+    /** Review a single file in the workspace and session that opened it. */
+    function PlanReader({ t, plan, sessions, origin, planGuard, onBack }) {
+      const [file, setFile] = React.useState(plan.initial)
+      const [content, setContent] = React.useState(plan.initial.content)
+      const [source, setSource] = React.useState(false)
+      const [busy, setBusy] = React.useState('')
+      const [notice, setNotice] = React.useState(plan.hint ? { text: plan.hint } : null)
+      const [draft, setDraft] = React.useState(null)
+      const preview = React.useRef(null)
+      const editor = React.useRef(null)
+      const selection = React.useRef('')
+      const dirty = content !== file.content
+      // Avoid re-rendering hidden math and code blocks on every keystroke.
+      const markdown = source ? file.content : content
+      const copy = key => t('reader.' + key)
+      const leave = () => !busy && ((!dirty && !draft?.text.trim()) || window.confirm(copy('Discard')))
+      React.useEffect(() => {
+        planGuard.current = leave
+        return () => { planGuard.current = null }
+      })
+
+      const checkSession = () => {
+        const { current, byId } = sessions.list.getSnapshot()
+        if (current !== plan.sessionId || byId[current]?.cwd !== plan.cwd) throw new Error(copy('Switched'))
+      }
+      const run = async (name, action) => {
+        if (busy) return
+        setBusy(name)
+        setNotice(null)
+        try {
+          checkSession()
+          await action()
+        } catch (error) {
+          const text = error.status === 409 ? copy('Conflict') : error.status === 413 ? copy('Size')
+            : error.status ? t('plan.error') : String(error?.message ?? error)
+          setNotice({ error: true, text })
+        } finally {
+          setBusy('')
+        }
+      }
+      const update = (next, text) => {
+        plan.onPlan(next)
+        setFile(next)
+        setContent(next.content)
+        setDraft(null)
+        selection.current = ''
+        setNotice({ text })
+      }
+      const approve = () => run('approve', async () => {
+        const latest = await plan.request('approve', { cwd: plan.cwd, revision: file.revision })
+        update(latest, t('plan.approved'))
+      })
+      const save = () => run('save', async () => {
+        if (!content.trim()) throw new Error(copy('Size'))
+        const latest = await plan.request('savePlan', { cwd: plan.cwd, revision: file.revision, content })
+        update(latest, copy('Saved'))
+      })
+      const reload = () => {
+        if (!leave()) return
+        void run('reload', async () => {
+          const latest = await plan.request('plan', { cwd: plan.cwd })
+          checkSession()
+          update(latest, copy('Reloaded'))
+        })
+      }
+      const capture = () => {
+        const range = window.getSelection()
+        selection.current = range && preview.current.contains(range.anchorNode)
+          && preview.current.contains(range.focusNode) ? range.toString().trim() : ''
+      }
+      const revise = () => {
+        const input = editor.current
+        const quote = source ? input.value.slice(input.selectionStart, input.selectionEnd).trim() : selection.current
+        const headings = Array.from(preview.current.querySelectorAll('h1,h2,h3,h4,h5,h6'), node => node.textContent.trim()).filter(Boolean)
+        const scopes = [{ label: copy('Whole'), value: copy('Whole') }]
+        const excerpt = quote.length <= 4000 ? quote : ''
+        if (excerpt) scopes.push({ label: copy('Selection'), value: copy('Selection') + '\n' + excerpt, excerpt })
+        const counts = new Map()
+        for (const title of headings) {
+          const n = (counts.get(title) ?? 0) + 1
+          counts.set(title, n)
+          const label = n === 1 ? title : title + ' (' + n + ')'
+          scopes.push({ label, value: fill(copy('Section'), { title: label }) })
+        }
+        setNotice(quote.length > 4000 ? { error: true, text: copy('Long') } : null)
+        setDraft({ scopes, index: excerpt ? 1 : 0, text: '', message: '' })
+      }
+      const review = () => {
+        const message = [
+          copy('EditLead'),
+          copy('Paper') + '：' + plan.doc.title,
+          'paper_library get · id=' + plan.doc.id,
+          copy('File') + '：' + file.file,
+          copy('Scope') + '：' + draft.scopes[draft.index].value,
+          copy('Request') + '：\n' + draft.text.trim(),
+        ].join('\n')
+        setDraft({ ...draft, message })
+      }
+      const send = () => run('send', async () => {
+        const latest = await plan.request('plan', { cwd: plan.cwd })
+        checkSession()
+        if (latest.revision !== file.revision) throw new Error(copy('Conflict'))
+        const conversation = sessions.scope(plan.sessionId)?.get('conversation')
+        if (!conversation) throw new Error(t('plan.workspace'))
+        await conversation.send(draft.message)
+        setDraft(null)
+        setNotice({ text: copy('EditSent') + ' · ' + copy('RefreshHint') })
+      })
+      const button = (label, onClick, icon, options = {}) => h('button', {
+        type: 'button', className: 'pm-btn', onClick, disabled: !!busy, ...options,
+      }, icon, label)
+      const mode = (isSource, key) => button(copy(key), () => {
+        selection.current = ''
+        setSource(isSource)
+      }, h(PaperIcon, { name: key.toLowerCase() }), { className: 'pm-link-btn', 'aria-pressed': source === isSource })
+      const spin = h('span', { className: 'pm-spin', 'aria-hidden': true })
+      return h('section', { className: 'pm-reader', 'aria-label': copy('Title') },
+        h('div', { className: 'pm-reader-top' },
+          button(fill(copy('Back'), { origin }), () => { if (leave()) onBack() }, h(IconBack), { className: 'pm-link-btn' }),
+          h('div', { className: 'pm-reader-modes', role: 'group', 'aria-label': copy('Title') },
+            mode(true, 'Source'), mode(false, 'Preview'))),
+        h('div', { className: 'pm-reader-file' },
+          h('span', { className: 'pm-doc-icon' }, h(PaperIcon, { name: 'manual' })),
+          h('span', { className: 'pm-file-text', title: file.file }, file.file),
+          dirty ? h('span', { className: 'pm-unsaved' }, copy('Dirty')) : null,
+          button(null, reload, busy === 'reload' ? spin : h(PaperIcon, { name: 'reload' }), {
+            className: 'pm-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
+          })),
+        !file.revision ? h('div', { className: 'pm-empty' }, h(PaperIcon, { name: 'manual' }), t('plan.missing')) : h(React.Fragment, null,
+          h('article', { className: 'pm-reader-preview', ref: preview, hidden: source, tabIndex: 0,
+            onMouseUp: capture, onKeyUp: capture, 'aria-label': copy('Preview') },
+          markdown.trim() ? h(MarkdownText, { text: markdown }) : h('div', { className: 'pm-empty' }, copy('Empty'))),
+          h('textarea', {
+            className: 'pm-input pm-plan-editor', hidden: !source, ref: editor, value: content,
+            'aria-label': copy('Title'), readOnly: !!busy || !!draft, spellCheck: false,
+            onChange: event => { setContent(event.target.value); setNotice(null) },
+          })),
+        notice && h('div', { className: 'pm-notice' + (notice.error ? ' pm-notice-error' : ''),
+          role: notice.error ? 'alert' : 'status' }, notice.text),
+        !file.revision ? null : draft
+          ? h(RevisionPanel, { copy, draft, setDraft, busy, review, send, button, spin })
+          : h('div', { className: 'pm-reader-foot' },
+            !dirty && !file.approved && button(t('plan.approve'), approve, busy === 'approve' ? spin : null),
+            h('span', { className: dirty ? 'pm-hint' : 'pm-hint pm-selection-hint' }, copy(dirty ? 'SaveFirst' : 'Tip')),
+            (dirty || source) && button(copy('Save'), save, busy === 'save' ? spin : h(PaperIcon, { name: 'save' }),
+              { disabled: !dirty || !!busy, className: dirty ? 'pm-btn pm-btn-primary' : 'pm-btn' }),
+            button(copy('EditButton'), revise, h(PaperIcon, { name: 'chat' }), {
+              className: dirty ? 'pm-btn' : 'pm-btn pm-btn-primary', disabled: dirty || !!busy,
+              title: dirty ? copy('SaveFirst') : copy('EditButton'),
+            })))
+    }
+
+    /** The second step displays exactly the string that will be sent. */
+    function RevisionPanel({ copy, draft, setDraft, busy, review, send, button, spin }) {
+      const patch = fields => setDraft({ ...draft, ...fields })
+      const close = () => {
+        if (!draft.text.trim() || window.confirm(copy('CloseDraft'))) setDraft(null)
+      }
+      return h('div', { className: 'pm-revise', role: 'region', 'aria-label': copy('Revision') },
+        h('div', { className: 'pm-revise-head' },
+          h(PaperIcon, { name: 'spark' }), h('strong', null, copy(draft.message ? 'Review' : 'Revision')),
+          !draft.message && h('select', { className: 'pm-select', 'aria-label': copy('Scope'), disabled: !!busy,
+            value: draft.index, onChange: event => patch({ index: Number(event.target.value) }) },
+          draft.scopes.map(({ label }, i) => h('option', { key: i, value: i }, label))),
+          button(null, close, h(PaperIcon, { name: 'close' }), {
+            className: 'pm-icon-btn', 'aria-label': copy('Close'), title: copy('Close'),
+          })),
+        draft.message
+          ? h('pre', { className: 'pm-message', tabIndex: 0 }, draft.message)
+          : h(React.Fragment, null,
+            draft.scopes[draft.index].excerpt && h('blockquote', { className: 'pm-quote' }, draft.scopes[draft.index].excerpt),
+            h('textarea', { autoFocus: true, className: 'pm-instructions', rows: 3, value: draft.text,
+              disabled: !!busy, placeholder: copy('Placeholder'), 'aria-label': copy('Request'),
+              onChange: event => patch({ text: event.target.value }) })),
+        h('div', { className: 'pm-revise-actions' },
+          draft.message
+            ? button(copy('Edit'), () => patch({ message: '' }), h(IconBack), { className: 'pm-link-btn' })
+            : ['Steps', 'Data', 'Criteria'].map(key => button(copy(key), () => {
+              const hint = copy(key + 'Text')
+              if (!draft.text.includes(hint)) patch({ text: [draft.text.trimEnd(), hint].filter(Boolean).join('\n') })
+            }, h(IconAdd), { key, className: 'pm-link-btn pm-suggest' })),
+          button(copy(draft.message ? 'Send' : 'Review'), draft.message ? send : review,
+            busy ? spin : h(PaperIcon, { name: draft.message ? 'send' : 'preview' }), {
+              className: 'pm-btn pm-btn-primary', disabled: !!busy || !draft.text.trim(),
+            })))
+    }
+
+    /** Archive analysis is advisory. Only a separate approval can enable execution. */
+    function AnalysisResult({ copy, result, onRetry, busy, titleOnly }) {
+      const { verdict, route, note } = result
+      const label = verdict.worthArchiving ? 'worth' : verdict.confidence >= 0.3 ? 'maybe' : 'pass'
+      return h('div', { className: 'pm-assessment' },
+        h('div', { className: 'pm-assessment-head' },
+          h('strong', null, copy(label)),
+          h('span', null, copy('confidence') + ' ' + verdict.confidence.toFixed(2)),
+          h('span', null, verdict.method === 'model' && route ? route.model : copy('keywords')),
+          h('button', { type: 'button', className: 'pm-link-btn', disabled: !!busy, onClick: onRetry },
+            h(PaperIcon, { name: 'reload' }), copy('again'))),
+        titleOnly && h('div', null, copy('titleOnly')),
+        verdict.primary && h('div', null, copy('target') + ' · ' + verdict.primary),
+        verdict.reasons.length > 0 && h('ul', null, verdict.reasons.map((reason, i) => h('li', { key: i }, reason))),
+        note && h('div', null, note))
+    }
+
     /** Shared actions for grid, list, tree and detail. Resolve the session on each click. */
-    function PaperActions({ t, doc, sessions, detailRefresh }) {
+    function PaperActions({ t, doc, sessions, detailRefresh, openReader }) {
       const [plan, setPlan] = React.useState(null)
       const [busy, setBusy] = React.useState('')
       const [message, setMessage] = React.useState('')
       const [links, setLinks] = React.useState([])
       const [local, setLocal] = React.useState(doc.pdfPath)
+      const [panel, setPanel] = React.useState('')
+      const [analysis, setAnalysis] = React.useState(null)
+      const copy = name => t('paperTool.' + name)
+      const citation = JSON.stringify([doc.title, doc.authors, doc.abstract])
+      const currentAnalysis = analysis?.citation === citation ? analysis.result : null
       const request = React.useCallback((action, extra = {}) => requestJson(routeUrl('actions'), {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ action, id: doc.id, ...extra }),
@@ -999,12 +1428,27 @@ window.__ModuleLoader__.load({
         return () => { active = false }
       }, [request, doc.pdfPath, detailRefresh])
 
-      const act = async (action) => {
+      const act = async (action, retry = false) => {
         if (busy) return
+        if (action === 'abstract' || action === 'analyse') {
+          setMessage('')
+          setLinks([])
+          if (!retry && panel === action) return setPanel('')
+          setPanel(action)
+          if (action === 'abstract' || (currentAnalysis && !retry)) return
+        }
         setBusy(action)
         setMessage('')
         setLinks([])
         try {
+          if (action === 'analyse') {
+            const result = await requestJson('paper-watch/archive/analyse', {
+              method: 'POST', headers: { 'content-type': 'application/json' },
+              body: JSON.stringify({ libraryId: doc.id }),
+            })
+            setAnalysis({ citation, result })
+            return
+          }
           if (action === 'pdf') {
             const source = await request('pdf')
             setLocal(source.local)
@@ -1026,24 +1470,36 @@ window.__ModuleLoader__.load({
           const snapshot = sessions?.list.getSnapshot()
           const current = snapshot?.current
           const cwd = snapshot?.byId?.[current]?.cwd
+          if (action === 'send') {
+            const conversation = current && sessions.scope(current)?.get('conversation')
+            if (!conversation) return setMessage(t('plan.workspace'))
+            const lines = [
+              copy('sendLead'), doc.title, doc.authors.join(', '), doc.publicationDate, doc.abstract,
+              t('plan.local'), 'paper_library get · id=' + doc.id, doc.pdfUrl, doc.link, doc.codeLink,
+            ]
+            await conversation.send([...new Set(lines.filter(Boolean))].join('\n'))
+            return setMessage(t('plan.sent'))
+          }
           if (!cwd) return setMessage(t('plan.workspace'))
           const execute = action === 'run'
           const source = execute || action === 'make' ? await request('source') : null
-          const approving = action === 'approve' && !!plan?.revision
+          const approving = action === 'approve' && !!plan?.revision && plan.sessionId === current && plan.cwd === cwd
           const latest = await request(approving ? 'approve' : 'plan', { cwd, revision: plan?.revision })
-          if (action === 'view' || action === 'approve') {
-            setPlan(latest)
-            if (!latest.revision) setMessage(t('plan.missing'))
-            else if (latest.approved) setMessage(t('plan.approved'))
-            else if (action === 'approve') setMessage(t('plan.review'))
-            return
-          }
-          if (execute && (!latest.approved || latest.revision !== plan?.revision)) {
-            setPlan(latest)
-            return setMessage(t('plan.changed'))
-          }
           const active = sessions.list.getSnapshot()
           if (active.current !== current || active.byId?.[current]?.cwd !== cwd) return setMessage(t('plan.changed'))
+          const onPlan = ({ revision, approved }) => setPlan({ revision, approved, sessionId: current, cwd })
+          if (action === 'view' || action === 'approve') {
+            onPlan(latest)
+            if (approving) return setMessage(t('plan.approved'))
+            const hint = latest.approved ? t('plan.approved')
+              : action === 'approve' && latest.revision ? t('plan.review') : ''
+            openReader({ doc, initial: latest, request, cwd, sessionId: current, onPlan, hint })
+            return
+          }
+          if (execute && (!latest.approved || latest.revision !== plan?.revision || plan.sessionId !== current)) {
+            setPlan(null)
+            return setMessage(t('plan.changed'))
+          }
           const conversation = sessions.scope(current)?.get('conversation')
           if (!conversation) return setMessage(t('plan.workspace'))
           const lines = [
@@ -1056,32 +1512,58 @@ window.__ModuleLoader__.load({
           if (!execute) setPlan(null)
           setMessage(t('plan.sent'))
         } catch (error) {
+          if (action === 'analyse') {
+            if (!currentAnalysis) setPanel('')
+            return setMessage(copy('failed'))
+          }
           if (error.status === 409) setPlan(null)
           setMessage(t(error.status === 409 ? 'plan.changed' : 'plan.error'))
         } finally {
           setBusy('')
         }
       }
-      const button = (action, icon) => h('button', {
+      const button = (action, icon, label = t('plan.' + action)) => h('button', {
+        'aria-expanded': action === 'analyse' || (action === 'abstract' && !(detailRefresh && doc.abstract)) ? panel === action : undefined,
         type: 'button', className: 'pm-link-btn', disabled: !!busy,
-        onClick: () => act(action), 'data-action': action,
-      }, icon && h(PaperIcon, { name: icon }), t('plan.' + action))
+        onClick: event => {
+          if (action === 'abstract' && detailRefresh && doc.abstract) {
+            const section = event.currentTarget.closest('.pm-detail').querySelector('[data-paper-abstract]')
+            section.focus()
+            section.scrollIntoView({ block: 'nearest' })
+            return
+          }
+          return act(action)
+        }, 'data-action': action,
+      }, icon && h(PaperIcon, { name: icon }), label)
       return h('div', { className: 'pm-paper-tools', onClick: event => event.stopPropagation() },
         h('div', { className: 'pm-tool-row' },
-          h('button', {
-            type: 'button', className: 'pm-link-btn', disabled: !!busy,
-            'data-action': 'pdf', 'data-local': String(!!local), title: local || t('pdf.download'),
-            onClick: () => act('pdf'),
-          }, local ? h(IconPdfFile) : h(PaperIcon, { name: 'download' }), t(local ? 'pdf.local' : 'pdf.download')),
-          button('make', 'chat'), button('view'), plan?.approved ? button('run') : button('approve')),
+          h('div', { className: 'pm-reading' },
+            h('button', {
+              type: 'button', className: 'pm-link-btn', disabled: !!busy,
+              'data-action': 'pdf', 'data-local': String(!!local), title: local || t('pdf.download'),
+              onClick: () => act('pdf'),
+            }, local ? h(IconPdfFile) : h(PaperIcon, { name: 'download' }), t(local ? 'pdf.local' : 'pdf.download')),
+            button('abstract', 'list', copy('abstract')),
+            button('send', 'chat', copy('send'))),
+          h('div', { className: 'pm-workflow' },
+            button('analyse', 'spark', copy('analyse')), button('make', 'draft'), button('view', 'preview'),
+            plan?.approved ? button('run', 'send') : button('approve', 'check'))),
+        panel === 'abstract' && h('div', { className: 'pm-tool-panel pm-abstract' }, doc.abstract || copy('noAbstract')),
+        panel === 'analyse' && currentAnalysis && h('div', { className: 'pm-tool-panel' },
+          h(AnalysisResult, { result: currentAnalysis, copy, busy, onRetry: () => act('analyse', true), titleOnly: !doc.abstract })),
         detailRefresh && local ? h(DetailRow, { label: t('pdf.path') }, local) : null,
         busy || message || links.length ? h('div', { className: 'pm-tool-status', role: 'status' },
-          busy ? t(busy === 'pdf' && !local ? 'pdf.downloading' : 'plan.loading') : message,
+          busy === 'analyse' ? copy('analysing') : busy ? t(busy === 'pdf' && !local ? 'pdf.downloading' : 'plan.loading') : message,
           links.map(href => h('a', { key: href, href, target: '_blank', rel: 'noopener noreferrer' },
-            href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null,
-        plan?.content ? h('div', { className: 'pm-plan' },
-          h('strong', null, plan.file), h('pre', null, plan.content),
-          h('button', { type: 'button', className: 'pm-link-btn', onClick: () => { setPlan(null); setMessage('') } }, t('plan.close'))) : null)
+            href === doc.link ? t('plan.fallback') : t('detail.openPdf')))) : null)
+    }
+
+    /** A reviewed plan is not proof that archival finished. Use the stored status only. */
+    function ArchiveBadge({ t, status }) {
+      const state = status === 'archived' || status === 'pending' ? status : 'none'
+      return h('span', { className: 'pm-archive', 'data-state': state, title: t('archive.status') },
+        h(PaperIcon, { name: state === 'archived' ? 'check' : state === 'pending' ? 'clock' : 'pending' }),
+        t('archive.' + state))
     }
 
     /**
@@ -1096,11 +1578,12 @@ window.__ModuleLoader__.load({
       const authors = doc.authors.join('、')
       const date = doc.publicationDate || formatDate(doc.createdAt)
       const dateLabel = t(doc.publicationDate ? 'paper.publicationDate' : 'paper.createdAt')
-      const source = t(`source.${doc.source}`)
+      // The queue is an import source, not a second archive status.
+      const source = doc.source === 'pending' ? '' : t(`source.${doc.source}`)
       const meta = compact ? [authors, source, doc.publicationDate].filter(Boolean).join(' · ') : authors
-      const archiveLabel = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
       const stop = (fn) => (event) => { event.stopPropagation(); fn() }
       const actions = h('div', { className: 'pm-card-foot-actions' },
+        (compact || !source) && h(ArchiveBadge, { t, status: doc.archiveStatus }),
         h('button', { type: 'button', className: 'pm-icon-btn', title: t('action.edit'), 'aria-label': t('action.edit'), onClick: stop(onEdit) }, h(IconEdit)),
         h('button', { type: 'button', className: 'pm-icon-btn', title: t('action.delete'), 'aria-label': t('action.delete'), onClick: stop(onDelete) }, h(IconTrash)))
       const title = h('button', {
@@ -1115,13 +1598,13 @@ window.__ModuleLoader__.load({
           actions, tools)
       }
       return h('div', { className: 'pm-card', onClick: onOpen },
-        h('div', { className: 'pm-card-top' },
+        source && h('div', { className: 'pm-card-top' },
           h('span', { className: 'pm-source', 'data-source': doc.source }, h(PaperIcon, { name: doc.source }), source),
-          date ? h('span', { className: 'pm-card-date', title: `${dateLabel} · ${date}` }, doc.publicationDate ? date : `${dateLabel} ${date}`) : null),
+          h(ArchiveBadge, { t, status: doc.archiveStatus })),
         title, byline,
         chips.length > 0 ? h('div', { className: 'pm-card-chips' }, chips) : null,
         h('div', { className: 'pm-card-foot' },
-          h('span', { className: 'pm-archive', 'data-state': doc.archiveStatus }, archiveLabel),
+          date ? h('span', { className: 'pm-card-date', title: `${dateLabel} · ${date}` }, doc.publicationDate ? date : `${dateLabel} ${date}`) : null,
           actions), tools)
     }
 
@@ -1224,11 +1707,10 @@ window.__ModuleLoader__.load({
       const linkOf = (value) => /^https?:\/\//.test(value)
         ? h('a', { href: value, target: '_blank', rel: 'noreferrer' }, value)
         : value
-      const archiveLabel = t(`archive.${doc.archiveStatus === 'pending' || doc.archiveStatus === 'archived' ? doc.archiveStatus : 'none'}`)
       const chips = [
         ...(doc.direction !== '' ? [h('span', { key: 'dir', className: 'pm-chip pm-chip-track' }, doc.direction)] : []),
         ...(doc.taxonomyRef !== '' ? [h('span', { key: 'tax', className: 'pm-chip', title: doc.taxonomyRef }, doc.taxonomyRef)] : []),
-        h('span', { key: 'arch', className: 'pm-chip pm-chip-muted' }, archiveLabel),
+        h(ArchiveBadge, { key: 'arch', t, status: doc.archiveStatus }),
       ]
       const infoRows = [
         { key: 'authors', label: t('paper.authors'), value: doc.authors.length > 0 ? doc.authors.join('、') : null },
@@ -1270,7 +1752,7 @@ window.__ModuleLoader__.load({
           doc.abstract !== ''
             ? h('div', { className: 'pm-detail-section' },
               h('div', { className: 'pm-section-label' }, t('detail.section.abstract')),
-              h('div', { className: 'pm-abstract' }, doc.abstract))
+              h('div', { className: 'pm-abstract', tabIndex: -1, 'data-paper-abstract': true }, doc.abstract))
             : null,
           doc.keywords.length > 0
             ? h('div', { className: 'pm-detail-section' },
@@ -1568,7 +2050,7 @@ window.__ModuleLoader__.load({
      * mutation handlers every view shares.
      */
     function Body({ t, sessions }) {
-      const toolsFor = (doc, detailRefresh) => h(PaperActions, { key: doc.id, t, doc, sessions, detailRefresh })
+      const planGuard = React.useRef(null)
       const panel = React.useRef(null)
       const origin = React.useRef({ name: 'library' })
       const alive = React.useRef(true)
@@ -1591,6 +2073,11 @@ window.__ModuleLoader__.load({
       const [formError, setFormError] = React.useState(null)
       const [treeEditor, setTreeEditor] = React.useState(null)
       const [sideCollapsed, setSideCollapsed] = React.useState(false)
+      // Keep the originating list or detail mounted so its scroll and tree state survive.
+      const [reader, setReader] = React.useState(null)
+      const toolsFor = (doc, detailRefresh) => h(PaperActions, {
+        key: doc.id, t, doc, sessions, detailRefresh, openReader: setReader,
+      })
 
       const query = React.useMemo(() => {
         const params = new URLSearchParams()
@@ -2089,18 +2576,31 @@ window.__ModuleLoader__.load({
             tabs.map((tab) => h('button', {
               key: tab.id, type: 'button', className: 'pm-tab', role: 'tab',
               'aria-selected': activeTab === tab.id,
-              onClick: () => { origin.current = { name: tab.id }; setNotice(null); setDupPrompt(null); setFormError(null); setView({ name: tab.id }) },
+              onClick: () => {
+                if (planGuard.current && !planGuard.current()) return
+                setReader(null)
+                if (reader && tab.id === activeTab) return
+                origin.current = { name: tab.id }
+                setNotice(null)
+                setDupPrompt(null)
+                setFormError(null)
+                setView({ name: tab.id })
+              },
             }, h(tab.icon), tab.label,
             tab.id === 'library' && summary.phase === 'ready'
               ? h('span', { className: 'pm-tab-count' }, summary.data.paperCount)
               : null))),
-          notice !== null && notice.tone !== 'moved' && view.name !== 'settings'
+          !reader && notice !== null && notice.tone !== 'moved' && view.name !== 'settings'
             ? h('div', {
               className: notice.tone === 'error' ? 'pm-notice pm-notice-error' : 'pm-notice pm-notice-note',
               role: notice.tone === 'error' ? 'alert' : 'status',
             }, notice.text)
             : null),
-        h('div', { className: 'pm-body', key: view.name },
+        reader && h(PlanReader, {
+          t, sessions, plan: reader, planGuard, onBack: () => setReader(null),
+          origin: view.name === 'detail' ? t('reader.Detail') : t('tab.' + activeTab),
+        }),
+        h('div', { className: 'pm-body', key: view.name, hidden: !!reader },
           view.name === 'library'
             ? h(LibraryView, {
               t, toolsFor, library, filters, setFilters, categoryNames: cardCategories,

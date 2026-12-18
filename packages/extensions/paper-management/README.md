@@ -50,10 +50,18 @@ In SSH sessions, `paper_library` returns transfer instructions for `get`. Use `e
 
 ## Where to use it
 
-Each card and detail page offers **View local PDF** or **Download PDF**, **Draft plan**, **View plan** and **Approve**. Returning from details restores the original tab, category, search, page and scroll positions. Drafting sends a task to the current conversation with the local PDF path when available. The plan lives under `ArchReproPlan/` in the current workspace. Papers added from the archive queue reuse its plan file. Read the plan before approving it. Library approval applies to the reviewed revision in this workspace. Click **Send for execution** separately to start the task.
+Each paper card shows its archive status. Set **Archive status** when adding or editing a paper. New papers saved from the pending archive start as **Pending**. Once the archive is complete, mark the paper **Archived**. Approval and sending an execution request leave the status unchanged.
+
+Use **Abstract** to read the summary and **Send to chat** to ask about the paper in the current conversation. **Assess** uses Paper Watch to evaluate the library title and abstract, including manual entries. It shows the recommendation, confidence, suggested category when available and reasons. This check does not queue or archive a paper.
+
+Choose **View plan** in the library, either category tree or a paper's details to preview Markdown across the panel. Switch to **Source** to edit, then **Preview** to check unsaved changes. Going back keeps your category, filters, page and scroll position.
+
+Save manual edits before asking the agent for changes. Optionally highlight a passage, then choose **Send to chat for edits**. Choose the whole plan, a section or the selection and enter instructions or use a suggestion. Choose **Preview message**, then **Send to current chat** to submit. After the agent finishes, choose **Reload file**.
+
+**Draft plan** sends a task and library reference to the current conversation. Plans live under `ArchReproPlan/` in the current workspace. Papers added from the archive queue reuse the same file. Review the saved revision before approving it. **Approve** applies only to that revision in this workspace. Click **Send for execution** separately to start the task.
 
 - **Papers** opens in the right sidebar. The plugin’s event stream refreshes the active tab when another client, including Paper watch or the `paper_library` tool, changes the library, categories, or settings.
-  - **Library** lets you search titles, abstracts, authors, and keywords, filter by source, and switch between a grid and a compact list with 30 papers per page. Each grid card shows the source, title, authors when available, and archive status. The grid switches to one column in a narrow sidebar.
+  - **Library** lets you search titles, abstracts, authors, and keywords, filter by source, and switch between a grid and a compact list with 30 papers per page. Each grid card shows the title, authors when available, and archive status. For papers imported from the archive queue, check the source in the paper details. The grid switches to one column in a narrow sidebar.
   - **My papers** and **UQMR papers** each pair a collapsible category tree with a searchable, paged list of papers in the selected subtree. The tree shows counts and lets you add, rename, or delete categories.
   - **Settings** shows the PDF root, its source, and the migration report. You can reset the root here.
 - **`paper_library` tool** — `list` (paged), `search` (every word must match), `get`, `add` (title required), `remove`, `note` (replace notes), and `taxonomy` (the five directions and 29 sub-categories). Adding an existing paper reports the stored copy instead of writing a duplicate; pass `force: true` to add it anyway.

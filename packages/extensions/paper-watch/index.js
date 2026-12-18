@@ -978,6 +978,14 @@ export function apply(ctx, config) {
   // listener as the Web GUI; the /api gateway keeps its own host fence, so
   // these JSON routes answer requests directly.
   ctx.inject(['webServer'], (scoped) => {
+    // Library cards can edit the same ArchReproPlan file as this queue.
+    scoped.on?.('paper-library/plan-saved', async fileName => {
+      const { entries } = await loadPending(file)
+      const entry = entries.find(item => item.planApprovedAt && planFileNameFor(item) === fileName)
+      if (!entry) return
+      await setPlanApproved(file, entry.key, false)
+      broadcast({ kind: 'pending' })
+    })
     const sendJson = (res, status, value) => {
       const body = JSON.stringify(value)
       res.writeHead(status, {
@@ -1292,14 +1300,19 @@ export function apply(ctx, config) {
         }
         const value = body.value !== null && typeof body.value === 'object' ? body.value : {}
         const key = typeof value.key === 'string' ? value.key.trim() : ''
-        if (key.length === 0) {
-          sendJson(res, 400, { error: 'key is required' })
-          return
-        }
-        const paper = await paperByKey(key)
-        if (paper === null) {
-          sendJson(res, 404, { error: 'paper-not-indexed' })
-          return
+        let paper
+        if (typeof value.libraryId === 'string' && value.libraryId) {
+          // Manual imports may never have appeared in the monitor. Only pass
+          // bibliographic fields to the same analyser used by the watch feed.
+          const library = lookup('paperLibrary')
+          if (!library?.getPaper) return sendJson(res, 503, { error: 'library-unavailable' })
+          const doc = library.getPaper(value.libraryId)
+          if (!doc) return sendJson(res, 404, { error: 'paper-not-found' })
+          paper = { key: doc.id, title: doc.title, authors: doc.authors.join(', '), abstract: doc.abstract }
+        } else {
+          if (!key) return sendJson(res, 400, { error: 'key is required' })
+          paper = await paperByKey(key)
+          if (!paper) return sendJson(res, 404, { error: 'paper-not-indexed' })
         }
         const analysis = await analyseForArchive(paper, { mode: value.mode === 'offline' ? 'offline' : undefined })
         sendJson(res, 200, {

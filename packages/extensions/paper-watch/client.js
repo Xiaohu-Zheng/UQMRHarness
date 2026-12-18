@@ -2076,6 +2076,7 @@ window.__ModuleLoader__.load({
                 // The archive verdict pre-fills the library columns: the
                 // taxonomy path is the B-track ref, the reasons become notes.
                 fields: {
+                  archiveStatus: 'pending',
                   taxonomyRef: typeof entry.category === 'string' ? entry.category : '',
                   notes: Array.isArray(entry.verdict?.reasons) ? entry.verdict.reasons.join(' ') : '',
                 },

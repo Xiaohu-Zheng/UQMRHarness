@@ -16,7 +16,7 @@ import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { downloadPdf, pdfCandidates, webUrl } from './pdf.js'
 import { exportPdfs } from './remote-pdf.js'
-import { readLibraryPlan } from './plan.js'
+import { PLAN_LIMIT, readLibraryPlan, saveLibraryPlan } from './plan.js'
 import { Service } from '@deepseek-ai/cordis'
 import s from '@deepseek-ai/schemastery'
 import { CATEGORIES, DIRECTIONS } from '@deepseek-ai/dsh-paper-taxonomy'
@@ -1475,7 +1475,7 @@ export class PaperLibraryService extends Service {
        * @param req - the request.
        * @returns `{ value }` or `{ error }`.
        */
-      const readJsonBody = (req) => new Promise((resolve) => {
+      const readJsonBody = (req, limit = 256 * 1024) => new Promise((resolve) => {
         const chunks = []
         let size = 0
         let settled = false
@@ -1486,7 +1486,7 @@ export class PaperLibraryService extends Service {
         }
         req.on('data', (chunk) => {
           size += chunk.length
-          if (size > 256 * 1024) {
+          if (size > limit) {
             finish({ error: 'request-body-too-large' })
             req.destroy()
             return
@@ -1567,7 +1567,8 @@ export class PaperLibraryService extends Service {
         kind: 'exact', path: '/paper-management/actions',
         handler: guarded(async (req, res) => {
           if (req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' })
-          const { value, error } = await readJsonBody(req)
+          // JSON escaping can expand one Markdown byte into six characters.
+          const { value, error } = await readJsonBody(req, 6 * PLAN_LIMIT + 8192)
           if (error || !value) return sendJson(res, 400, { error: error || 'invalid-json' })
           const { action, id, sourceRef, link, cwd, revision } = value
           const doc = action === 'source' && !id
@@ -1578,6 +1579,25 @@ export class PaperLibraryService extends Service {
           if (action === 'source' || action === 'pdf') {
             const result = action === 'pdf' ? await this.ensurePdf(doc) : { local: await this.localPdf(doc).catch(() => null) }
             return sendJson(res, 200, { ...result, id: doc.id, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
+          }
+          if (action === 'savePlan') {
+            let saved
+            try {
+              saved = await saveLibraryPlan(doc, cwd, revision, value.content)
+            } catch (error) {
+              if (error.message === 'plan-changed') return sendJson(res, 409, { error: error.message })
+              if (error.message === 'plan-too-large') return sendJson(res, 413, { error: error.message })
+              if (error.message === 'empty-plan') return sendJson(res, 400, { error: error.message })
+              return sendJson(res, 500, { error: 'plan-write-failed' })
+            }
+            if (saved.revision !== revision) {
+              const current = this.getPaper(doc.id)
+              if (current?.planApproval) {
+                await this.requirePapers().put(paperKey(doc.id), { ...current, planApproval: '' })
+              }
+              if (doc.planFile) await scoped.parallel('paper-library/plan-saved', doc.planFile)
+            }
+            return sendJson(res, 200, saved)
           }
           if (action !== 'plan' && action !== 'approve') return sendJson(res, 400, { error: 'unknown-action' })
           const plan = await readLibraryPlan(doc, cwd)

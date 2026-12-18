@@ -8,13 +8,13 @@ import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { launchWebScaffold, webSnapshotMode } from './scaffold.ts'
 import { connectFreshWorkspaceZh } from './support.ts'
 
-// Only the model responses are scripted. The Host reads and saves a real
-// workspace file and the second user message goes through the live composer.
-it.skipIf(webSnapshotMode() === 'record')('reviews the exact message before sending a plan revision', async ({ onTestFinished }) => {
+// Model responses are scripted. The Host reads and saves a real
+// workspace file and the user messages go through the live composer.
+it.skipIf(webSnapshotMode() === 'record')('reviews plan revisions and preserves paper context across Watch and the library', async ({ onTestFinished }) => {
   const root = await mkdtemp(join(tmpdir(), 'uqmr-plan-'))
   onTestFinished(async () => rm(root, { recursive: true, force: true }))
   const replayOverride = join(root, 'replay.json')
-  const replies = ['准备就绪', '收到修改要求'].map((text): ReplayEntry => ({
+  const replies = ['准备就绪', '收到修改要求', '收到论文', '收到文献修改'].map((text): ReplayEntry => ({
     kind: 'chunks',
     chunks: [
       { type: 'block-start', index: 0, blockType: 'text' },
@@ -53,7 +53,7 @@ it.skipIf(webSnapshotMode() === 'record')('reviews the exact message before send
   await mkdir(store, { recursive: true })
   await mkdir(folder, { recursive: true })
   await writeFile(join(store, 'pending-archive.json'), JSON.stringify({
-    entries: [{ key: 'pmlr', title: 'Study', category: 'uncertainty_analysis' }],
+    entries: [{ key: 'pmlr', title: 'Study', abstract: 'Quantifying model uncertainty.', category: 'uncertainty_analysis' }],
   }))
   const path = join(folder, 'pmlr - Study.md')
   const markdown = '# 复现归档方案\n\n## 实验设计\n\n|模型|误差|\n|---|---|\n|基线|0.1|\n'
@@ -114,4 +114,86 @@ it.skipIf(webSnapshotMode() === 'record')('reviews the exact message before send
   await expect.poll(() => editor.inputValue()).toBe('# 智能体已修改')
   await button('返回待归档').click()
   await button('查看方案').waitFor()
+
+  // Open the same file from the library and both category views.
+  await writeFile(path, markdown)
+  await button('审定通过').click()
+  await page.getByText('已审定', { exact: true }).waitFor()
+  await button('加入文献库').click()
+  await page.getByText(/已入库，|已加入文献库/).first().waitFor()
+  await page.getByText('论文管理', { exact: true }).first().click()
+  const viewPlan = page.locator('.pm-body [data-action="view"]')
+  const badge = page.locator('.pm-archive')
+  expect(await badge.innerText()).toBe('待归档')
+  expect(await page.locator('.pm-card').innerText()).not.toContain('归档队列')
+  await button('摘要').click()
+  expect(await page.locator('.pm-tool-panel').innerText()).toBe('Quantifying model uncertainty.')
+  await page.route('**/paper-watch/archive/analyse', route => route.continue({
+    postData: JSON.stringify({ ...route.request().postDataJSON(), mode: 'offline' }),
+  }))
+  await button('归档分析').click()
+  await page.locator('.pm-assessment').waitFor()
+  expect(await page.locator('.pm-assessment').innerText()).toContain('置信度')
+  await button('归档分析').click()
+  const discussed = app.whenTurnSettled()
+  await button('发送给对话').click()
+  await discussed
+  expect(messages.at(-1)).toContain('Quantifying model uncertainty.')
+  expect(messages.at(-1)).toContain('paper_library get · id=')
+  await viewPlan.click()
+  await reader.getByRole('table').waitFor()
+  await button('源码').click()
+  expect(await editor.inputValue()).toBe(markdown)
+  await editor.fill(markdown + '\n## 文献库修改')
+  await button('预览').click()
+  await reader.getByRole('heading', { name: '文献库修改' }).waitFor()
+  await button('保存方案').click()
+  await reader.getByRole('status').waitFor()
+  expect(await readFile(path, 'utf8')).toContain('文献库修改')
+  expect(JSON.parse(await readFile(join(store, 'pending-archive.json'), 'utf8'))).toMatchObject({
+    entries: [{ key: 'pmlr', planApprovedAt: null }],
+  })
+  await button('发给对话修改').click()
+  await reader.getByRole('combobox').selectOption({ label: '实验设计' })
+  await reader.getByRole('textbox', { name: '修改要求' }).fill('请补充实验环境。')
+  await button('预览消息').click()
+  const revision = await reader.locator('pre.pm-message').innerText()
+  expect(revision).toContain('章节「实验设计」')
+  expect(revision).toContain('请补充实验环境。')
+  expect(revision).toContain('ArchReproPlan/pmlr - Study.md')
+  const revised = app.whenTurnSettled()
+  await button('发送到当前对话').click()
+  await revised
+  expect(messages.at(-1)).toBe(revision)
+  await button('返回文献库').click()
+  await page.locator('.pm-card-title').click()
+  await viewPlan.click()
+  await reader.getByRole('table').waitFor()
+  await button('返回论文详情').click()
+  await button('返回').click()
+  await page.locator('.pm-card').getByRole('button', { name: '编辑', exact: true }).click()
+  const status = page.getByRole('combobox', { name: '归档状态' })
+  expect(await status.inputValue()).toBe('pending')
+  await status.selectOption({ label: '已归档' })
+  await button('保存').click()
+  await expect.poll(() => badge.innerText()).toBe('已归档')
+
+  for (const name of ['我的文献', 'UQMR文献']) {
+    const tab = page.getByRole('tab', { name, exact: true })
+    await tab.click()
+    const category = page.locator('.pm-tree-item').filter({ hasText: name === '我的文献' ? '未分类' : '不确定性分析' })
+    await category.click()
+    const search = page.locator('.pm-body').getByRole('searchbox')
+    await search.fill('Study')
+    await viewPlan.waitFor()
+    expect(await badge.innerText()).toBe('已归档')
+    expect(await page.locator('.pm-list-card').innerText()).not.toMatch(/待归档|归档队列/)
+    await viewPlan.click()
+    await reader.getByRole('heading', { name: '文献库修改' }).waitFor()
+    await button(`返回${name}`).click()
+    expect(await search.inputValue()).toBe('Study')
+    expect(await tab.getAttribute('aria-selected')).toBe('true')
+    expect(await category.getAttribute('aria-selected')).toBe('true')
+    await viewPlan.waitFor()
+  }
 })
