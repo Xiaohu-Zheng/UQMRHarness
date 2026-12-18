@@ -1288,7 +1288,8 @@ export class PaperLibraryService extends Service {
           + 'reference or same title) reports the stored copy instead of writing a duplicate; '
           + 'pass force=true to add it anyway. Before looking online for a paper, search the library, '
           + 'then use get. For SSH workspaces use export_pdf to transfer cached Host PDFs over the current '
-          + 'SSH connection. It creates missing directories, requires upload approval and does not require '
+          + 'SSH connection. Full Access uses a separate one-time transfer confirmation even when ordinary '
+          + 'approval prompts are disabled. The transfer creates missing directories and does not require '
           + 'Bash, bwrap or internet access on the server. Call it directly without shell preflight. For the whole library use '
           + 'all=true once, without pagination. Never try to read a Host path on the server.',
         parameters: {

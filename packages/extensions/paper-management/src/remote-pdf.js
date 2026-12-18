@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto'
 import { constants, promises as fs } from 'node:fs'
 import { posix } from 'node:path'
 function filename(doc) {
@@ -30,6 +31,29 @@ async function readPdf(library, doc, download) {
   }
 }
 
+// Full Access disables ordinary approval prompts. Bind a separate decision to
+// the live root agent and this transfer only. Free text never grants consent.
+async function confirmTransfer(ctx, agent, reason, signal) {
+  const id = randomUUID()
+  const allow = '仅本次上传'
+  try {
+    const reply = await ctx.get('userQuestions')?.ask({
+      agent, signal,
+      questions: [{
+        id, header: '文献库 · SSH 文件传输', question: reason,
+        options: [{ label: '取消上传' }, { label: allow }],
+      }],
+    })
+    const answer = reply?.answers?.[0]
+    if (!answer) return 'unavailable'
+    return reply.answers.length === 1 && answer.id === id && answer.custom === undefined
+      && Array.isArray(answer.selected) && answer.selected.length === 1 && answer.selected[0] === allow
+      ? 'allowed-once' : 'rejected'
+  } catch (error) {
+    return error?.code === 'ASK_CANCELLED' ? 'rejected' : 'unavailable'
+  }
+}
+
 /** Export a snapshot of library IDs only to the invoking SSH session. */
 export async function exportPdfs(library, args, exec) {
   const session = exec?.agent?.session
@@ -52,13 +76,21 @@ export async function exportPdfs(library, args, exec) {
   const reason = `将文献库中${id ? '的论文 ' + id : '全部 ' + papers.length + ' 篇论文'}的 PDF 上传至 SSH 工作区 ${executionWorld.slice(-8)} 的 ${directory}。已有文件不会被覆盖。`
     + (download ? '缺失的 PDF 将先由本机尝试联网下载。' : '仅传输已缓存的 PDF。')
   const approval = library.ctx.get('approval')
-  if (approval?.overrideOf?.(session) === 'never') {
-    return '会话关闭了审批提示，无法批准本机文件上传。请切换到 Workspace Write 并启用 ask 后重试。无需在服务器运行命令。'
+  if (signal.aborted) return '上传已取消。'
+  const noPrompts = (approval?.overrideOf?.(session) ?? approval?.config?.policy) === 'never'
+  if (noPrompts && scope.fs.sandboxMode !== 'danger-full-access') {
+    return '会话关闭了审批提示，无法批准本机文件上传。请切换到 Workspace Write 并启用 ask 后重试。'
   }
-  const decision = await approval?.request({
-    agent: exec.agent, callId: exec.callId, toolName: 'paper_library', reason, signal,
-  })
-  if (decision !== 'allowed-once' || signal.aborted) return '未获上传授权或操作已取消。请勿改用其他方式传输。如未出现审批提示，请使用允许审批的 Workspace Write 模式。'
+  const decision = noPrompts
+    ? await confirmTransfer(library.ctx, exec.agent, reason, signal)
+    : await approval?.request({
+      agent: exec.agent, callId: exec.callId, toolName: 'paper_library', reason, signal,
+    })
+  if (signal.aborted) return '上传已取消。'
+  if (decision === 'unavailable') {
+    return '无法获取上传确认。请在桌面端的主会话中重试，或使用 Workspace Write 并启用 ask。请勿改用其他方式传输。'
+  }
+  if (decision !== 'allowed-once') return '未获上传授权或操作已取消。请勿改用其他方式传输。'
 
   let saved = 0
   let same = 0

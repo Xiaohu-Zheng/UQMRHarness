@@ -72,3 +72,69 @@ test('approved library export supplies only cached PDF bytes to the session uplo
   assert.match(await run(), /^SSH 连接不可用/)
   assert.equal(calls, before)
 })
+
+test('Full Access confirms one exact SSH transfer before reading or downloading any PDF', async t => {
+  const root = await mkdtemp(path.join(tmpdir(), 'uqmr-confirm-'))
+  t.after(() => rm(root, { recursive: true, force: true }))
+  const file = path.join(root, 'test.pdf')
+  await writeFile(file, '%PDF-1.7')
+  const lifetime = new AbortController()
+  const actions = []
+  const scope = {
+    fs: { sandboxMode: 'danger-full-access' },
+    executionLifetime: lifetime.signal,
+    uploads: {
+      destination: dir => dir === 'papers' ? '/work/papers' : undefined,
+      send: async () => { actions.push('send'); return 'saved' },
+    },
+  }
+  const agent = { session: {
+    header: { executionWorld: 'ssh:test1234', cwd: '/work' },
+    executionContext: () => scope,
+  } }
+  const services = {
+    approval: { overrideOf: () => 'never', request: () => assert.fail('ordinary prompts are disabled') },
+  }
+  const library = {
+    ctx: { get: key => services[key] },
+    paperDocs: () => [{ id: 'pm_one', title: 'Study' }],
+    pdfMaxBytes: 1024,
+    ensurePdf: async () => { actions.push('download'); return { local: file } },
+  }
+  const run = (directory = 'papers') => exportPdfs(library, { all: true, directory, downloadMissing: true }, { agent })
+  assert.match(await run(), /无法获取上传确认/)
+  services.userQuestions = { ask: async () => { throw new Error('private') } }
+  assert.match(await run(), /无法获取上传确认/)
+  services.userQuestions.ask = async () => { throw Object.assign(new Error(), { code: 'ASK_CANCELLED' }) }
+  assert.match(await run(), /未获上传授权/)
+  const requests = []
+  let answer
+  services.userQuestions.ask = async req => {
+    requests.push(req)
+    const { id } = req.questions[0]
+    return { answers: [{ id, selected: ['仅本次上传'], ...answer }] }
+  }
+  assert.match(await run('../outside'), /当前远程工作区内/)
+  assert.equal(requests.length, 0)
+  for (answer of [{ selected: [] }, { selected: ['取消上传'] }, { custom: '仅本次上传' },
+    { selected: ['取消上传', '仅本次上传'] }]) {
+    assert.match(await run(), /未获上传授权/)
+  }
+  assert.deepEqual(actions, [])
+  answer = {}
+  assert.match(await run(), /已上传 1/)
+  const request = requests.at(-1)
+  assert.equal(request.agent, agent)
+  const [question] = request.questions
+  assert.match(question.question, /全部 1 篇.*test1234.*\/work\/papers.*联网下载/)
+  assert.deepEqual(question.options.map(o => o.label), ['取消上传', '仅本次上传'])
+  answer = { id: question.id }
+  assert.match(await run(), /未获上传授权/)
+  services.userQuestions.ask = async req => {
+    lifetime.abort()
+    assert.ok(req.signal.aborted)
+    return { answers: [{ id: req.questions[0].id, selected: ['仅本次上传'] }] }
+  }
+  assert.match(await run(), /上传已取消/)
+  assert.deepEqual(actions, ['download', 'send'])
+})
