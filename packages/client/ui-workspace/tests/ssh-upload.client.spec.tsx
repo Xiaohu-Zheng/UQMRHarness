@@ -71,4 +71,11 @@ it('sends selected files in order, preserves names and retries failed entries on
   expect(requests[2]!.file).toBe(files[1])
   fireEvent.click(screen.getByRole('button', { name: zh['upload.stop'] }))
   await screen.findByText(zh['upload.cancelled'])
+  fireEvent.click(screen.getByRole('button', { name: '上传 1 个文件' }))
+  await act(async () => {
+    requests[3]!.status = 400
+    requests[3]!.response = { error: 'FS_PERMISSION_DENIED' }
+    requests[3]!.onloadend()
+  })
+  await screen.findByText(zh['upload.permission'])
 })

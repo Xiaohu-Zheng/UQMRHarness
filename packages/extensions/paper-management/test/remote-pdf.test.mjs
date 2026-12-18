@@ -54,6 +54,16 @@ test('approved library export supplies only cached PDF bytes to the session uplo
   assert.equal(calls, 1)
   assert.match(await run({ directory: args.directory, id: 'pm_two', downloadMissing: true }), /已上传 1/)
   const before = calls
+  const normalGet = library.ctx.get
+  library.ctx.get = () => ({ overrideOf: () => 'never' })
+  assert.match(await run(), /Workspace Write/)
+  library.ctx.get = normalGet
+  const original = scope.uploads.send
+  scope.uploads.send = async () => { throw Object.assign(new Error('sensitive details'), { code: 'FS_PERMISSION_DENIED' }) }
+  const denied = await run()
+  assert.match(denied, /无写入权限/)
+  assert.doesNotMatch(denied, /sensitive/)
+  scope.uploads.send = original
   decision = 'rejected'
   assert.match(await run(), /未获上传授权/)
   scope.fs.sandboxMode = 'read-only'

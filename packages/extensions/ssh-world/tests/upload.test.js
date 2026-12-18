@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
-import { execFileSync, spawn } from 'node:child_process'
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { gunzipSync } from 'node:zlib'
 import { EventEmitter, once } from 'node:events'
 import { mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -74,27 +76,51 @@ test('browser uploads require matching session, workspace and server, including 
   await assert.rejects(run(), { code: 'SSH_UPLOAD_SESSION' })
 })
 
-const shell = process.env.UQMR_TEST_SH || (process.platform === 'win32' ? undefined : '/bin/sh')
+test('the uploader streams binary chunks and digest through the upload operation without a shell', async () => {
+  const data = Buffer.concat([Buffer.from([0, 255, 1]), Buffer.alloc(1024 * 1024, 254)])
+  const call = async (request, _signal, _event, body) => {
+    assert.deepEqual(request, { op: 'upload', parts: ['Study 1'], name: 'data.bin', size: data.length })
+    const chunks = []
+    for await (const chunk of body) {
+      assert.ok(chunk.length <= 49152)
+      chunks.push(chunk)
+    }
+    assert.deepEqual(chunks.pop(), createHash('sha256').update(data).digest())
+    assert.deepEqual(Buffer.concat(chunks), data)
+    return 'saved'
+  }
+  const api = uploads('/work', 'workspace-write', call)
+  const send = source => api.send({ directory: 'Study 1', name: 'data.bin', size: data.length, source })
+  assert.equal(await send([data]), 'saved')
+  await assert.rejects(send([data.subarray(1)]), { code: 'SSH_UPLOAD_SIZE' })
+  await assert.rejects(send([data, data]), { code: 'SSH_UPLOAD_SIZE' })
+})
 
-// Run the same receiver used on Linux. On Windows point UQMR_TEST_SH at Git's sh.exe.
-test('binary and empty files, literal names, digest checks, conflicts and link safety', { skip: !shell }, async t => {
+const arch = { x64: 'x86_64', arm64: 'aarch64' }[process.arch]
+
+// Use the distributed worker, with no shell, bwrap, or writable location outside the test workspace.
+test('binary and empty files, literal names, digest checks, conflicts and link safety', {
+  skip: process.platform !== 'linux' || !arch,
+}, async t => {
   const root = await mkdtemp(path.join(tmpdir(), 'uqmr-files-'))
   t.after(() => rm(root, { recursive: true, force: true }))
-  const env = { ...process.env, PATH: path.dirname(shell) + path.delimiter + process.env.PATH }
-  const cwd = execFileSync(shell, ['-c', 'pwd -P'], { cwd: root, env, encoding: 'utf8' }).trim()
+  const worker = path.join(root, 'worker')
+  await writeFile(worker, gunzipSync(await readFile(new URL('../bin/' + arch + '.gz', import.meta.url))), { mode: 0o700 })
   let corrupt = false
-  const api = uploads(cwd, 'workspace-write', { spawn(spec) {
-    assert.equal(spec.cwd, cwd)
-    assert.equal(spec.argv[0], '/bin/sh')
-    const child = spawn(shell, spec.argv.slice(1), { cwd: root, env, windowsHide: true })
-    if (corrupt) {
-      const write = child.stdin.write.bind(child.stdin)
-      child.stdin.write = (data, ...args) => write(Buffer.alloc(data.length, 42), ...args)
-    }
-    child.stdout.resume()
-    child.stderr.resume()
-    return { stdin: child.stdin, done: once(child, 'close').then(([exitCode]) => ({ exitCode })), terminate: () => child.kill() }
-  } })
+  const api = uploads(root, 'workspace-write', async (request, signal, _event, body) => {
+    const child = spawn(worker, [], { cwd: root, signal })
+    const done = once(child, 'close')
+    const output = []
+    child.stdout.on('data', chunk => output.push(chunk))
+    child.stdin.on('error', () => {})
+    child.stdin.write(JSON.stringify({ root, mode: 'workspace-write', ...request }) + '\\n')
+    for await (const bytes of body) child.stdin.write(corrupt ? Buffer.alloc(bytes.length, 42) : bytes)
+    child.stdin.end()
+    await done
+    const result = JSON.parse(Buffer.concat(output).toString().trim().split('\\n').at(-1))
+    if (result.error) throw Object.assign(new Error(result.error), { code: result.error })
+    return result.result
+  })
   const directory = 'UQMRHernessTest/Group $1'
   const dir = path.join(root, directory)
   const send = (name, bytes, folder = directory) => api.send({
@@ -114,8 +140,8 @@ test('binary and empty files, literal names, digest checks, conflicts and link s
     assert.equal(await readFile(path.join(dir, file), 'utf8'), contents)
   }
   await symlink(root, path.join(root, 'link'), 'junction')
-  assert.equal(await send('link.txt', Buffer.from('a'), 'link/out'), 'unsafe')
+  await assert.rejects(send('link.txt', Buffer.from('a'), 'link/out'), { code: 'SSH_UPLOAD_PATH' })
   corrupt = true
-  assert.equal(await send('bad.zip', Buffer.from('abc')), 'failed')
+  await assert.rejects(send('bad.zip', Buffer.from('abc')), { code: 'SSH_UPLOAD_DIGEST' })
   assert.equal((await readdir(dir)).length, 4)
 })

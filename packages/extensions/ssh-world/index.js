@@ -179,7 +179,7 @@ export function apply(ctx) {
     scoped.systemPrompt.context({
       name: 'ssh:upload', order: 111,
       text: context => context.agent?.session.header.executionWorld
-        ? 'For local files of any format, ask the user to select Upload files in the SSH conversation toolbar. Use the resulting remote paths. For cached library PDFs use paper_library export_pdf.'
+        ? 'For local files of any format, ask the user to select Upload files in the SSH conversation toolbar. Use the resulting remote paths. For library PDFs use paper_library export_pdf directly. Both transfers create directories and work independently of the Bash sandbox, even if bwrap fails. Never disable sandboxing or change system settings for an upload.'
         : '',
     })
   })

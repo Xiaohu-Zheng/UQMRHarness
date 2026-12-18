@@ -1,6 +1,7 @@
 //! One operation per SSH channel. The command line never contains a user path or user command.
 mod files;
 mod process;
+mod upload;
 use serde_json::{json, Value};
 use std::{
     env, fs,
@@ -52,6 +53,11 @@ fn run(r: &Value) -> Result<Value> {
         return Err("REMOTE_ROOT_CHANGED");
     }
     let mode = field(r, "mode")?;
+    // File transfer has its own descriptor-relative, create-only policy.
+    // Commands and text edits retain their existing namespace requirements.
+    if op == "upload" {
+        return upload::run(r, root, mode);
+    }
     let mut sandbox = None;
     if mode != "danger-full-access" {
         if !matches!(mode, "read-only" | "workspace-write") || root == Path::new("/") {

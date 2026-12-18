@@ -16,9 +16,11 @@ Host 在 `~/.uqmr/ssh/targets.json` 中保存地址、账号、认证方式、�
 
 文件保留原名和原始字节，无扩展名的文件也可上传。本机逐个通过 SSH 流式传输，远端校验 SHA-256 后才会发布文件。已有文件不会被覆盖。内容相同的文件标记为跳过，同名冲突时请修改文件名或更换目录。停止上传会保留已完成的文件。切换目录前请清空列表。
 
+SSH 工作进程直接接收上传的文件，包括从文献库导出的 PDF。它会检查会话写入权限，逐级打开工作区内的目录，拒绝跟随符号链接，并用 `renameat2(RENAME_NOREPLACE)` 将校验通过的文件写入最终位置。即使命令沙箱无法启动，上传仍能创建子目录。只读会话会拒绝上传。
+
 ## 依赖与部署
 
-Linux 服务器需有 POSIX Shell、`sha256sum`、`gzip`、`mktemp`，且允许在用户主目录运行程序。受限模式需要可用的 `/usr/bin/bwrap` 和用户命名空间。文件上传还需要 `head -c` 和 `ln -T`。命令和搜索分别依赖 Bash 和 `rg`。按需将语言服务安装在远端登录环境的 PATH 下。Web 组合预设了 typescript-language-server、pyright-langserver 和 rust-analyzer。远端程序使用 SSH 账号的权限，建议在可信主机上使用专用账号。
+Linux 服务器需有 POSIX Shell、`sha256sum`、`gzip`、`mktemp`，且允许在用户主目录运行程序。受限模式下的命令和文本编辑需要可用的 `/usr/bin/bwrap` 和用户命名空间。命令和搜索分别依赖 Bash 和 `rg`。按需将语言服务安装在远端登录环境的 PATH 下。Web 组合预设了 typescript-language-server、pyright-langserver 和 rust-analyzer。远端程序使用 SSH 账号的权限，建议在可信主机上使用专用账号。
 
 Host 按 x86_64 或 aarch64 选择静态 Linux 程序，校验摘要后按需安装到远端 `~/.uqmr/ssh`。每条 SSH 通道独立启动程序，不开放 TCP 端口。重建内置压缩包时安装 Rust 1.89，运行 `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl`，再运行 `pnpm --filter @deepseek-ai/dsh-ssh-world run build:helper`。构建使用锁定的 Cargo 依赖和 rust-lld。
 

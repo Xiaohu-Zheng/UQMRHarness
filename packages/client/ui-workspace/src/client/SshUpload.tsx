@@ -7,6 +7,7 @@ import css from './SshUpload.module.css'
 type Props = PropsRuntime<'conversation.input.left'> & PropsLocale<'workspace'>
 type Status = 'pending' | 'sending' | 'verify' | 'cancelled' | 'saved' | 'same' | 'failed'
   | 'unsafe' | 'conflict' | 'readonly' | 'disconnected' | 'session'
+  | 'permission' | 'storage' | 'digest' | 'incomplete' | 'timeout'
 type Item = { file: File; status: Status; progress: number }
 type Target = { workspaceId: string; executionWorld: string; sessionId: string; directory: string }
 
@@ -34,6 +35,12 @@ function upload(file: File, target: Target, signal: AbortSignal, progress: (valu
         case 'SSH_DISCONNECTED': return resolve('disconnected')
         case 'SSH_UPLOAD_SESSION': return resolve('session')
         case 'FS_SANDBOX_DENIED': return resolve('readonly')
+        case 'FS_PERMISSION_DENIED': return resolve('permission')
+        case 'FS_IO_ERROR': return resolve('storage')
+        case 'SSH_UPLOAD_DIGEST': return resolve('digest')
+        case 'SSH_UPLOAD_SIZE': return resolve('incomplete')
+        case 'SSH_TIMEOUT': return resolve('timeout')
+        case 'REMOTE_ROOT_CHANGED':
         case 'SSH_UPLOAD_PATH': return resolve('unsafe')
       }
       const status = result?.value?.status
@@ -96,7 +103,7 @@ function Dialog({ workspace, sessionId, t, close }: Pick<Props, 'sessionId' | 't
           update(value === 100 ? 'verify' : 'sending', value)
         }).catch(() => 'failed' as const)
         update(status)
-        if (['disconnected', 'readonly', 'session'].includes(status)) break
+        if (['disconnected', 'readonly', 'session', 'permission', 'storage'].includes(status)) break
       }
     } finally {
       controller.current = null

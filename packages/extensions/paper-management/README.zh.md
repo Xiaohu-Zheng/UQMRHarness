@@ -44,7 +44,7 @@
 
 ### 将 PDF 传到 SSH 工作区
 
-在允许写入且启用审批提示的 SSH 会话中，可以让智能体把文献库的 PDF 复制到 `UQMRHernessTest` 等目录。确认目标目录和范围后批准传输。服务器需要 POSIX Shell、`mktemp`、`sha256sum` 和 `ln -T`。已缓存的文件通过当前 SSH 连接传输，服务器无需访问互联网。
+在允许写入且启用审批提示的 SSH 会话中，可以让智能体把文献库的 PDF 复制到 `UQMRHernessTest` 等目录。确认目标目录和范围后批准传输。建议使用 Workspace Write 并开启审批提示。即使服务器限制 `bwrap`，SSH 工作进程也能直接创建缺少的目录。会话审批策略为 `never` 时会拒绝导出。已缓存的文件通过当前 SSH 连接传输，服务器无需访问互联网。
 
 在 SSH 会话中，`paper_library` 的 `get` 操作会返回传输说明。用 `export_pdf` 指定工作区相对目录 `directory`，单篇提供 `id`，整库使用 `all=true`。本机会检查当前和上一个 PDF 根目录。设置 `downloadMissing=true` 可让本机尝试下载缺失的文件。每个文件通过 SHA-256 校验后才会写入最终位置，已有文件不会被覆盖。结果会统计已上传、相同跳过、失败和未处理的数量。
 

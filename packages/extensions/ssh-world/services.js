@@ -190,7 +190,8 @@ function spawn(call, spec, pty = false, mode) {
 export function bind(host, session, connection, executionLifetime) {
   const { executionWorld: id, cwd: root } = session.header
   const { mode } = host.get('sandboxPolicy').resolve({ session })
-  const call = (args, signal, event) => connection.rpc({ mode, ...args, root }, signal ? AbortSignal.any([signal, executionLifetime]) : executionLifetime, event)
+  const call = (args, signal, event, body) => connection.rpc({ mode, ...args, root },
+    signal ? AbortSignal.any([signal, executionLifetime]) : executionLifetime, event, body)
   const fs = fileSystem(id, call, root, mode)
   fs.userHome = posix.join(connection.home, '.uqmr')
   const subprocess = {
@@ -201,7 +202,7 @@ export function bind(host, session, connection, executionLifetime) {
     cwd: root, timeoutMs: 60000, maxTimeoutMs: 600000, maxOutputBytes: 64000,
     maxSpillBytes: 0, graceMs: 2000,
   }, (spec, command) => spawn(call, spec, false, command.sandboxPolicy?.mode))
-  const services = { fs, shell, subprocess, uploads: uploads(root, mode, subprocess), executionLifetime, sandbox: undefined }
+  const services = { fs, shell, subprocess, uploads: uploads(root, mode, call), executionLifetime, sandbox: undefined }
   const get = key => Object.hasOwn(services, key) ? services[key] : host.get(key)
   return new Proxy(host, {
     get(target, key) {

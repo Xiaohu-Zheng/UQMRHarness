@@ -16,9 +16,11 @@ In a writable SSH conversation, choose **Upload files to SSH workspace** in the 
 
 Uploads preserve the original names and bytes, including files with no extension. The Host streams each file over SSH. The server checks the SHA-256 digest before publishing a file and never replaces an existing file. Identical files are marked as skipped. Change the name or folder to resolve a conflict. Stopping a batch keeps completed files. Clear the list before switching folders.
 
+The SSH worker receives uploads directly, including library exports. It checks the session write mode, opens each directory relative to its parent without following symbolic links, and publishes verified files with `renameat2(RENAME_NOREPLACE)`. Uploads can create subdirectories even when the command sandbox cannot start. Read-only sessions reject uploads.
+
 ## Requirements and deployment
 
-The Linux target needs a POSIX shell, `sha256sum`, `gzip`, `mktemp`, an executable home directory and a working `/usr/bin/bwrap` with user namespaces for confined operations. File uploads also require `head -c` and `ln -T`. Use Bash for commands and `rg` for search. Install the relevant stdio servers in the remote login PATH. The Web bundle declares typescript-language-server, pyright-langserver and rust-analyzer. Remote execution uses the SSH account's privileges. Use a dedicated account on trusted machines.
+The Linux target needs a POSIX shell, `sha256sum`, `gzip`, `mktemp`, and an executable home directory. Confined commands and text edits require `/usr/bin/bwrap` and user namespaces. Use Bash for commands and `rg` for search. Install the relevant stdio servers in the remote login PATH. The Web bundle declares typescript-language-server, pyright-langserver and rust-analyzer. Remote execution uses the SSH account's privileges. Use a dedicated account on trusted machines.
 
 The Host selects a static Linux worker for x86_64 or aarch64, checks the digest and installs a missing binary under `~/.uqmr/ssh`. The worker runs per SSH channel. There is no TCP daemon. To rebuild the bundled archives, install Rust 1.89, add both targets with `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl` and run `pnpm --filter @deepseek-ai/dsh-ssh-world run build:helper`. The build uses the locked Cargo dependencies and rust-lld.
 

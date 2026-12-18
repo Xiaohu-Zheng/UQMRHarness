@@ -51,7 +51,11 @@ export async function exportPdfs(library, args, exec) {
   const download = args.downloadMissing === true
   const reason = `将文献库中${id ? '的论文 ' + id : '全部 ' + papers.length + ' 篇论文'}的 PDF 上传至 SSH 工作区 ${executionWorld.slice(-8)} 的 ${directory}。已有文件不会被覆盖。`
     + (download ? '缺失的 PDF 将先由本机尝试联网下载。' : '仅传输已缓存的 PDF。')
-  const decision = await library.ctx.get('approval')?.request({
+  const approval = library.ctx.get('approval')
+  if (approval?.overrideOf?.(session) === 'never') {
+    return '会话关闭了审批提示，无法批准本机文件上传。请切换到 Workspace Write 并启用 ask 后重试。无需在服务器运行命令。'
+  }
+  const decision = await approval?.request({
     agent: exec.agent, callId: exec.callId, toolName: 'paper_library', reason, signal,
   })
   if (decision !== 'allowed-once' || signal.aborted) return '未获上传授权或操作已取消。请勿改用其他方式传输。如未出现审批提示，请使用允许审批的 Workspace Write 模式。'
@@ -68,14 +72,30 @@ export async function exportPdfs(library, args, exec) {
     const status = bytes ? await scope.uploads.send({
       directory, name, source: [bytes], size: bytes.length,
       signal: AbortSignal.any([signal, AbortSignal.timeout(300_000)]),
-    }).catch(() => 'disconnected') : 'missing'
+    }).catch(error => {
+      switch (error?.code) {
+        case 'FS_PERMISSION_DENIED':
+        case 'FS_SANDBOX_DENIED': return 'permission'
+        case 'SSH_UPLOAD_PATH':
+        case 'REMOTE_ROOT_CHANGED': return 'unsafe'
+        case 'FS_IO_ERROR': return 'storage'
+        case 'SSH_UPLOAD_DIGEST': return 'digest'
+        case 'SSH_UPLOAD_SIZE': return 'incomplete'
+        case 'SSH_TIMEOUT': return 'timeout'
+        case 'SSH_DISCONNECTED':
+        case 'REMOTE_ABORTED': return 'disconnected'
+        default: return 'failed'
+      }
+    }) : 'missing'
     if (status === 'saved') saved++
     else if (status === 'same') same++
     else failed++
     const label = { saved: '已上传', same: '已存在且校验一致', conflict: '同名冲突，未覆盖',
-      missing: '无可用 PDF', unsafe: '目标目录不安全或不可写', failed: '写入或校验失败', disconnected: '传输中断' }[status]
+      missing: '无可用 PDF', unsafe: '远程路径不可用或包含符号链接', failed: '传输失败', disconnected: '传输中断',
+      storage: '远程写入失败，请检查剩余空间和文件系统', permission: '远程目录无写入权限',
+      incomplete: '文件传输不完整', digest: 'SHA-256 校验失败', timeout: '传输超时' }[status]
     if (id || (status !== 'saved' && status !== 'same' && details.length < 30)) details.push(label + ' · ' + name)
-    if (status === 'unsafe' || status === 'disconnected') break
+    if (['unsafe', 'disconnected', 'permission', 'storage'].includes(status)) break
   }
   return [`远程目录 ${directory}，共 ${papers.length} 篇，已上传 ${saved}，相同跳过 ${same}，失败 ${failed}，未处理 ${papers.length - saved - same - failed}。`, ...details].join('\n')
 }

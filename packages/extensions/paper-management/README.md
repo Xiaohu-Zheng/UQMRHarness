@@ -44,7 +44,7 @@ When you add a paper from Paper Watch, the library saves the record first. It th
 
 ### Sending PDFs to an SSH workspace
 
-In a writable SSH session with approval prompts enabled, ask the agent to copy the library PDFs to a folder such as `UQMRHernessTest`. Review the destination and scope before approving. The server needs a POSIX shell, `mktemp`, `sha256sum` and `ln -T`. Cached files travel over the current SSH connection and require no internet access on the server.
+In a writable SSH session with approval prompts enabled, ask the agent to copy the library PDFs to a folder such as `UQMRHernessTest`. Review the destination and scope before approving. Use Workspace Write with approval prompts enabled. The SSH worker creates missing directories directly, even when the server blocks `bwrap`. A session with approval policy `never` rejects export requests. Cached files travel over the current SSH connection and require no internet access on the server.
 
 In SSH sessions, `paper_library` returns transfer instructions for `get`. Use `export_pdf` with a workspace-relative `directory` and either one `id` or `all=true`. The Host checks the current and previous PDF roots. Set `downloadMissing=true` to also try fetching missing copies on the Host. Each file is verified with SHA-256 before publication. Existing files are never replaced. The result counts uploaded, identical, failed and unprocessed entries.
 

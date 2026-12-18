@@ -91,7 +91,7 @@ export async function install(client) {
       + 'printf "%s  %s\\n" ' + digest + ' "$tmp" | sha256sum -c - >/dev/null && chmod 700 "$tmp" && mv -f "$tmp" ' + path, archive)
   }
   const command = dir + check + ' && exec ' + path
-  const rpc = (request, signal, event) => operation(client, command, request, signal, event)
+  const rpc = (request, signal, event, body) => operation(client, command, request, signal, event, body)
   const hello = await rpc({ op: 'hello' })
   if (hello.protocol !== 1) throw fail('REMOTE_PROTOCOL')
   return { client, rpc, home: hello.home }
@@ -99,11 +99,22 @@ export async function install(client) {
 
 const codes = new Set(('FS_NOT_FOUND FS_NOT_DIRECTORY FS_NOT_TEXT FS_NOT_REGULAR_FILE FS_TOO_LARGE FS_PERMISSION_DENIED '
   + 'FS_SANDBOX_DENIED FS_IO_ERROR FS_STALE_VERSION FS_AMBIGUOUS_EDIT FS_EDIT_NOT_FOUND REMOTE_PROTOCOL '
+  + 'SSH_UPLOAD_PATH SSH_UPLOAD_SIZE SSH_UPLOAD_DIGEST '
   + 'REMOTE_ROOT_CHANGED REMOTE_SPAWN REMOTE_PTY REMOTE_SANDBOX_UNAVAILABLE').split(' '))
 
-// SSH flow control applies independently to each operation. Only the process
-// variant is duplex. EOF on it asks the worker to tear down its process group.
-async function operation(client, command, request, signal, event) {
+// The worker validates the destination before accepting a single payload.
+// Wait for SSH backpressure on each chunk. Bytes never enter JSON or logs.
+async function streamUpload(channel, body, timeout) {
+  for await (const chunk of body) {
+    if (channel.destroyed || channel.writableEnded) throw fail('SSH_DISCONNECTED')
+    await new Promise((resolve, reject) => channel.write(chunk, error =>
+      error ? reject(fail('SSH_DISCONNECTED')) : resolve()))
+    timeout.refresh()
+  }
+  channel.end()
+}
+
+async function operation(client, command, request, signal, event, body) {
   if (signal?.aborted) throw fail('REMOTE_ABORTED')
   const channel = await open(client, command)
   return new Promise((resolve, reject) => {
@@ -130,7 +141,14 @@ async function operation(client, command, request, signal, event) {
           buffer = buffer.slice(idx + 1)
           if (frame.error) reject(fail(codes.has(frame.error) ? frame.error : 'REMOTE_PROTOCOL'))
           else if ('result' in frame) result = frame.result
-          else {
+          else if (frame.upload === true && request.op === 'upload' && body) {
+            const source = body
+            body = undefined
+            void streamUpload(channel, source, timeout).catch(error => {
+              reject(error instanceof RemoteError ? error : fail('SSH_UPLOAD_SIZE'))
+              channel.close()
+            })
+          } else {
             if (frame.pid) clearTimeout(timeout)
             event(frame, send, channel)
           }
@@ -139,6 +157,6 @@ async function operation(client, command, request, signal, event) {
     })
     if (signal?.aborted) return abort()
     send(request)
-    if (!event) channel.end()
+    if (!event && !body) channel.end()
   })
 }
