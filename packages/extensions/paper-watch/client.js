@@ -192,7 +192,9 @@ window.__ModuleLoader__.load({
       'pending.sent': '方案制定任务已发送到当前会话',
       'search.empty': '在 {count} 篇论文里没有匹配「{query}」的结果。',
       'search.resultCount': '匹配 {total} 篇',
-      'search.shown': '显示 {shown} 篇',
+      'search.range': '第 {start}–{end} 篇',
+      'search.jump': '跳转到指定页',
+      'search.go': '跳转',
       'search.noneIndexed': '索引还是空的，等第一次扫描完成。',
       'updates.empty': '还没有检测到新论文',
       'updates.emptyBody': '检索覆盖全部 {count} 篇已索引论文；这里只显示基线之后新增的论文，目前还没有新增。',
@@ -406,7 +408,9 @@ window.__ModuleLoader__.load({
       'pending.sent': 'Plan task sent to the current conversation',
       'search.empty': 'No paper matches "{query}" among {count}.',
       'search.resultCount': '{total} match',
-      'search.shown': 'showing {shown}',
+      'search.range': 'Showing {start}–{end}',
+      'search.jump': 'Go to page',
+      'search.go': 'Go',
       'search.noneIndexed': 'The index is empty; wait for the first scan.',
       'updates.empty': 'No new papers detected yet',
       'updates.emptyBody': 'Search covers all {count} indexed papers; this list shows only papers added since the baseline, and there are none yet.',
@@ -756,6 +760,11 @@ window.__ModuleLoader__.load({
 .pw-group [aria-expanded="false"] svg { transform: rotate(-90deg); }
 .pw-group button:first-child:hover { color: var(--pw-accent); }
 .pw-pagination { justify-content: center; gap: 12px; padding-block: 10px; }
+.pw-search-pager { padding: 0; flex-wrap: wrap; gap: 6px; font-variant-numeric: tabular-nums; }
+.pw-search-pager .pw-btn { padding-inline: 9px; min-height: 30px; }
+.pw-search-pager input { width: 5.5em; height: 30px; border-radius: 8px; border: 1px solid var(--pw-line); color: var(--pw-ink); background: var(--pw-surface); font: inherit; text-align: center; }
+.pw-search-pager .pw-jump { background: var(--pw-soft); color: var(--pw-accent); border-color: transparent; }
+.pw-search-summary { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .pw-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 7px; background: var(--pw-line); }
 .pw-saved { color: color-mix(in srgb, #04a779 67%, var(--pw-ink)); background: color-mix(in srgb, #11bc83 12%, var(--pw-surface)); }
 .pw-missing, .pw-retry { color: color-mix(in srgb, #d88609 70%, var(--pw-ink)); background: color-mix(in srgb, #f3ac2e 15%, var(--pw-surface)); }
@@ -917,14 +926,16 @@ window.__ModuleLoader__.load({
     /**
      * Run one keyword search on the Host.
      * @param query - keywords.
-     * @param sourceId - optional source filter.
-     * @param venue - optional container-label substring, such as "ICML".
-     * @returns `{ total, indexed, items }`.
+     * @param filters - filters and page size captured when this search was submitted.
+     * @param page - one-based page number.
      */
-    const runSearch = (query, sourceId, venue) => {
-      const params = new URLSearchParams({ q: query, limit: '50' })
-      if (typeof sourceId === 'string' && sourceId.length > 0) params.set('source', sourceId)
-      if (typeof venue === 'string' && venue.trim().length > 0) params.set('container', venue.trim())
+    const runSearch = (query, filters, page) => {
+      const params = new URLSearchParams({ q: query, limit: String(filters.limit), page: String(page) })
+      const { sourceId, container, volume, since } = filters
+      if (sourceId) params.set('source', sourceId)
+      if (container) params.set('container', container)
+      if (volume) params.set('volume', volume)
+      if (since) params.set('since', since)
       return requestJson(`${routeUrl('search')}?${params.toString()}`)
     }
 
@@ -1302,7 +1313,9 @@ window.__ModuleLoader__.load({
       else if (event.kind === 'search') {
         actions.setSearch({
           phase: 'ready', query: String(event.query ?? ''),
-          payload: { total: event.total, indexed: event.indexed, items: Array.isArray(event.items) ? event.items : [] },
+          filters: { ...event.filters, limit: event.limit },
+          payload: { total: event.total, indexed: event.indexed, page: event.page, pages: event.pages,
+            limit: event.limit, items: Array.isArray(event.items) ? event.items : [] },
         })
         actions.setView('search')
       } else if (event.kind === 'agent') {
@@ -1491,7 +1504,18 @@ window.__ModuleLoader__.load({
           let event = null
           try { event = JSON.parse(message.data) } catch { return }
           if (event?.kind === 'history') refreshFeed()
-          handleStreamEvent(event, { load, loadPending, setSearch, setView: id => { if (!planGuard.current) setView(id) }, setAgentBusy })
+          handleStreamEvent(event, {
+            load, loadPending, setAgentBusy,
+            setSearch(next) {
+              ticket.current += 1
+              setSearch(next)
+              setQuery(next.query)
+              setSourceId(next.filters.sourceId ?? '')
+              setVenue(next.filters.container ?? '')
+              if (!planGuard.current) bodyRef.current?.scrollTo(0, 0)
+            },
+            setView: id => { if (!planGuard.current) setView(id) },
+          })
         }
         return () => { stream.close() }
       }, [])
@@ -1537,27 +1561,30 @@ window.__ModuleLoader__.load({
         }
       }, [busy, load, t])
 
-      const submitSearch = React.useCallback(async (text, filters) => {
-        const trimmed = String(text ?? '').trim()
-        if (trimmed.length === 0) {
-          setSearch(null)
-          return
-        }
-        const current = ticket.current + 1
-        ticket.current = current
-        setSearch({ phase: 'loading', query: trimmed })
+      // Page turns and retries use the submitted filters, even if the inputs
+      // have been edited since then. A new search always starts on page one.
+      const fetchPage = React.useCallback(async (query, filters, page) => {
+        const current = ++ticket.current
+        const request = { query, filters, page }
+        bodyRef.current?.scrollTo(0, 0)
+        setSearch({ phase: 'loading', ...request })
         try {
-          const payload = await runSearch(trimmed, filters ?? sourceId, venue)
+          const payload = await runSearch(query, filters, page)
           if (!alive.current || ticket.current !== current) return
-          setSearch({ phase: 'ready', query: trimmed, payload })
+          setSearch({ phase: 'ready', ...request, payload })
         } catch (error) {
           if (!alive.current || ticket.current !== current) return
           setSearch({
-            phase: 'error', query: trimmed,
+            phase: 'error', ...request,
             message: String(error?.message ?? error), status: Number(error?.status ?? 0),
           })
         }
-      }, [sourceId, venue])
+      }, [])
+
+      const submitSearch = (text, source = sourceId) => {
+        const trimmed = text.trim()
+        if (trimmed) return fetchPage(trimmed, { sourceId: source, container: venue.trim(), limit: 50 }, 1)
+      }
 
       const onClear = React.useCallback(() => {
         ticket.current += 1
@@ -2096,7 +2123,8 @@ window.__ModuleLoader__.load({
                 h('div', null, t('search.idleBody')))
               : h(SearchResults, {
                 t, search, indexed, sourceTitle, expanded, onToggle: toggleAbstract,
-                onRetry: () => { void submitSearch(search.query) },
+                onRetry: () => { void fetchPage(search.query, search.filters, search.page) },
+                onPage: page => { void fetchPage(search.query, search.filters, page) },
                 ...archiveProps, ...sendProps, ...libProps('search'),
               })
             : h(UpdateList, { t, data, indexed, current, change, reload: refreshFeed,
@@ -2221,7 +2249,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, search state, and expansion state.
      * @returns the results element, or a status line.
      */
-    function SearchResults({ actions, t, search, indexed, sourceTitle, expanded, onToggle, onRetry, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+    function SearchResults({ actions, t, search, indexed, sourceTitle, expanded, onToggle, onRetry, onPage, archive, onAnalyse, onAddArchive, sending, onSend, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       if (search.phase === 'loading') {
         return h('div', { className: 'pw-status', role: 'status' }, t('action.searching'))
       }
@@ -2243,12 +2271,16 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pw-empty-glyph', 'aria-hidden': true }, h(IconSearch)),
           h('div', null, fill(t('search.empty'), { count: indexed, query: search.query })))
       }
+      const { page, pages, limit } = payload
+      const start = (page - 1) * limit + 1
+      const pager = pages > 1 ? h(SearchPager, { page, pages, t, onPage }) : null
       return h('div', { className: 'pw-stack' },
-        h('div', { className: 'pw-list-head' },
-          h('span', null,
+        h('div', { className: 'pw-search-summary' },
+          h('div', { className: 'pw-list-head', role: 'status' },
             h('strong', null, fill(t('search.resultCount'), { total: payload.total ?? items.length })),
-            ` · ${fill(t('search.shown'), { shown: items.length })}`),
-          h('span', null, `「${search.query}」`)),
+            pages > 1 && h('span', null, fill(t('search.range'), { start, end: start + items.length - 1 })),
+            search.query && h('span', null, `「${search.query}」`)),
+          pager),
         h('ul', { className: 'pw-list', 'aria-label': t('a11y.list') },
           items.map((paper) => {
             const key = paperCardKey(paper)
@@ -2269,7 +2301,27 @@ window.__ModuleLoader__.load({
               onDismissDup,
               onForceSave,
             })
-          })))
+          })),
+        pager)
+    }
+
+    function SearchPager({ t, page, pages, onPage }) {
+      return h('form', {
+        className: 'pw-pagination pw-search-pager',
+        onSubmit: event => {
+          event.preventDefault()
+          const target = event.currentTarget.elements.namedItem('page').valueAsNumber
+          if (Number.isInteger(target) && target >= 1 && target <= pages && target !== page) onPage(target)
+        },
+      },
+      h('button', { type: 'button', className: 'pw-btn', disabled: page === 1,
+        onClick: () => onPage(page - 1) }, t('feed.prev')),
+      h('input', { key: page, type: 'number', name: 'page', min: 1, max: pages, required: true, defaultValue: page,
+        'aria-label': t('search.jump'), onFocus: event => event.currentTarget.select() }),
+      h('span', { title: fill(t('feed.page'), { page, pages }) }, '/ ' + pages),
+      h('button', { type: 'submit', className: 'pw-btn pw-jump' }, t('search.go')),
+      h('button', { type: 'button', className: 'pw-btn', disabled: page === pages,
+        onClick: () => onPage(page + 1) }, t('feed.next')))
     }
 
     /** Review a single file in the workspace and session that opened it. */

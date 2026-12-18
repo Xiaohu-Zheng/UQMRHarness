@@ -57,7 +57,7 @@ The two model services (`llm`, `agentDefaultModel`) are mounted by the compositi
 ## Where to use it
 
 - **Paper watch** opens in the right sidebar. The **Watch** tab groups the source count, indexed paper count, last and next scan times, and **Scan now** in one overview card above the updates.
-  - **Search** looks up keywords across the index when you press Enter. Clear the query to reset the search or select **Watch** to return to updates.
+  - **Search** looks up keywords across the index when you press Enter. The panel shows 50 matches per page for a manual search. Use the controls above or below the results to move between pages or enter a page number. Clear the query to reset the search or select **Watch** to return to updates.
   - **Add to library** saves a paper from an update, a search result, or the archive queue to [Papers](../paper-management/README.md). If the library finds a duplicate, the card shows the existing record before you decide whether to add another copy.
   - After saving the record, the library downloads the PDF to the folder selected in **Papers** → **Settings**. If the download fails, the paper stays in the library. Click **Download PDF** there to retry or upload a copy from paper details. Chat and plan tasks use the local copy first and keep the source links as a fallback.
   - Click **PDF** in an update, search result or archive entry to preview the paper in a new tab. The preview uses a local library copy when available. Otherwise it fetches and validates the PDF from the source or a mirror. Previewing a paper does not add it to the library. If the preview fails, retry or follow the original link.

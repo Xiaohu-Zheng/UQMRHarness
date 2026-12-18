@@ -74,7 +74,7 @@ export function scorePaper(paper, words, phrase) {
  * Search the index.
  * @param papers - indexed papers (a keyed object).
  * @param query - raw query text.
- * @param options - `limit`, `sourceId` filter, `volume` filter, `since` (YYYY-MM-DD)
+ * @param options - `limit` per page, one-based `page`, `sourceId` filter, `volume` filter, `since` (YYYY-MM-DD)
  *   filter, and `container` (a substring matched against a paper's container label).
  * @returns matched papers, best first.
  */
@@ -118,5 +118,8 @@ export function searchPapers(papers, query, options = {}) {
     return left.paper.title.localeCompare(right.paper.title)
   })
 
-  return { total: scored.length, items: scored.slice(0, limit).map((entry) => entry.paper) }
+  const pages = Math.max(1, Math.ceil(scored.length / limit))
+  const page = Number.isFinite(options.page) ? Math.max(1, Math.min(pages, Math.trunc(options.page))) : 1
+  const start = (page - 1) * limit
+  return { total: scored.length, page, pages, limit, items: scored.slice(start, start + limit).map(entry => entry.paper) }
 }

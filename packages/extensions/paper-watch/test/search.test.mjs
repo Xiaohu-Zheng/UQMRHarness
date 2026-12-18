@@ -87,6 +87,19 @@ test('searchPapers ranks and limits', () => {
   assert.equal(result.items[0].title, 'Learning Fairness in Ranking')
 })
 
+test('searchPapers paginates after ranking and clamps page requests', () => {
+  const first = searchPapers(papers, 'fairness', { limit: 1, page: -1 })
+  const last = searchPapers(papers, 'fairness', { limit: 1, page: 99 })
+  assert.equal(first.page, 1)
+  assert.equal(last.page, 2)
+  assert.equal(last.pages, 2)
+  assert.equal(last.total, 2)
+  assert.deepEqual([...first.items, ...last.items], searchPapers(papers, 'fairness').items)
+  const empty = searchPapers(papers, 'zzzznotaword', { page: 9 })
+  assert.equal(empty.page, 1)
+  assert.deepEqual(empty.items, [])
+})
+
 test('searchPapers filters by source', () => {
   assert.equal(searchPapers(papers, 'fairness', { sourceId: 'b' }).total, 0)
   assert.equal(searchPapers(papers, 'divergence', { sourceId: 'b' }).total, 1)

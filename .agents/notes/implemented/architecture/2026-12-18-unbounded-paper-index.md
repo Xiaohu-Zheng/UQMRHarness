@@ -12,6 +12,8 @@ The watch uses the indexed source and item identifiers to distinguish new papers
 
 The sweep retains every indexed paper without a count limit. The JSON index remains the source for search and identity comparison. The independent `maxEvents` setting bounds update events in the state snapshot.
 
+The Host ranks all matches before returning a page. The panel requests 50 papers at a time for manual searches and retains the submitted filters and page size when paging through an agent search. This keeps the response bounded while making the full result set accessible.
+
 ## Alternatives considered
 
 **Raise the limit.** Any finite limit can eventually discard identities and cause repeated updates.

@@ -789,16 +789,16 @@ export function apply(ctx, config) {
         if (indexed === 0) {
           return '索引还是空的：还没有完成第一次扫描。用 paper_updates 的 action="check" 先扫描一次。'
         }
-        const result = searchPapers(index.papers, query, {
-          limit,
+        const filters = {
           sourceId: typeof object.source === 'string' ? object.source.trim() : '',
           volume: typeof object.volume === 'string' ? object.volume.trim() : '',
           container: typeof object.container === 'string' ? object.container.trim() : '',
           since: typeof object.since === 'string' ? object.since.trim() : '',
-        })
+        }
+        const result = searchPapers(index.papers, query, { limit, ...filters })
         // The panel follows the agent: the notice carries the results so the
         // search tab can show them without a refetch.
-        broadcast({ kind: 'search', query, indexed, total: result.total, items: result.items })
+        broadcast({ kind: 'search', query, indexed, filters, ...result })
         if (result.total === 0) {
           return `在已索引的 ${indexed} 篇论文里没有匹配「${query}」的结果。`
             + (query.trim() === '' ? '' : '\n提示：检索要求每个词都出现在标题、作者或摘要中；可减少关键词或改用更通用的词。')
@@ -1235,10 +1235,14 @@ export function apply(ctx, config) {
         const container = url.searchParams.get('container') ?? ''
         const since = url.searchParams.get('since') ?? ''
         const index = await loadIndex(file)
-        const result = searchPapers(index.papers, query, { limit, sourceId, volume, container, since })
+        const page = Number(url.searchParams.get('page') ?? '1')
+        const result = searchPapers(index.papers, query, { page, limit, sourceId, volume, container, since })
         sendJson(res, 200, {
           query,
           total: result.total,
+          page: result.page,
+          pages: result.pages,
+          limit: result.limit,
           indexed: Object.keys(index.papers).length,
           items: result.items.map((paper) => ({
             key: paper.key,

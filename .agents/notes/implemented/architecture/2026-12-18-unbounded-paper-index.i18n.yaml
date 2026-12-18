@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write .agents/notes/implemented/architecture/2026-12-18-unbounded-paper-index.md
-2026-12-18-unbounded-paper-index.md: ec1a83fd7381e948948d52f88c6dc3d9d16ddcd5
-2026-12-18-unbounded-paper-index.zh.md: 84a4344d1e29007d375b7d54570dc768cccbad9c
+2026-12-18-unbounded-paper-index.md: db43c3d474a9bff8d8ea4c11cea6635d3129ff49
+2026-12-18-unbounded-paper-index.zh.md: 31c1b543f4f134322a5fb74d791ed4494a948d7f

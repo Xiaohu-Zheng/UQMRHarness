@@ -256,7 +256,7 @@ seed({
   search: {
     phase: 'ready', query: 'fairness',
     payload: {
-      total: 2, indexed: 828,
+      total: 2, indexed: 828, page: 1, pages: 2, limit: 1,
       items: [{
         key: 'pmlr\u0000v350/sikder26a', title: 'FairCert', authors: 'Md Fahim Sikder', pages: '8-23',
         url: 'https://proceedings.mlr.press/v350/sikder26a.html',
@@ -272,7 +272,7 @@ const searched = JSON.stringify(searchTree)
 if (!searched.includes(t('action.pdf'))) throw new Error('search result has no PDF control')
 if (!searched.includes(t('action.abstract'))) throw new Error('search result has no abstract toggle')
 if (!searched.includes('匹配 2 篇')) throw new Error('search result count missing')
-if (!searched.includes('显示 1 篇')) throw new Error('search shown-count missing')
+if (!searched.includes('第 1–1 篇') || !searched.includes(t('feed.next'))) throw new Error('search pagination missing')
 console.log('search results render with a PDF control, an abstract toggle, and a count')
 
 // 6. an expanded abstract shows its text
@@ -628,10 +628,11 @@ mod.handleStreamEvent({ kind: 'state' }, streamActions)
 mod.handleStreamEvent({ kind: 'pending' }, streamActions)
 if (streamLog.join(',') !== 'load,loadPending') throw new Error(`state/pending notices refetched wrong (${streamLog})`)
 streamLog.length = 0
-mod.handleStreamEvent({ kind: 'search', query: 'fairness', total: 2, indexed: 828, items: [{ key: 'k1', title: 'X' }] }, streamActions)
+mod.handleStreamEvent({ kind: 'search', query: 'fairness', total: 2, indexed: 828, page: 1, pages: 2, limit: 1, filters: { volume: 'v350' }, items: [{ key: 'k1', title: 'X' }] }, streamActions)
 const searchNotice = streamLog.find((entry) => Array.isArray(entry) && entry[0] === 'search')
 if (searchNotice === undefined) throw new Error('search notice did not set the search state')
 if (searchNotice[1].payload.total !== 2 || searchNotice[1].payload.items.length !== 1) throw new Error('search notice lost the payload')
+if (searchNotice[1].filters.volume !== 'v350' || searchNotice[1].filters.limit !== 1 || searchNotice[1].payload.pages !== 2) throw new Error('search notice lost pagination')
 if (!streamLog.some((entry) => Array.isArray(entry) && entry[0] === 'view' && entry[1] === 'search')) throw new Error('search notice did not switch the tab')
 streamLog.length = 0
 mod.handleStreamEvent({ kind: 'agent', tool: 'paper_search', phase: 'start' }, streamActions)
