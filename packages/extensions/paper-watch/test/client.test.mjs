@@ -42,6 +42,7 @@ const React = {
 
 const requireShim = (name) => {
   if (name === 'react') return React
+  if (name === '@deepseek-ai/dsh-client-ui-primitives') return { MarkdownText: ({ text }) => text }
   throw new Error(`unexpected require(${name})`)
 }
 

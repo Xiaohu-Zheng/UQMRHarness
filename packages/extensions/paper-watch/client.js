@@ -15,8 +15,7 @@
  * the same web server, so the panel works in the served Web page and in the
  * Desktop window (whose protocol handler forwards unknown paths to its Host).
  *
- * No Harness Client package is imported as a module; React comes from the browser
- * module table.
+ * React and the shared Markdown renderer come from the browser module table.
  */
 
 window.__ModuleLoader__.load({
@@ -24,6 +23,7 @@ window.__ModuleLoader__.load({
   factory(require) {
     const React = require('react')
     const h = React.createElement
+    const { MarkdownText } = require('@deepseek-ai/dsh-client-ui-primitives')
 
     /** This plugin's identity: package name, panel id, and locale namespace. */
     const ID = '@deepseek-ai/dsh-paper-watch'
@@ -142,8 +142,39 @@ window.__ModuleLoader__.load({
       'pending.planMissing': '方案尚未生成。先点「制定方案」把任务发到对话，智能体分析 PDF 后会写入方案文件，再点「查看方案」读取。',
       'pending.planSave': '保存方案',
       'pending.planSaved': '方案已保存。内容有改动，之前的审定已撤销，需重新审定。',
-      'pending.planClose': '收起',
-      'pending.planEditLead': '请读取并修改当前工作区根目录 ArchReproPlan 文件夹下的指定方案文件，改完概述修改内容。我会在后续消息里说明具体修改要求。',
+      'pending.planBack': '返回待归档',
+      'pending.planSource': '源码',
+      'pending.planPreview': '预览',
+      'pending.planReload': '重新读取',
+      'pending.planReloaded': '已读取最新方案',
+      'pending.planDirty': '未保存',
+      'pending.planDiscard': '方案有未保存的编辑或未发送的修改要求，确定放弃吗？',
+      'pending.planConflict': '方案文件已变化。请先复制需要保留的内容，再重新读取。',
+      'pending.planSwitched': '会话或工作区已切换。请回到原会话，或返回待归档重新打开方案。',
+      'pending.planEmpty': '方案内容为空，可切换到源码编辑。',
+      'pending.planSaveFirst': '请先保存方案，再发给对话修改',
+      'pending.planRevision': '修改方案',
+      'pending.planScope': '修改范围',
+      'pending.planWhole': '全文',
+      'pending.planSelection': '选中内容',
+      'pending.planTip': '划选段落，可让对话只修改选中内容',
+      'pending.planPlaceholder': '希望如何修改？例如，补充表 2 的复现实验，注明随机种子和评价指标。',
+      'pending.planSteps': '细化复现步骤',
+      'pending.planStepsText': '将复现步骤拆成可执行的任务，逐项列出输入、操作和预期输出。',
+      'pending.planData': '补充数据来源',
+      'pending.planDataText': '补充数据集的获取方式、预处理流程和训练集与测试集的划分依据。',
+      'pending.planCriteria': '完善验收标准',
+      'pending.planCriteriaText': '对照论文中的实验结果，列出评价指标、参考值和可接受的误差范围。',
+      'pending.planReview': '预览消息',
+      'pending.planSend': '发送到当前对话',
+      'pending.planEdit': '返回编辑',
+      'pending.planClose': '关闭修改面板',
+      'pending.planRequest': '修改要求',
+      'pending.planEditLead': '请读取下列复现归档方案，按指定范围和要求修改原文件，保留无关内容。完成后概述改动。只修改方案，不执行复现或归档。',
+      'pending.planRefreshHint': '智能体完成后，点击「重新读取」查看修改。',
+      'pending.planSection': '章节「{title}」',
+      'pending.planLong': '选中内容超过 4,000 字符，请缩短选区或选择章节。',
+      'pending.planCloseDraft': '放弃未发送的修改要求？',
       'pending.planEditButton': '发给对话修改',
       'pending.planEditSent': '方案修改任务已发送到当前会话',
       'pending.approve': '审定通过',
@@ -325,8 +356,39 @@ window.__ModuleLoader__.load({
       'pending.planMissing': 'No plan yet. Press "Draft plan" to send the task into the conversation; the agent writes the plan file after analysing the PDF, then press "View plan" to read it.',
       'pending.planSave': 'Save plan',
       'pending.planSaved': 'Plan saved. The content changed, so a previous approval was cleared — approve again before executing.',
-      'pending.planClose': 'Collapse',
-      'pending.planEditLead': 'Read and revise the named plan file under the ArchReproPlan folder at the workspace root, then summarise what you changed. I will state the concrete revision requests in follow-up messages.',
+      'pending.planBack': 'Back to archive',
+      'pending.planSource': 'Source',
+      'pending.planPreview': 'Preview',
+      'pending.planReload': 'Reload file',
+      'pending.planReloaded': 'Latest plan loaded',
+      'pending.planDirty': 'Unsaved',
+      'pending.planDiscard': 'Discard unsaved edits or unsent revision instructions?',
+      'pending.planConflict': 'The file has changed. Copy any edits you want to keep, then reload it.',
+      'pending.planSwitched': 'The session or workspace changed. Return to the original chat or reopen the plan from the archive.',
+      'pending.planEmpty': 'This plan is empty. Switch to Source to edit it.',
+      'pending.planSaveFirst': 'Save the plan before requesting edits',
+      'pending.planRevision': 'Revise plan',
+      'pending.planScope': 'Scope',
+      'pending.planWhole': 'Whole plan',
+      'pending.planSelection': 'Selection',
+      'pending.planTip': 'Highlight a passage to revise just that part.',
+      'pending.planPlaceholder': 'Describe your changes, e.g. add a reproduction of Table 2 with seeds and evaluation metrics.',
+      'pending.planSteps': 'Expand steps',
+      'pending.planStepsText': 'Break down the reproduction into tasks with inputs, actions and expected outputs.',
+      'pending.planData': 'Data sources',
+      'pending.planDataText': 'Specify dataset access, preprocessing, and how training and test sets are split.',
+      'pending.planCriteria': 'Acceptance criteria',
+      'pending.planCriteriaText': 'List evaluation metrics, reference values from the paper and acceptable error ranges.',
+      'pending.planReview': 'Preview message',
+      'pending.planSend': 'Send to current chat',
+      'pending.planEdit': 'Edit instructions',
+      'pending.planClose': 'Close revision panel',
+      'pending.planRequest': 'Instructions',
+      'pending.planEditLead': 'Read the following plan and edit the original file within the requested scope. Preserve unrelated content and summarise the changes. Do not run the reproduction or archive the paper.',
+      'pending.planRefreshHint': 'Reload the file after the agent finishes.',
+      'pending.planSection': 'Section “{title}”',
+      'pending.planLong': 'Select up to 4,000 characters or choose a section.',
+      'pending.planCloseDraft': 'Discard the unsent instructions?',
       'pending.planEditButton': 'Send to chat for edits',
       'pending.planEditSent': 'Plan revision task sent to the current conversation',
       'pending.approve': 'Approve plan',
@@ -528,10 +590,10 @@ window.__ModuleLoader__.load({
 .pw-title-link, .pw-title-text { color: var(--pw-ink); font-size: 15px; font-weight: 600; line-height: 1.43; overflow-wrap: anywhere; text-decoration: none; }
 .pw-title-link svg { width: 14px; height: 14px; margin-left: 4px; vertical-align: -1px; color: var(--pw-muted); }
 .pw-authors, .pw-note { color: var(--pw-muted); font-size: 12.5px; line-height: 1.5; overflow-wrap: anywhere; }
-.pw-abstract, .pw-archive, .pw-plan { border-radius: 10px; padding: 11px 13px; background: color-mix(in srgb, var(--pw-soft) 50%, var(--pw-surface)); overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
+.pw-abstract, .pw-archive { border-radius: 10px; padding: 11px 13px; background: color-mix(in srgb, var(--pw-soft) 50%, var(--pw-surface)); overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
 .pw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; padding-top: 8px; margin-top: 2px; border-top: 1px solid var(--pw-line); }
 .pw-card { padding-bottom: 10px; gap: 7px; }
-.pw-actions-flush, .pw-plan > .pw-actions { border: none; padding: 0; }
+.pw-actions-flush { border: none; padding: 0; }
 .pw-link-btn { gap: 5px; padding: 0 7px; }
 .pw-link-btn[aria-expanded="true"], .pw-save { color: var(--pw-accent); background: var(--pw-soft); }
 .pw-link-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
@@ -549,9 +611,72 @@ window.__ModuleLoader__.load({
 .pw-tile svg { width: 18px; height: 18px; }
 .pw-src-head { display: flex; align-items: center; gap: 8px; }
 .pw-src-name { flex: 1; font-weight: 600; overflow-wrap: anywhere; }
-.pw-src-url, .pw-plan-file { flex: 1; font-size: 12px; overflow-wrap: anywhere; color: var(--pw-muted); }
-.pw-plan, .pw-archive { display: flex; flex-direction: column; gap: 8px; }
-.pw-plan-editor { flex: auto; resize: vertical; width: 100%; min-height: 180px; line-height: 1.65; padding: 12px; background: var(--pw-surface); border-radius: 8px; border: 1px solid var(--pw-line); }
+.pw-src-url { flex: 1; font-size: 12px; overflow-wrap: anywhere; color: var(--pw-muted); }
+.pw-archive { display: flex; flex-direction: column; gap: 8px; }
+.pw-body:has(> .pw-reader) { padding: 0; overflow: hidden; }
+.pw-page:has(.pw-reader) .pw-head > .pw-notice { display: none; }
+.pw-page:has(.pw-reader) .pw-head { padding-bottom: 0; }
+.pw-reader { display: flex; flex-direction: column; height: 100%; background: var(--pw-surface); color: var(--pw-ink); }
+.pw-reader-top, .pw-reader-file, .pw-reader-foot, .pw-revise-head, .pw-revise-actions {
+  display: flex; flex: none; align-items: center; gap: 9px; min-width: 0;
+}
+.pw-reader-top { padding: 12px 18px 6px 9px; justify-content: space-between; }
+.pw-reader-top > button { color: var(--pw-accent); font-weight: 600; }
+.pw-reader-modes { display: flex; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
+.pw-reader-modes button { min-width: 72px; }
+.pw-reader-modes button[aria-pressed=true] { background: var(--pw-surface); color: var(--pw-accent); font-weight: 600; box-shadow: 0 1px 4px rgb(34 23 76 / 13%); }
+.pw-reader-file { padding: 0 16px 9px 20px; color: var(--pw-muted); font-size: 12px; border-bottom: 1px solid var(--pw-line); }
+.pw-doc-icon svg, .pw-revise-head > svg, .pw-reader .pw-empty > svg { flex: none; width: 17px; height: 17px; }
+.pw-doc-icon { display: grid; place-items: center; color: var(--pw-accent); }
+.pw-file-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pw-unsaved { flex: none; color: var(--pw-accent); font-weight: 600; }
+.pw-unsaved::before { display: inline-block; content: ""; width: 6px; height: 6px; margin: 0 5px 2px 0; border-radius: 50%; background: currentColor; }
+.pw-reader-preview, .pw-plan-editor {
+  width: 100%; min-height: 0; flex: 1; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
+  padding: clamp(18px, 4cqi, 36px) clamp(16px, 4.8cqi, 52px) 48px; outline-offset: -3px;
+}
+.pw-reader-preview > div { max-width: 820px; margin: 0 auto; font-size: 15px; line-height: 1.85; }
+.pw-reader-preview :is(h1,h2,h3,h4) { line-height: 1.45; letter-spacing: -.01em; text-wrap: pretty; }
+.pw-reader-preview h1 { font-size: clamp(20px, 3.4cqi, 26px); font-weight: 670; }
+.pw-reader-preview h2 { font-size: 19px; font-weight: 650; }
+.pw-reader-preview h3 { font-size: 16px; }
+.pw-reader-preview > div > :first-child { margin-top: 0; }
+.pw-reader-preview blockquote, .pw-quote { padding: 10px 16px; margin-inline: 0; color: var(--pw-muted); background: color-mix(in srgb, var(--pw-soft) 65%, var(--pw-surface)); border-left: 3px solid var(--pw-edge); border-radius: 0 10px 10px 0; }
+.pw-reader-preview blockquote p { margin-block: 4px; }
+.pw-page .pw-plan-editor { resize: none; outline-offset: -3px; font: 14px/1.8 ui-monospace, Consolas, monospace; tab-size: 2; border-radius: 0; }
+.pw-reader-foot, .pw-revise { border-top: 1px solid var(--pw-line); background: var(--pw-surface); box-shadow: 0 -4px 18px rgb(30 22 76 / 3%); }
+.pw-reader-foot { justify-content: flex-end; flex-wrap: wrap; padding: 12px 18px; }
+.pw-reader-foot .pw-hint { margin-right: auto; }
+.pw-reader-foot .pw-hint { flex: 1; min-width: 130px; }
+.pw-reader-foot .pw-btn { min-height: 35px; }
+.pw-reader-foot .pw-hint:empty { display: none; }
+.pw-reader > .pw-notice { flex: none; margin: 6px 14px; max-height: 18%; overflow: auto; }
+.pw-revise { flex: none; display: flex; flex-direction: column; gap: 11px; max-height: 72%; overflow: auto; padding: 13px 18px 16px; }
+.pw-revise-head > svg { color: var(--pw-accent); }
+.pw-revise-head strong { white-space: nowrap; }
+.pw-revise-head .pw-select { min-height: 30px; max-width: 55%; padding-block: 4px; text-overflow: ellipsis; }
+.pw-revise-head .pw-icon-btn, .pw-revise-actions .pw-btn-primary { margin-left: auto; }
+.pw-revise .pw-quote { flex: none; margin: 0; max-height: 72px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pw-instructions, .pw-message { flex: none; padding: 11px 13px; border-radius: 11px; background: var(--dsw-alias-bg-layer-1); color: var(--pw-ink); font: inherit; line-height: 1.7; }
+.pw-instructions { resize: vertical; min-height: 76px; border: 1px solid var(--dsw-alias-border-l3); }
+.pw-message { margin: 0; max-height: 32vh; white-space: pre-wrap; overflow-wrap: anywhere; overflow: auto; user-select: text; }
+.pw-revise-actions { flex-wrap: wrap; gap: 6px; }
+.pw-revise-actions .pw-suggest { background: var(--pw-soft); color: var(--pw-accent); border-radius: 14px; }
+.pw-revise-actions .pw-suggest svg { width: 13px; height: 13px; }
+@media (prefers-reduced-motion: no-preference) {
+  .pw-revise { animation: pw-reveal .18s ease-out; }
+  @keyframes pw-reveal { from { opacity: 0; transform: translateY(6px); } }
+}
+@container pw-panel (max-width: 480px) {
+  .pw-reader-top { padding: 9px 10px 4px 2px; gap: 2px; }
+  .pw-reader-modes button { min-width: 0; }
+  .pw-reader-file, .pw-reader-foot, .pw-revise { padding-inline: 12px; }
+  .pw-reader-foot .pw-hint { flex-basis: 100%; }
+  .pw-reader-foot .pw-selection-hint { display: none; }
+  .pw-revise-head { gap: 5px; }
+  .pw-reader-preview > div { font-size: 14px; }
+}
+
 .pw-verdict-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
 .pw-verdict { font-size: 12px; line-height: 18px; font-weight: 500; }
 .pw-verdict-worth { color: var(--dsw-alias-state-business-primary); }
@@ -949,6 +1074,11 @@ window.__ModuleLoader__.load({
 
     function Glyph({ name }) {
       const paths = {
+        source: 'm7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+        preview: 'M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14',
+        save: 'M5 3h12l4 4v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM8 3v6h8V3M8 21v-7h8v7',
+        close: 'M6 6l12 12M18 6 6 18',
+        send: 'M21 3 3 10l8 3 3 8 7-18ZM11 13 21 3',
         history: 'M3 8a9 9 0 1 1 0 8M3 3v5h5m4-1v5l3 2',
         check: 'M5 12l4 4L19 6', ignore: 'M5 12h14',
         down: 'M6 9l6 6 6-6', open: 'M7 17 17 7M7 7h10v10',
@@ -1223,6 +1353,7 @@ window.__ModuleLoader__.load({
       const [statuses, setStatuses] = React.useState({})
       const [planTarget, setPlanTarget] = React.useState(null)
       const bodyRef = React.useRef(null)
+      const planGuard = React.useRef(null)
       const refreshFeed = () => setRevision(n => n + 1)
       const current = options[view] ?? { filter: 'allCount', page: 1, sort: 'newest' }
       const change = patch => {
@@ -1360,7 +1491,7 @@ window.__ModuleLoader__.load({
           let event = null
           try { event = JSON.parse(message.data) } catch { return }
           if (event?.kind === 'history') refreshFeed()
-          handleStreamEvent(event, { load, loadPending, setSearch, setView, setAgentBusy })
+          handleStreamEvent(event, { load, loadPending, setSearch, setView: id => { if (!planGuard.current) setView(id) }, setAgentBusy })
         }
         return () => { stream.close() }
       }, [])
@@ -1637,8 +1768,7 @@ window.__ModuleLoader__.load({
       /**
        * Resolve the conversation, workspace, and plan file name, then send the
        * lines the task builder returns. Every pending-entry task carries the
-       * ArchReproPlan path: the plan-first task writes it, the revision and
-       * execution tasks read it.
+       * ArchReproPlan path. Drafting writes the file and execution reads it.
        * @param entry - the pending-archive entry.
        * @param buildLines - `(fileName) => string[]` for the task text.
        * @param sentMessage - copy for a successful send.
@@ -1695,21 +1825,14 @@ window.__ModuleLoader__.load({
         ], t('pending.sent'))
       }, [t, props.sessions])
 
-      /**
-       * Send the plan-revision task: the agent reads and revises the plan
-       * file in the workspace; the user states the concrete requests in the
-       * follow-up messages.
-       * @param entry - the pending-archive entry.
-       * @returns `{ ok, message }`.
-       */
-      const sendPlanEditTask = React.useCallback(async (entry) => {
-        if (props.sessions === undefined) return { ok: false, message: t('send.noSession') }
-        return sendPendingTask(entry, (fileName) => [
-          t('pending.planEditLead'),
-          `${t('send.fieldTitle')}：${entry.title}`,
-          `${t('pending.planFile')}：ArchReproPlan/${fileName}`,
-        ], t('pending.planEditSent'))
-      }, [t, props.sessions])
+      // Freeze the exact text for review, including any available library reference.
+      const buildRevision = (plan, scope, instructions) => withLibraryPdf([
+        t('pending.planEditLead'),
+        `${t('send.fieldTitle')}：${plan.entry.title}`,
+        `${t('pending.planFile')}：ArchReproPlan/${plan.fileName}`,
+        `${t('pending.planScope')}：${scope}`,
+        `${t('pending.planRequest')}：\n${instructions}`,
+      ], plan.entry, plan.entry.key)
 
       /**
        * Send the approved plan's five-step execution task. The panel offers
@@ -1803,12 +1926,13 @@ window.__ModuleLoader__.load({
               ].map(({ id, icon, count }) => h('button', {
                 key: id, type: 'button', className: 'pw-tab', role: 'tab', 'aria-selected': view === id,
                 onClick: () => {
+                  if (id !== view && planGuard.current && !planGuard.current()) return
                   setView(id)
                   if (id === 'pending') void loadPending()
                 },
               }, h(icon), t(`tab.${id}`),
               count > 0 ? h('span', { className: 'pw-tab-count' }, String(count)) : null))),
-            h('button', { type: 'button', className: 'pw-manage', onClick: openSources, 'aria-label': t('action.manage'), title: t('action.manage') },
+            h('button', { type: 'button', className: 'pw-manage', onClick: () => { if (!planGuard.current || planGuard.current()) openSources() }, 'aria-label': t('action.manage'), title: t('action.manage') },
               h(IconSliders), h('span', null, t('action.manage')))),
         // A full sweep runs for minutes: a labelled strip with a real progress bar
         // rather than an indeterminate spinner that never seems to move.
@@ -1943,7 +2067,7 @@ window.__ModuleLoader__.load({
             onExport: exportPending,
             onSend: sendPendingEntry,
             onExecute: sendExecuteTask,
-            onEditPlan: sendPlanEditTask,
+            buildRevision, planGuard, bodyRef,
             sessions: props.sessions,
             savingLib,
             onSaveLibrary: (entry) => {
@@ -2147,18 +2271,196 @@ window.__ModuleLoader__.load({
           })))
     }
 
+    /** Review a single file in the workspace and session that opened it. */
+    function PlanReader({ t, plan, sessions, buildRevision, planGuard, onReload, onBack }) {
+      const [file, setFile] = React.useState(plan)
+      const [content, setContent] = React.useState(plan.content)
+      const [source, setSource] = React.useState(false)
+      const [busy, setBusy] = React.useState('')
+      const [notice, setNotice] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const preview = React.useRef(null)
+      const editor = React.useRef(null)
+      const selection = React.useRef('')
+      const dirty = content !== file.content
+      // Avoid re-rendering hidden math and code blocks on every keystroke.
+      const markdown = source ? file.content : content
+      const path = 'ArchReproPlan/' + file.fileName
+      const copy = key => t('pending.plan' + key)
+      const leave = () => !busy && ((!dirty && !draft?.text.trim()) || window.confirm(copy('Discard')))
+      React.useEffect(() => {
+        planGuard.current = leave
+        return () => { planGuard.current = null }
+      })
+
+      const checkSession = () => {
+        const { current, byId } = sessions.list.getSnapshot()
+        if (current !== plan.sessionId || byId[current]?.cwd !== plan.cwd) throw new Error(copy('Switched'))
+      }
+      const run = async (name, action) => {
+        if (busy) return
+        setBusy(name)
+        setNotice(null)
+        try {
+          checkSession()
+          await action()
+        } catch (error) {
+          setNotice({ error: true, text: String(error?.message ?? error) })
+        } finally {
+          setBusy('')
+        }
+      }
+      const checkFile = async () => {
+        const latest = await readPlan(plan.cwd, plan.entry.key)
+        checkSession()
+        if (!latest.exists || latest.fileName !== file.fileName || latest.content !== file.content) {
+          throw new Error(copy('Conflict'))
+        }
+      }
+      const save = () => run('save', async () => {
+        await checkFile()
+        await savePlan(plan.cwd, plan.entry.key, content)
+        setFile({ ...file, content })
+        setNotice({ text: copy('Saved') })
+        void onReload()
+      })
+      const reload = () => {
+        if (!leave()) return
+        void run('reload', async () => {
+          const latest = await readPlan(plan.cwd, plan.entry.key)
+          checkSession()
+          setFile({ ...latest, content: latest.content ?? '' })
+          setContent(latest.content ?? '')
+          setDraft(null)
+          selection.current = ''
+          setNotice({ text: copy('Reloaded') })
+          void onReload()
+        })
+      }
+      const capture = () => {
+        const range = window.getSelection()
+        selection.current = range && preview.current.contains(range.anchorNode)
+          && preview.current.contains(range.focusNode) ? range.toString().trim() : ''
+      }
+      const revise = () => {
+        const input = editor.current
+        const quote = source ? input.value.slice(input.selectionStart, input.selectionEnd).trim() : selection.current
+        const headings = Array.from(preview.current.querySelectorAll('h1,h2,h3,h4,h5,h6'), node => node.textContent.trim()).filter(Boolean)
+        const scopes = [{ label: copy('Whole'), value: copy('Whole') }]
+        const excerpt = quote.length <= 4000 ? quote : ''
+        if (excerpt) scopes.push({ label: copy('Selection'), value: copy('Selection') + '\n' + excerpt, excerpt })
+        const counts = new Map()
+        for (const title of headings) {
+          const n = (counts.get(title) ?? 0) + 1
+          counts.set(title, n)
+          const label = n === 1 ? title : title + ' (' + n + ')'
+          scopes.push({ label, value: fill(copy('Section'), { title: label }) })
+        }
+        setNotice(quote.length > 4000 ? { error: true, text: copy('Long') } : null)
+        setDraft({ scopes, index: excerpt ? 1 : 0, text: '', message: '' })
+      }
+      const review = () => run('review', async () => {
+        const message = await buildRevision({ ...plan, fileName: file.fileName }, draft.scopes[draft.index].value, draft.text.trim())
+        setDraft({ ...draft, message })
+      })
+      const send = () => run('send', async () => {
+        await checkFile()
+        const conversation = sessions.scope(plan.sessionId)?.get('conversation')
+        if (!conversation) throw new Error(t('send.noSession'))
+        await conversation.send(draft.message)
+        setDraft(null)
+        setNotice({ text: copy('EditSent') + ' · ' + copy('RefreshHint') })
+      })
+      const button = (label, onClick, icon, options = {}) => h('button', {
+        type: 'button', className: 'pw-btn', onClick, disabled: !!busy, ...options,
+      }, icon, label)
+      const mode = (isSource, key) => button(copy(key), () => {
+        selection.current = ''
+        setSource(isSource)
+      }, h(Glyph, { name: key.toLowerCase() }), { className: 'pw-link-btn', 'aria-pressed': source === isSource })
+      const spin = h('span', { className: 'pw-spin', 'aria-hidden': true })
+      return h('section', { className: 'pw-reader', 'aria-label': copy('Title') },
+        h('div', { className: 'pw-reader-top' },
+          button(copy('Back'), () => { if (leave()) onBack() }, h(IconBack), { className: 'pw-link-btn' }),
+          h('div', { className: 'pw-reader-modes', role: 'group', 'aria-label': copy('Title') },
+            mode(true, 'Source'), mode(false, 'Preview'))),
+        h('div', { className: 'pw-reader-file' },
+          h('span', { className: 'pw-doc-icon' }, h(IconArchive)),
+          h('span', { className: 'pw-file-text', title: path }, path),
+          dirty ? h('span', { className: 'pw-unsaved' }, copy('Dirty')) : null,
+          button(null, reload, busy === 'reload' ? spin : h(IconRefresh), {
+            className: 'pw-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
+          })),
+        !file.exists ? h('div', { className: 'pw-empty' }, h(IconArchive), copy('Missing')) : h(React.Fragment, null,
+          h('article', { className: 'pw-reader-preview', ref: preview, hidden: source, tabIndex: 0,
+            onMouseUp: capture, onKeyUp: capture, 'aria-label': copy('Preview') },
+          markdown.trim() ? h(MarkdownText, { text: markdown }) : h('div', { className: 'pw-empty' }, copy('Empty'))),
+          h('textarea', {
+            className: 'pw-input pw-plan-editor', hidden: !source, ref: editor, value: content,
+            'aria-label': copy('Title'), readOnly: !!busy || !!draft, spellCheck: false,
+            onChange: event => { setContent(event.target.value); setNotice(null) },
+          })),
+        notice && h('div', { className: 'pw-notice' + (notice.error ? ' pw-notice-error' : ''),
+          role: notice.error ? 'alert' : 'status' }, notice.text),
+        !file.exists ? null : draft
+          ? h(RevisionPanel, { copy, draft, setDraft, busy, review, send, button, spin })
+          : h('div', { className: 'pw-reader-foot' },
+            h('span', { className: dirty ? 'pw-hint' : 'pw-hint pw-selection-hint' }, copy(dirty ? 'SaveFirst' : 'Tip')),
+            button(copy('Save'), save, busy === 'save' ? spin : h(Glyph, { name: 'save' }),
+              { disabled: !dirty || !!busy, className: dirty ? 'pw-btn pw-btn-primary' : 'pw-btn' }),
+            button(copy('EditButton'), revise, h(IconChat), {
+              className: dirty ? 'pw-btn' : 'pw-btn pw-btn-primary', disabled: dirty || !!busy,
+              title: dirty ? copy('SaveFirst') : copy('EditButton'),
+            })))
+    }
+
+    /** The second step displays exactly the string that will be sent. */
+    function RevisionPanel({ copy, draft, setDraft, busy, review, send, button, spin }) {
+      const patch = fields => setDraft({ ...draft, ...fields })
+      const close = () => {
+        if (!draft.text.trim() || window.confirm(copy('CloseDraft'))) setDraft(null)
+      }
+      return h('div', { className: 'pw-revise', role: 'region', 'aria-label': copy('Revision') },
+        h('div', { className: 'pw-revise-head' },
+          h(IconSpark), h('strong', null, copy(draft.message ? 'Review' : 'Revision')),
+          !draft.message && h('select', { className: 'pw-select', 'aria-label': copy('Scope'), disabled: !!busy,
+            value: draft.index, onChange: event => patch({ index: Number(event.target.value) }) },
+          draft.scopes.map(({ label }, i) => h('option', { key: i, value: i }, label))),
+          button(null, close, h(Glyph, { name: 'close' }), {
+            className: 'pw-icon-btn', 'aria-label': copy('Close'), title: copy('Close'),
+          })),
+        draft.message
+          ? h('pre', { className: 'pw-message', tabIndex: 0 }, draft.message)
+          : h(React.Fragment, null,
+            draft.scopes[draft.index].excerpt && h('blockquote', { className: 'pw-quote' }, draft.scopes[draft.index].excerpt),
+            h('textarea', { autoFocus: true, className: 'pw-instructions', rows: 3, value: draft.text,
+              disabled: !!busy, placeholder: copy('Placeholder'), 'aria-label': copy('Request'),
+              onChange: event => patch({ text: event.target.value }) })),
+        h('div', { className: 'pw-revise-actions' },
+          draft.message
+            ? button(copy('Edit'), () => patch({ message: '' }), h(IconBack), { className: 'pw-link-btn' })
+            : ['Steps', 'Data', 'Criteria'].map(key => button(copy(key), () => {
+              const hint = copy(key + 'Text')
+              if (!draft.text.includes(hint)) patch({ text: [draft.text.trimEnd(), hint].filter(Boolean).join('\n') })
+            }, h(IconPlus), { key, className: 'pw-link-btn pw-suggest' })),
+          button(copy(draft.message ? 'Send' : 'Review'), draft.message ? send : review,
+            busy ? spin : h(Glyph, { name: draft.message ? 'send' : 'preview' }), {
+              className: 'pw-btn pw-btn-primary', disabled: !!busy || !draft.text.trim(),
+            })))
+    }
+
     /**
      * The pending-archive view: what is queued for the UQMRLab library.
      * @param props - copy, the queue, and the remove/export handlers.
      * @returns the view element.
      */
-    function PendingArchive({ actions, planTarget, onPlanOpened, t, pending, onReload, onRemove, onExport, onSend, onExecute, onEditPlan, sessions, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
+    function PendingArchive({ actions, planTarget, onPlanOpened, t, pending, onReload, onRemove, onExport, onSend, onExecute, buildRevision, planGuard, bodyRef, sessions, savingLib, onSaveLibrary, libDup, onDismissDup, onForceSave }) {
       const [busy, setBusy] = React.useState('')
       const [sendBusy, setSendBusy] = React.useState('')
       const [notice, setNotice] = React.useState(null)
-      // The inline plan view: one entry's ArchReproPlan text being read or edited.
+      const listPosition = React.useRef(0)
       const [planView, setPlanView] = React.useState(null)
-      // The entry key whose plan file is being read, saved, or approved.
+      // The entry key whose plan file is being read or approved.
       const [planBusy, setPlanBusy] = React.useState('')
 
       /** Run one conversation-task prop and surface its outcome as the inline notice. */
@@ -2185,7 +2487,7 @@ window.__ModuleLoader__.load({
         return typeof cwd === 'string' && cwd.length > 0 ? cwd : null
       }
 
-      /** Read one entry's plan file and open the inline editor. */
+      /** Open the plan in the session that owns its workspace. */
       const openPlan = async (entry) => {
         if (planBusy !== '') return
         const cwd = workspaceCwd()
@@ -2193,12 +2495,14 @@ window.__ModuleLoader__.load({
           setNotice({ tone: 'error', text: t('pending.noWorkspace') })
           return
         }
+        const sessionId = sessions.list.getSnapshot().current
         setPlanBusy(entry.key)
         setNotice(null)
         try {
           const plan = await readPlan(cwd, entry.key)
+          listPosition.current = bodyRef.current?.scrollTop ?? 0
           setPlanView({
-            entry,
+            entry, cwd, sessionId,
             fileName: typeof plan.fileName === 'string' ? plan.fileName : '',
             content: typeof plan.content === 'string' ? plan.content : '',
             exists: plan.exists === true,
@@ -2210,28 +2514,9 @@ window.__ModuleLoader__.load({
         }
       }
 
-      /** Save the edited plan text back; the Host clears a stale approval. */
-      const writePlanBack = async () => {
-        const view = planView
-        if (view === null || planBusy !== '') return
-        const cwd = workspaceCwd()
-        if (cwd === null) {
-          setNotice({ tone: 'error', text: t('pending.noWorkspace') })
-          return
-        }
-        setPlanBusy(view.entry.key)
-        try {
-          await savePlan(cwd, view.entry.key, view.content)
-          // The saved text no longer equals the approved text, so the re-approval
-          // must be explicit before the execution task may run.
-          setNotice({ tone: 'note', text: t('pending.planSaved') })
-          void onReload()
-        } catch (error) {
-          setNotice({ tone: 'error', text: `${t('status.error')}: ${String(error?.message ?? error)}` })
-        } finally {
-          setPlanBusy('')
-        }
-      }
+      React.useEffect(() => {
+        if (!planView && bodyRef.current) bodyRef.current.scrollTop = listPosition.current
+      }, [planView])
 
       /** Stamp one entry's plan approval; execution stays hidden until it exists. */
       const grantApproval = async (entry) => {
@@ -2272,6 +2557,13 @@ window.__ModuleLoader__.load({
         void openPlan(planTarget)
         onPlanOpened()
       }, [planTarget])
+
+      if (planView) {
+        return h(PlanReader, {
+          t, plan: planView, sessions, buildRevision, planGuard, onReload,
+          onBack: () => setPlanView(null),
+        })
+      }
 
       if (pending.phase === 'loading') {
         return h('div', { className: 'pw-stack' },
@@ -2383,29 +2675,7 @@ window.__ModuleLoader__.load({
                 t, dup: libDup[entry.key],
                 onDismiss: () => onDismissDup(entry.key),
                 onForce: () => onForceSave(entry.key),
-              }),
-            planView !== null && planView.entry.key === entry.key
-              ? h('div', { className: 'pw-plan' },
-                h('div', { className: 'pw-actions' },
-                  h('span', { className: 'pw-plan-file', title: `ArchReproPlan/${planView.fileName}` }, `ArchReproPlan/${planView.fileName}`),
-                  h('button', { type: 'button', className: 'pw-link-btn', onClick: () => setPlanView(null) }, t('pending.planClose'))),
-                planView.exists === false
-                  ? h('div', { className: 'pw-empty' }, t('pending.planMissing'))
-                  : h('textarea', {
-                    className: 'pw-input pw-plan-editor',
-                    value: planView.content,
-                    rows: 14,
-                    'aria-label': t('pending.planTitle'),
-                    onChange: (event) => setPlanView({ ...planView, content: event.target.value }),
-                  }),
-                planView.exists === false
-                  ? null
-                  : h('div', { className: 'pw-actions' },
-                    h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: planBusy !== '', onClick: () => { void writePlanBack() } }, t('pending.planSave')),
-                    onEditPlan === undefined
-                      ? null
-                      : h('button', { type: 'button', className: 'pw-link-btn', disabled: sendBusy !== '', onClick: () => { void runTask(onEditPlan, entry) } }, t('pending.planEditButton'))))
-              : null)))))
+              }))))))
     }
 
     /**
