@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cvfIndex, cvfPapers, cvfPresets, cvfWorkshops, readCvf } from '../lib/cvf.js'
+import { cvfIndex, cvfPapers, cvfPresets, cvfWorkshops, readCvf, verifiedCvfCatalog } from '../lib/cvf.js'
 import { readReviewCatalog } from '../lib/conferences.js'
 import { normalizeSource } from '../lib/sources.js'
 import { rawSources } from '../lib/user-sources.js'
@@ -13,11 +13,13 @@ const menu = '<a href="/CVPR2026_workshops/Graphs">Graph workshop</a>'
 const paper = (edition, name) => '<dt><a href="/content/' + edition + '/html/' + name
   + '_paper.html">A &amp; B</a></dt><input name="query_author" value="Ada">'
 
-test('CVF catalogs distinguish main, other and workshop series and retain all editions', () => {
+test('CVF catalogs distinguish main, other and workshop series and retain all editions', async () => {
   const editions = cvfIndex(index)
   assert.equal(editions.length, 4)
   const rows = [...editions, ...cvfWorkshops(menu, editions.find(row => row.track === 'workshops'))]
-  const presets = cvfPresets(rows)
+  assert.ok(!cvfPresets(rows).some(p => p.category === 'other'))
+  const verified = await verifiedCvfCatalog(rows, async () => ok(paper('CVPR2026F', 'Findings')))
+  const presets = cvfPresets(verified)
   assert.deepEqual(presets.map(p => p.category).sort(), ['main', 'other', 'workshop'])
   for (const { entry } of [...presets, ...PROVIDER_PRESETS]) {
     const { source } = normalizeSource(entry, {}, 0)
@@ -25,6 +27,15 @@ test('CVF catalogs distinguish main, other and workshop series and retain all ed
     assert.deepEqual(normalizeSource(rawSources([source])[0], {}, 0).source, source)
   }
   assert.equal(cvfPapers(paper('CVPR2026', 'Test'), editions[0])[0].authors, 'Ada')
+})
+
+test('CVF hides event listings without paper links', async () => {
+  const rows = [...cvfIndex(index), { series: 'CVPR', year: '2026', track: 'workshop',
+    key: 'CVPR:workshop:tutorial', label: 'Tutorial', url: 'https://openaccess.thecvf.com/tutorial' }]
+  const verified = await verifiedCvfCatalog(rows, async url => ok(url.includes('findings')
+    ? paper('CVPR2026F', 'Findings') : '<h1>Tutorial slides</h1>'))
+  assert.ok(cvfPresets(verified).some(p => p.category === 'other'))
+  assert.ok(!cvfPresets(verified).some(p => p.label.includes('Tutorial')))
 })
 
 test('CVF full source reads all editions and workshops, revalidates and reports failures', async () => {

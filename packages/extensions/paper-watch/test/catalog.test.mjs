@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cachedCatalog, catalogPresets, pmlrCatalog, pmlrKey, reviewCatalog, reviewLink, validTemplate } from '../lib/catalog.js'
+import { cachedCatalog, catalogPresets, pmlrCatalog, pmlrKey, reviewCatalog, reviewLink, validTemplate, verifiedReviewCatalog } from '../lib/catalog.js'
 import { readConference } from '../lib/conferences.js'
 import { normalizeSource, selectVolumes } from '../lib/sources.js'
 import { rawSources } from '../lib/user-sources.js'
@@ -30,6 +30,23 @@ test('catalogs expose conference series and tracks with stable, distinct entries
     assert.ok(source)
     assert.deepEqual(normalizeSource(rawSources([source])[0], {}, 0).source, source)
   }
+})
+
+test('OpenReview exposes ambiguous events only when a public paper is verified', async () => {
+  const members = ['A.cc/2026/Conference', 'A.cc/2026/Tutorials', 'A.cc/2026/Track/Demos']
+  const checked = []
+  const get = async url => {
+    const venue = new URL(url).searchParams.get('content.venueid')
+    checked.push(venue)
+    return { status: 200, body: JSON.stringify({ notes: venue.endsWith('Demos')
+      ? [{ content: { venueid: { value: venue }, title: { value: 'System paper' }, pdf: { value: '/pdf/test' } } }] : [] }) }
+  }
+  const rows = await verifiedReviewCatalog(members, get)
+  assert.ok(!checked.some(venue => venue.endsWith('Tutorials')))
+  assert.deepEqual(rows.map(row => row.template), ['A.cc/{year}/Conference', 'A.cc/{year}/Track/Demos'])
+  assert.equal(catalogPresets([], rows).length, 2)
+  const unavailable = await verifiedReviewCatalog(members, async () => ({ status: 403 }))
+  assert.equal(unavailable.length, 1)
 })
 
 test('PMLR selection follows only matching volumes, including newly published ones', () => {

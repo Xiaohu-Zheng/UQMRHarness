@@ -12,6 +12,8 @@ Paper watch readers need to choose conferences and workshops across publishing p
 
 The source manager offers full-platform sources for OpenReview, PMLR and CVF Open Access. The catalog offers individual series, with main conferences before other tracks and workshops. New selections read all public editions. CVF discovers editions and workshop menus from its index, while OpenReview reads public accepted notes for each venue. Existing source IDs retain their stored history.
 
+The directory excludes standalone teaching and ceremonial events. Ambiguous tracks require evidence of a public paper before display. When verification is unavailable, unverified entries stay hidden.
+
 ## Alternatives considered
 
 **List only CVPR.** This misses ICCV, WACV, ACCV and individual workshop proceedings.

@@ -53,7 +53,7 @@ export function cvfWorkshops(html, edition) {
 export function cvfPresets(rows) {
   const unique = new Map()
   for (const row of rows) {
-    if (row.track === 'workshops') continue
+    if (row.track === 'workshops' || (cvfNeedsEvidence(row) && !row.paperVerified)) continue
     const previous = unique.get(row.key)
     if (!previous || row.year > previous.year) unique.set(row.key, row)
   }
@@ -63,6 +63,38 @@ export function cvfPresets(rows) {
     return { group: 'cvfCatalog', provider: 'CVF Open Access', label, category: row.track === 'workshop' ? 'workshop' : row.track === 'main' ? 'main' : 'other',
       entry: { id, kind: 'cvf', title: label, url: cvfUrl, cvfSeries: row.key, keywords: [] } }
   })
+}
+
+const cvfNeedsEvidence = row => ['findings', 'demos'].includes(row.track)
+  || /tutorial|keynote|invited[ -]*talk|panel|demo|competition|challenge|doctoral|opening|closing|welcome|award|registration|orientation|exhibition/i.test(row.label ?? '')
+
+/** Confirm that event listings contain actual paper links before displaying them. */
+export async function verifiedCvfCatalog(rows, get = fetchFollowing, previous = []) {
+  const verified = new Set(previous.filter(row => row.paperVerified).map(row => row.key))
+  const candidates = new Map()
+  for (const row of rows) {
+    if (!cvfNeedsEvidence(row) || verified.has(row.key)) continue
+    if (!candidates.has(row.key)) candidates.set(row.key, [])
+    candidates.get(row.key).push(row)
+  }
+  const queue = [...candidates]
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length) {
+      const [key, editions] = queue.shift()
+      for (const row of editions.sort((a, b) => b.year.localeCompare(a.year))) {
+        try {
+          const response = await get(row.url, { timeoutMs: 10_000 })
+          if (response.status === 200 && cvfPapers(response.body, row).length) {
+            verified.add(key)
+            break
+          }
+        } catch {
+          // Unavailable pages do not establish that the event published papers.
+        }
+      }
+    }
+  }))
+  return rows.map(row => verified.has(row.key) ? { ...row, paperVerified: true } : row)
 }
 
 /** Expand workshop menus with bounded requests, preserving failures for the caller. */

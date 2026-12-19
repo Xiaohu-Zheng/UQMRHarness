@@ -12,6 +12,8 @@ Status: implemented
 
 来源管理提供 OpenReview、PMLR 和 CVF Open Access 的全量来源。目录支持单独选择系列，依次展示主会、其他赛道和研讨会。新选择读取全部公开届次。CVF 从官方目录发现届次和研讨会菜单，OpenReview 按会议路径读取公开录用论文。已有来源保留历史记录。
 
+目录隐藏独立教程和典礼活动。含义不明确的栏目须有公开论文证据才会显示。核实不可用时，尚未核实的条目保持隐藏。
+
 ## Alternatives considered
 
 **仅列出 CVPR。** 这会遗漏 ICCV、WACV、ACCV 和研讨会论文集。
