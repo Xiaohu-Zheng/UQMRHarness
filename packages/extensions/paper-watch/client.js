@@ -3205,6 +3205,15 @@ window.__ModuleLoader__.load({
         h('section', { className: 'pw-presets', hidden: section !== 'presets', 'aria-label': t('presets.title') },
           h('div', { className: 'pw-source-scroll' },
             h('div', { className: 'pw-hint' }, t('presets.hint')),
+            ['learning', 'statistics', 'engineering', 'journals', 'applications', 'conferences', ...catalog ? [] : ['openreview']].map(group => {
+              const items = presets.filter(p => p.group === group)
+              return items.length > 0 && h('div', { key: group, className: 'pw-preset-group' },
+                h('h3', { className: 'pw-preset-heading' }, t('presets.' + group)),
+                h('div', { className: items.length % 3 === 0 ? 'pw-preset-options' : 'pw-preset-options pw-preset-pairs' }, items.map(presetCard)),
+                group === 'conferences' && h('div', { className: 'pw-hint' }, t('catalog.allHint')),
+                group === 'openreview' && h('div', { className: 'pw-hint' }, t('sources.reviewHint')),
+                items.some(p => p.accessUrl) && h('div', { className: 'pw-hint' }, t('presets.accessHint')))
+            }),
             catalog && h('div', { className: 'pw-preset-group' },
               h('h3', { className: 'pw-preset-heading' }, t('catalog.title')),
               h('div', { className: 'pw-catalog-controls' },
@@ -3225,16 +3234,7 @@ window.__ModuleLoader__.load({
               catalogGroups.some(group => group.items.length > catalogLimit) && h('button', { type: 'button', className: 'pw-btn',
                 onClick: () => setCatalogLimit(n => n + 36) }, t('catalog.more')),
               h('div', { className: 'pw-hint' }, t('catalog.hint')),
-              catalogProvider === 'pmlrCatalog' && h('div', { className: 'pw-hint' }, t('catalog.pmlrAll'))),
-            ['learning', 'statistics', 'engineering', 'journals', 'applications', 'conferences', ...catalog ? [] : ['openreview']].map(group => {
-              const items = presets.filter(p => p.group === group)
-              return items.length > 0 && h('div', { key: group, className: 'pw-preset-group' },
-                h('h3', { className: 'pw-preset-heading' }, t('presets.' + group)),
-                h('div', { className: items.length % 3 === 0 ? 'pw-preset-options' : 'pw-preset-options pw-preset-pairs' }, items.map(presetCard)),
-                group === 'conferences' && h('div', { className: 'pw-hint' }, t('catalog.allHint')),
-                group === 'openreview' && h('div', { className: 'pw-hint' }, t('sources.reviewHint')),
-                items.some(p => p.accessUrl) && h('div', { className: 'pw-hint' }, t('presets.accessHint')))
-            })),
+              catalogProvider === 'pmlrCatalog' && h('div', { className: 'pw-hint' }, t('catalog.pmlrAll')))),
           h('div', { className: 'pw-preset-footer' },
             h('span', { 'aria-live': 'polite' }, fill(t('presets.selected'), { count: chosen.length })),
             chosen.length > 0 && h('button', {
