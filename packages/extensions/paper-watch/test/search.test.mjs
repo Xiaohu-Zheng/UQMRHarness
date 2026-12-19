@@ -80,6 +80,40 @@ test('a whole-phrase title hit wins', () => {
   assert.ok(phrase.score > split.score)
 })
 
+const topics = [
+  'Anomaly detection', 'Detecting anomalies', 'Outlier detection', 'Object detection',
+  'Anomaly score', 'Anomaly–detection', '工业异常检测', 'Industrial outlier detection',
+].map((title, id) => ({ id, title, authors: '', abstract: '' }))
+
+test('smart search ranks literal matches first and explains only expanded hits', () => {
+  const { items } = searchPapers(topics, 'anomaly detection')
+  assert.deepEqual(items.map(p => p.id).sort(), [0, 1, 2, 5, 6, 7])
+  assert.deepEqual(items.slice(0, 2).map(p => p.id).sort(), [0, 5])
+  assert.ok(items.slice(0, 2).every(p => !p.expansions))
+  assert.deepEqual(items.find(p => p.id === 1).expansions, ['anomalies · detecting'])
+  assert.deepEqual(items.find(p => p.id === 2).expansions, ['outlier · detection'])
+  assert.ok(topics.every(p => !p.expansions))
+})
+
+test('smart search translates known concepts and keeps extra qualifiers mandatory', () => {
+  assert.equal(searchPapers(topics, '异常检测').total, 6)
+  assert.deepEqual(searchPapers(topics, 'industrial anomaly detection').items.map(p => p.id), [7])
+  const corpus = [{ title: 'RUL prediction in training', authors: '', abstract: '' }]
+  assert.equal(searchPapers(corpus, '剩余寿命预测').total, 1)
+  assert.equal(searchPapers(corpus, 'AI').total, 0)
+})
+
+test('literal modes distinguish all words, coverage-ranked alternatives and contiguous phrases', () => {
+  assert.deepEqual(searchPapers(topics, 'anomaly detection', { mode: 'all' }).items.map(p => p.id).sort(), [0, 5])
+  const any = searchPapers(topics, 'detection anomaly anomaly', { mode: 'any' })
+  assert.equal(any.total, 6)
+  assert.deepEqual(any.items.slice(0, 2).map(p => p.id).sort(), [0, 5])
+  assert.deepEqual(searchPapers(topics, 'ANOMALY detection', { mode: 'phrase' }).items, [topics[0]])
+  assert.equal(searchPapers(papers, 'ranking Ada', { mode: 'phrase' }).total, 0)
+  assert.equal(searchPapers(papers, 'fairness ranking', { mode: 'phrase' }).total, 0)
+  assert.equal(searchPapers(papers, 'fairness in ranking', { mode: 'phrase' }).total, 1)
+})
+
 test('searchPapers ranks and limits', () => {
   const result = searchPapers(papers, 'fairness', { limit: 1 })
   assert.equal(result.total, 2)

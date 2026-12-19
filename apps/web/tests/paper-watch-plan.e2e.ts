@@ -62,7 +62,23 @@ it.skipIf(webSnapshotMode() === 'record')('reviews plan revisions and preserves 
   await page.getByRole('tab', { name: /待归档/ }).click()
   await button('查看方案').click()
   const reader = page.getByRole('region', { name: '复现归档方案' })
+  const checkToolbar = async () => {
+    const bar = reader.locator('.pw-reader-top, .pm-reader-top')
+    const file = bar.getByTitle('ArchReproPlan/pmlr - Study.md', { exact: true })
+    await file.waitFor()
+    const centers = await Promise.all([bar.getByRole('button', { name: /^返回/ }), file, button('预览')]
+      .map(item => item.evaluate((element) => {
+        const rect = element.getBoundingClientRect()
+        return rect.y + rect.height / 2
+      })))
+    expect(Math.max(...centers) - Math.min(...centers)).toBeLessThan(2)
+    const narrow = await page.addStyleTag({ content: '.pw-page, .pm-page { max-width: 340px !important; }' })
+    expect(await bar.evaluate(element => element.scrollWidth <= element.clientWidth && element.clientWidth <= 340)).toBe(true)
+    expect(await file.evaluate(element => element.clientWidth > 0 && element.scrollWidth > element.clientWidth)).toBe(true)
+    await narrow.evaluate((element) => { element.parentNode?.removeChild(element) })
+  }
   await reader.getByRole('table').waitFor()
+  await checkToolbar()
   expect(await button('预览').getAttribute('aria-pressed')).toBe('true')
   expect(await button('导出 Markdown').count()).toBe(0)
   await button('源码').click()
@@ -142,6 +158,7 @@ it.skipIf(webSnapshotMode() === 'record')('reviews plan revisions and preserves 
   expect(messages.at(-1)).toContain('paper_library get · id=')
   await viewPlan.click()
   await reader.getByRole('table').waitFor()
+  await checkToolbar()
   await button('源码').click()
   expect(await editor.inputValue()).toBe(markdown)
   await editor.fill(markdown + '\n## 文献库修改')
@@ -169,6 +186,7 @@ it.skipIf(webSnapshotMode() === 'record')('reviews plan revisions and preserves 
   await page.locator('.pm-card-title').click()
   await viewPlan.click()
   await reader.getByRole('table').waitFor()
+  await checkToolbar()
   await button('返回论文详情').click()
   await button('返回').click()
   await page.locator('.pm-card').getByRole('button', { name: '编辑', exact: true }).click()

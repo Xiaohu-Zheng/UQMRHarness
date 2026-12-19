@@ -14,6 +14,8 @@ The sweep retains every indexed paper without a count limit. The JSON index rema
 
 The Host ranks all matches before returning a page. The panel requests 50 papers at a time for manual searches and retains the submitted filters and page size when paging through an agent search. This keeps the response bounded while making the full result set accessible.
 
+The panel and tool use the same local search modes. Smart search expands selected concepts using the bilingual taxonomy and a small vocabulary. Requiring each concept prevents a generic word such as “detection” from admitting unrelated papers. The result carries the evidence for expansions, and paging retains the chosen mode.
+
 ## Alternatives considered
 
 **Raise the limit.** Any finite limit can eventually discard identities and cause repeated updates.

@@ -601,12 +601,12 @@ window.__ModuleLoader__.load({
 .pm-reader-top, .pm-reader-file, .pm-reader-foot, .pm-revise-head, .pm-revise-actions {
   display: flex; flex: none; align-items: center; gap: 9px; min-width: 0;
 }
-.pm-reader-top { padding: 12px 18px 6px 9px; justify-content: space-between; }
+.pm-reader-top { padding: 10px 18px 10px 9px; border-bottom: 1px solid var(--pm-line); }
 .pm-reader-top > button { color: var(--pm-accent); font-weight: 600; }
-.pm-reader-modes { display: flex; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
+.pm-reader-modes { display: flex; flex: none; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
 .pm-reader-modes button { min-width: 72px; }
 .pm-reader-modes button[aria-pressed=true] { background: var(--pm-surface); color: var(--pm-accent); font-weight: 600; box-shadow: 0 1px 4px rgb(34 23 76 / 13%); }
-.pm-reader-file { padding: 0 16px 9px 20px; color: var(--pm-muted); font-size: 12px; border-bottom: 1px solid var(--pm-line); }
+.pm-reader-file { flex: 1; gap: 6px; color: var(--pm-muted); font-size: 12px; }
 .pm-doc-icon svg, .pm-revise-head > svg, .pm-reader .pm-empty > svg { flex: none; width: 17px; height: 17px; }
 .pm-doc-icon { display: grid; place-items: center; color: var(--pm-accent); }
 .pm-file-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -649,9 +649,13 @@ window.__ModuleLoader__.load({
   @keyframes pm-reveal { from { opacity: 0; transform: translateY(6px); } }
 }
 @container pm-panel (max-width: 480px) {
-  .pm-reader-top { padding: 9px 10px 4px 2px; gap: 2px; }
-  .pm-reader-modes button { min-width: 0; }
-  .pm-reader-file, .pm-reader-foot, .pm-revise { padding-inline: 12px; }
+  .pm-reader-top { padding: 8px 8px 8px 2px; gap: 4px; }
+  .pm-reader-modes button { min-width: 0; padding-inline: 6px; }
+  .pm-reader-file { gap: 2px; }
+  .pm-doc-icon, .pm-reader-modes button svg { display: none; }
+  .pm-unsaved { font-size: 0; }
+  .pm-unsaved::before { margin: 0; }
+  .pm-reader-foot, .pm-revise { padding-inline: 12px; }
   .pm-reader-foot .pm-hint { flex-basis: 100%; }
   .pm-reader-foot .pm-selection-hint { display: none; }
   .pm-revise-head { gap: 5px; }
@@ -1312,15 +1316,15 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'pm-reader', 'aria-label': copy('Title') },
         h('div', { className: 'pm-reader-top' },
           button(fill(copy('Back'), { origin }), () => { if (leave()) onBack() }, h(IconBack), { className: 'pm-link-btn' }),
+          h('div', { className: 'pm-reader-file' },
+            h('span', { className: 'pm-doc-icon' }, h(PaperIcon, { name: 'manual' })),
+            h('span', { className: 'pm-file-text', title: file.file }, file.file),
+            dirty ? h('span', { className: 'pm-unsaved' }, copy('Dirty')) : null,
+            button(null, reload, busy === 'reload' ? spin : h(PaperIcon, { name: 'reload' }), {
+              className: 'pm-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
+            })),
           h('div', { className: 'pm-reader-modes', role: 'group', 'aria-label': copy('Title') },
             mode(true, 'Source'), mode(false, 'Preview'))),
-        h('div', { className: 'pm-reader-file' },
-          h('span', { className: 'pm-doc-icon' }, h(PaperIcon, { name: 'manual' })),
-          h('span', { className: 'pm-file-text', title: file.file }, file.file),
-          dirty ? h('span', { className: 'pm-unsaved' }, copy('Dirty')) : null,
-          button(null, reload, busy === 'reload' ? spin : h(PaperIcon, { name: 'reload' }), {
-            className: 'pm-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
-          })),
         !file.revision ? h('div', { className: 'pm-empty' }, h(PaperIcon, { name: 'manual' }), t('plan.missing')) : h(React.Fragment, null,
           h('article', { className: 'pm-reader-preview', ref: preview, hidden: source, tabIndex: 0,
             onMouseUp: capture, onKeyUp: capture, 'aria-label': copy('Preview') },

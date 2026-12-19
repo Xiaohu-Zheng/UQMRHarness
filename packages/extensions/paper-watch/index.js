@@ -20,7 +20,7 @@
  */
 
 import { normalizeConfig } from './lib/config.js'
-import { searchPapers } from './lib/search.js'
+import { searchMode, searchPapers } from './lib/search.js'
 import { normalizeSource } from './lib/sources.js'
 import { indexPath, loadIndex, loadState, paperKey, saveState, stateFile } from './lib/store.js'
 import { analysePaper, normaliseVerdict } from './lib/archive-analysis.js'
@@ -119,6 +119,7 @@ function eventLine(event) {
 function paperBlock(paper, withAbstract) {
   const lines = [`- ${paper.container === '' ? '' : `[${paper.container}] `}${paper.title}`]
   const meta = []
+  if (paper.expansions?.length) meta.push('扩展匹配 · ' + paper.expansions.join(' / '))
   if (paper.authors !== '') meta.push(paper.authors)
   if (paper.pages !== '') meta.push(`pp. ${paper.pages}`)
   if (paper.publishedAt !== null) meta.push(paper.publishedAt)
@@ -759,12 +760,14 @@ export function apply(ctx, config) {
     scoped.effect(() => scoped.tools.register({
       name: 'paper_search',
       description: 'Search the papers a background watch has indexed from the monitored sites, by keyword. '
-        + 'Every query word must appear in the title, authors, or abstract of a result. '
+        + 'Matches titles, authors and indexed abstract excerpts. Smart mode expands common word forms and selected bilingual terms. '
         + 'Use it to find papers on a topic, or to check whether a specific paper was already published.',
       parameters: {
         type: 'object',
         properties: {
-          query: { type: 'string', description: 'Keywords; every word must match. An empty query lists the newest indexed papers.' },
+          query: { type: 'string', description: 'Keywords. An empty query lists the newest indexed papers.' },
+          mode: { type: 'string', enum: ['smart', 'all', 'any', 'phrase'],
+            description: 'Smart (default) requires all concepts. Use all for every literal keyword, any for alternatives, phrase for a contiguous phrase.' },
           source: { type: 'string', description: 'Restrict to one configured source id.' },
           volume: { type: 'string', description: 'Restrict to one container id, such as a PMLR volume "v306".' },
           container: { type: 'string', description: 'Restrict to papers whose venue label contains this text.' },
@@ -790,6 +793,7 @@ export function apply(ctx, config) {
           return '索引还是空的：还没有完成第一次扫描。用 paper_updates 的 action="check" 先扫描一次。'
         }
         const filters = {
+          mode: searchMode(object.mode),
           sourceId: typeof object.source === 'string' ? object.source.trim() : '',
           volume: typeof object.volume === 'string' ? object.volume.trim() : '',
           container: typeof object.container === 'string' ? object.container.trim() : '',
@@ -801,7 +805,7 @@ export function apply(ctx, config) {
         broadcast({ kind: 'search', query, indexed, filters, ...result })
         if (result.total === 0) {
           return `在已索引的 ${indexed} 篇论文里没有匹配「${query}」的结果。`
-            + (query.trim() === '' ? '' : '\n提示：检索要求每个词都出现在标题、作者或摘要中；可减少关键词或改用更通用的词。')
+            + (query.trim() === '' ? '' : '\n提示：可减少关键词、放宽筛选条件，或使用 mode="any" 匹配任一词。')
         }
         const withAbstract = object.abstracts === true
         return [
@@ -1236,7 +1240,8 @@ export function apply(ctx, config) {
         const since = url.searchParams.get('since') ?? ''
         const index = await loadIndex(file)
         const page = Number(url.searchParams.get('page') ?? '1')
-        const result = searchPapers(index.papers, query, { page, limit, sourceId, volume, container, since })
+        const mode = searchMode(url.searchParams.get('mode'))
+        const result = searchPapers(index.papers, query, { page, limit, mode, sourceId, volume, container, since })
         sendJson(res, 200, {
           query,
           total: result.total,
@@ -1255,6 +1260,7 @@ export function apply(ctx, config) {
             container: paper.container,
             publishedAt: paper.publishedAt,
             abstract: paper.abstract.slice(0, 400),
+            expansions: paper.expansions,
           })),
         })
       } catch (error) {

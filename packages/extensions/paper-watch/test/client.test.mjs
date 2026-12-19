@@ -187,7 +187,7 @@ const READY = {
   events: [PAPER],
 }
 
-/** Seed the body's leading hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy. Later useState calls — the body's feed/options/revision/statuses/planTarget and every child view's — take their initials unless more values are pushed first; the edit/smart-add test seeds SourceManager's draft, editing, pending, notice, smartText, smartBusy that way. */
+/** Seed the body's leading hooks in declaration order: state, busy, notice, query, sourceId, venue, search, view, sources, expanded, archive, sending, savingLib, libDup, pending, agentBusy. Later useState calls — the body's feed/options/revision/statuses/planTarget/mode and every child view's — take their initials unless more values are pushed first; the edit/smart-add test seeds SourceManager's draft, editing, pending, notice, smartText, smartBusy that way. */
 function seed({
   state, busy = false, notice = null, query = '', sourceId = '', venue = '', search = null,
   view = 'watch', sources = { phase: 'idle' }, expanded = {}, archive = {}, sending = {}, savingLib = {}, libDup = {}, pending = { phase: 'idle' }, agentBusy = null,
@@ -342,7 +342,7 @@ seed({
   },
 })
 hookQueue.push(
-  null, {}, 0, {}, null,
+  null, {}, 0, {}, null, 'smart',
   { kind: 'feed', url: 'https://example.org/feed.xml', id: 'feed', title: 'Example feed', hrefPattern: '', keywords: 'fairness' },
   { id: 'feed', kind: 'feed', title: 'Example feed', url: 'https://example.org/feed.xml', keywords: ['fairness'] },
   false, null,

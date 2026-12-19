@@ -66,7 +66,11 @@ The two model services (`llm`, `agentDefaultModel`) are mounted by the compositi
 - **`paper_sources` tool.** Manages sources from the chat: `list` shows the current sources, `add`/`update`/`remove` change sites, `reset` returns to the configured defaults. A change to a content-defining field (address, kind, link pattern) quietly re-establishes the baseline, so the new address's existing catalogue is never reported as one burst of updates.
 - **`paper_search` tool.** `query` (keywords), optional `source`, `since`, `limit`, and `abstracts`. Results carry labelled `abs:` and `PDF:` links.
 
-Search semantics: case-insensitive; **every** content word must appear in the title, authors, or abstract. Common English function words (`from`, `the`, `with`, …) are dropped when the query keeps at least one real word, so a natural-language phrase such as "reinforcement learning from human feedback" searches for its topic instead of failing on `from`. A word in the title ranks above one in the authors, which ranks above one in the abstract; a whole-phrase title match wins. An empty query lists the newest indexed papers.
+Search covers the indexed title, authors and abstract excerpt (up to 480 characters). The panel and `paper_search` share four modes. All ignore case. The search mode leaves monitoring alerts and venue filters unchanged.
+
+- **Smart** (`smart`, default) matches every concept, allowing hyphen and space variants, common English word forms, bilingual UQMR category names and selected related terms. For example, `anomaly detection` can also find `detecting anomalies`, `异常检测` and `outlier detection`. Direct matches rank first. Expanded matches show the terms that qualified them.
+- **All words** (`all`) requires every content word as a substring. **Any word** (`any`) accepts one or more and prioritizes results matching more words. These modes and Smart drop common English function words when other terms remain.
+- **Exact phrase** (`phrase`) keeps function words and requires the complete phrase in one field, in order. An empty query from the tool lists recent papers.
 
 ## Configuring sources
 

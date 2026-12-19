@@ -79,7 +79,14 @@ window.__ModuleLoader__.load({
       'search.placeholder': '关键词，例如 fairness LLM',
       'search.venuePlaceholder': '限定会议名称（可选），例如 ICML',
       'search.venueLabel': '会议筛选',
-      'search.hint': '在全部 {count} 篇已索引论文中检索；每个词都要出现在标题、作者或摘要中。',
+      'search.mode': '匹配方式',
+      'search.smart': '智能匹配', 'search.all': '全部词', 'search.any': '任一词', 'search.phrase': '精确短语',
+      'search.hint': '检索全部 {count} 篇的标题、作者和摘要片段。',
+      'search.hint.smart': '优先直接命中，扩展常见词形和部分中英文术语。',
+      'search.hint.all': '所有实词均需出现，顺序不限。',
+      'search.hint.any': '命中一个实词即可，匹配词更多的排在前面。',
+      'search.hint.phrase': '完整短语需在同一字段连续出现。',
+      'search.expanded': '扩展匹配',
       'search.idleTitle': '输入关键词开始检索',
       'search.idleBody': '可以只填关键词，也可以用下面的会议筛选限定到某个 proceedings。',
       'tab.watch': '监测',
@@ -295,7 +302,14 @@ window.__ModuleLoader__.load({
       'search.placeholder': 'Keywords, e.g. fairness LLM',
       'search.venuePlaceholder': 'Venue name (optional), e.g. ICML',
       'search.venueLabel': 'Venue filter',
-      'search.hint': 'Searches all {count} indexed papers; every word must appear in the title, authors, or abstract.',
+      'search.mode': 'Match mode',
+      'search.smart': 'Smart', 'search.all': 'All words', 'search.any': 'Any word', 'search.phrase': 'Exact phrase',
+      'search.hint': 'Search titles, authors and abstract excerpts across all {count} papers. ',
+      'search.hint.smart': 'Direct hits first, then word forms and selected bilingual terms.',
+      'search.hint.all': 'All content words must appear in any order.',
+      'search.hint.any': 'At least one content word must appear. More matches rank higher.',
+      'search.hint.phrase': 'The complete phrase must appear in a single field.',
+      'search.expanded': 'Expanded match',
       'search.idleTitle': 'Type keywords to search',
       'search.idleBody': 'Keywords alone work, and the venue filter below narrows to one proceedings.',
       'tab.watch': 'Watch',
@@ -582,6 +596,9 @@ window.__ModuleLoader__.load({
 .pw-search .pw-field:first-child { flex-basis: 100%; padding-right: 3px; }
 .pw-search .pw-btn { min-height: 30px; border-radius: 7px; }
 .pw-search .pw-status { flex-basis: 100%; }
+.pw-search .pw-segments { gap: 2px; flex-wrap: wrap; max-width: 100%; }
+.pw-search .pw-segments button { transition: background-color .15s, color .15s; }
+.pw-chip-row .pw-match { background: var(--pw-soft); color: var(--pw-accent); padding: 2px 7px; border-radius: 7px; overflow-wrap: anywhere; }
 .pw-input::-webkit-search-cancel-button { display: none; }
 .pw-list { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; list-style: none; }
 .pw-chip-row { display: flex; flex-wrap: wrap; gap: 5px 9px; align-items: center; min-width: 0; color: var(--pw-muted); font-size: 11.5px; font-variant-numeric: tabular-nums; }
@@ -624,12 +641,12 @@ window.__ModuleLoader__.load({
 .pw-reader-top, .pw-reader-file, .pw-reader-foot, .pw-revise-head, .pw-revise-actions {
   display: flex; flex: none; align-items: center; gap: 9px; min-width: 0;
 }
-.pw-reader-top { padding: 12px 18px 6px 9px; justify-content: space-between; }
+.pw-reader-top { padding: 10px 18px 10px 9px; border-bottom: 1px solid var(--pw-line); }
 .pw-reader-top > button { color: var(--pw-accent); font-weight: 600; }
-.pw-reader-modes { display: flex; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
+.pw-reader-modes { display: flex; flex: none; padding: 3px; gap: 2px; background: var(--dsw-alias-interactive-bg-hover); border-radius: 11px; }
 .pw-reader-modes button { min-width: 72px; }
 .pw-reader-modes button[aria-pressed=true] { background: var(--pw-surface); color: var(--pw-accent); font-weight: 600; box-shadow: 0 1px 4px rgb(34 23 76 / 13%); }
-.pw-reader-file { padding: 0 16px 9px 20px; color: var(--pw-muted); font-size: 12px; border-bottom: 1px solid var(--pw-line); }
+.pw-reader-file { flex: 1; gap: 6px; color: var(--pw-muted); font-size: 12px; }
 .pw-doc-icon svg, .pw-revise-head > svg, .pw-reader .pw-empty > svg { flex: none; width: 17px; height: 17px; }
 .pw-doc-icon { display: grid; place-items: center; color: var(--pw-accent); }
 .pw-file-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -672,9 +689,13 @@ window.__ModuleLoader__.load({
   @keyframes pw-reveal { from { opacity: 0; transform: translateY(6px); } }
 }
 @container pw-panel (max-width: 480px) {
-  .pw-reader-top { padding: 9px 10px 4px 2px; gap: 2px; }
-  .pw-reader-modes button { min-width: 0; }
-  .pw-reader-file, .pw-reader-foot, .pw-revise { padding-inline: 12px; }
+  .pw-reader-top { padding: 8px 8px 8px 2px; gap: 4px; }
+  .pw-reader-modes button { min-width: 0; padding-inline: 6px; }
+  .pw-reader-file { gap: 2px; }
+  .pw-doc-icon, .pw-reader-modes button svg { display: none; }
+  .pw-unsaved { font-size: 0; }
+  .pw-unsaved::before { margin: 0; }
+  .pw-reader-foot, .pw-revise { padding-inline: 12px; }
   .pw-reader-foot .pw-hint { flex-basis: 100%; }
   .pw-reader-foot .pw-selection-hint { display: none; }
   .pw-revise-head { gap: 5px; }
@@ -931,6 +952,7 @@ window.__ModuleLoader__.load({
      */
     const runSearch = (query, filters, page) => {
       const params = new URLSearchParams({ q: query, limit: String(filters.limit), page: String(page) })
+      if (filters.mode) params.set('mode', filters.mode)
       const { sourceId, container, volume, since } = filters
       if (sourceId) params.set('source', sourceId)
       if (container) params.set('container', container)
@@ -1141,6 +1163,8 @@ window.__ModuleLoader__.load({
         h('div', { className: 'pw-chip-row' },
           ignored ? h('span', { className: 'pw-badge' }, t('feed.ignored')) : null,
           h(LibraryBadge, { t, saved }),
+          paper.expansions?.length ? h('span', { className: 'pw-match' },
+            t('search.expanded') + ' · ' + paper.expansions.join(' / ')) : null,
           queued ? h('span', { className: 'pw-badge pw-queued' }, t('tab.pending')) : null,
           paper.sourceTitle ? h('span', { className: 'pw-source', title: paper.sourceTitle },
             h(IconLibrary), paper.sourceTitle) : null,
@@ -1365,6 +1389,7 @@ window.__ModuleLoader__.load({
       const [revision, setRevision] = React.useState(0)
       const [statuses, setStatuses] = React.useState({})
       const [planTarget, setPlanTarget] = React.useState(null)
+      const [mode, setMode] = React.useState('smart')
       const bodyRef = React.useRef(null)
       const planGuard = React.useRef(null)
       const refreshFeed = () => setRevision(n => n + 1)
@@ -1509,6 +1534,7 @@ window.__ModuleLoader__.load({
             setSearch(next) {
               ticket.current += 1
               setSearch(next)
+              setMode(next.filters.mode ?? 'smart')
               setQuery(next.query)
               setSourceId(next.filters.sourceId ?? '')
               setVenue(next.filters.container ?? '')
@@ -1581,9 +1607,9 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      const submitSearch = (text, source = sourceId) => {
+      const submitSearch = (text, source = sourceId, matchMode = mode) => {
         const trimmed = text.trim()
-        if (trimmed) return fetchPage(trimmed, { sourceId: source, container: venue.trim(), limit: 50 }, 1)
+        if (trimmed) return fetchPage(trimmed, { sourceId: source, container: venue.trim(), mode: matchMode, limit: 50 }, 1)
       }
 
       const onClear = React.useCallback(() => {
@@ -2012,6 +2038,15 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'pw-btn pw-btn-primary', onClick: () => { void submitSearch(query) }, disabled: query.trim().length === 0 },
                 search?.phase === 'loading' ? t('action.searching') : t('action.search')),
             ),
+            h('div', { className: 'pw-segments', role: 'group', 'aria-label': t('search.mode') },
+              ['smart', 'all', 'any', 'phrase'].map(value => h('button', {
+                key: value, type: 'button', 'aria-pressed': mode === value, title: t('search.hint.' + value),
+                onClick: () => {
+                  if (mode === value) return
+                  setMode(value)
+                  void submitSearch(query, sourceId, value)
+                },
+              }, value === 'smart' && h(IconSpark), t('search.' + value)))),
             configured.length > 1
               ? h('select', {
                 className: 'pw-select',
@@ -2045,7 +2080,7 @@ window.__ModuleLoader__.load({
               })),
             // State the search scope explicitly: the results come from the whole
             // index, not from the update list shown below.
-            h('div', { className: 'pw-status' }, fill(t('search.hint'), { count: indexed })),
+            h('div', { className: 'pw-status' }, fill(t('search.hint'), { count: indexed }), t('search.hint.' + mode)),
           )
           : null,
       )
@@ -2435,15 +2470,15 @@ window.__ModuleLoader__.load({
       return h('section', { className: 'pw-reader', 'aria-label': copy('Title') },
         h('div', { className: 'pw-reader-top' },
           button(copy('Back'), () => { if (leave()) onBack() }, h(IconBack), { className: 'pw-link-btn' }),
+          h('div', { className: 'pw-reader-file' },
+            h('span', { className: 'pw-doc-icon' }, h(IconArchive)),
+            h('span', { className: 'pw-file-text', title: path }, path),
+            dirty ? h('span', { className: 'pw-unsaved' }, copy('Dirty')) : null,
+            button(null, reload, busy === 'reload' ? spin : h(IconRefresh), {
+              className: 'pw-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
+            })),
           h('div', { className: 'pw-reader-modes', role: 'group', 'aria-label': copy('Title') },
             mode(true, 'Source'), mode(false, 'Preview'))),
-        h('div', { className: 'pw-reader-file' },
-          h('span', { className: 'pw-doc-icon' }, h(IconArchive)),
-          h('span', { className: 'pw-file-text', title: path }, path),
-          dirty ? h('span', { className: 'pw-unsaved' }, copy('Dirty')) : null,
-          button(null, reload, busy === 'reload' ? spin : h(IconRefresh), {
-            className: 'pw-icon-btn', title: copy('Reload'), 'aria-label': copy('Reload'),
-          })),
         !file.exists ? h('div', { className: 'pw-empty' }, h(IconArchive), copy('Missing')) : h(React.Fragment, null,
           h('article', { className: 'pw-reader-preview', ref: preview, hidden: source, tabIndex: 0,
             onMouseUp: capture, onKeyUp: capture, 'aria-label': copy('Preview') },
