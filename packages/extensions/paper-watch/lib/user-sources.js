@@ -61,6 +61,7 @@ export function validateSources(entries, defaults) {
  */
 export function rawSources(sources) {
   return sources.map((source) => {
+    if (source.kind === 'conference') return { ...source }
     if (source.kind === 'pmlr') {
       return {
         id: source.id,

@@ -171,7 +171,7 @@ export async function sweep(ctx, config, options = {}) {
     if (result.items === null) {
       // Nothing changed: keep the sweep's count, but never report zero when the
       // index does hold this source's papers.
-      if (record.itemCount === 0) record.itemCount = indexedCount(papers, source.id)
+      if (record.itemCount === 0 || source.kind === 'conference') record.itemCount = indexedCount(papers, source.id)
       summary.sources.push({ id: source.id, kind: source.kind, items: record.itemCount, new: 0, unchanged: true })
       continue
     }
@@ -210,7 +210,7 @@ export async function sweep(ctx, config, options = {}) {
     }
     summary.newPapers += fresh
     summary.indexed += result.items.length
-    if (record.itemCount === 0) record.itemCount = indexedCount(papers, source.id)
+    if (record.itemCount === 0 || source.kind === 'conference') record.itemCount = indexedCount(papers, source.id)
     summary.sources.push({
       id: source.id,
       kind: source.kind,

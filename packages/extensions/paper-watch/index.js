@@ -7,6 +7,7 @@
  * `client.js` over read-only JSON routes registered here.
  *
  * Supported source kinds:
+ *  - `conference` — rolling CVPR, NeurIPS and OpenReview main conferences.
  *  - `pmlr` — the built-in PMLR proceedings layout. The site index lists volumes;
  *    each volume's machine-readable `assets/bib/citeproc.yaml` carries titles,
  *    authors, pages, abstracts, and links, so a volume is read from one document.
@@ -644,7 +645,7 @@ export function apply(ctx, config) {
             description: 'list: show every source; add: register a new source; update: change one source\'s fields; remove: drop one source; reset: discard the panel-managed list and return to the configured sources.',
           },
           id: { type: 'string', description: 'Source id. Required by update and remove; give one on add so later updates stay stable.' },
-          kind: { type: 'string', enum: ['feed', 'listing', 'pmlr'], description: 'feed: an RSS/Atom document; listing: an announcement page whose paper links match hrefPattern; pmlr: the PMLR proceedings platform.' },
+          kind: { type: 'string', enum: ['feed', 'listing', 'pmlr', 'conference'], description: 'conference: rolling catalog at https://openaccess.thecvf.com/ (CVPR), https://proceedings.neurips.cc/ or https://openreview.net/group?id={ICLR|ICML|NeurIPS}.cc. feed: an RSS/Atom document; listing: an announcement page whose paper links match hrefPattern; pmlr: the PMLR proceedings platform.' },
           url: { type: 'string', description: 'The feed or page address; required by add.' },
           title: { type: 'string', description: 'Optional display name.' },
           keywords: { type: 'string', description: 'Comma-separated keywords for the update filter; a new paper mentioning any of them is reported. Empty string clears the filter.' },

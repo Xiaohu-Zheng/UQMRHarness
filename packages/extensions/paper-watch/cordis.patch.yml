@@ -1,6 +1,6 @@
 # Watches all of PMLR by default (`recentVolumes: -1` = every volume the site
 # lists). Add a `sources:` list to watch other sites too; each entry declares its
-# own kind (pmlr | feed | listing). Sites can also be managed from the panel.
+# own kind (pmlr | conference | feed | listing). Sites can also be managed from the panel.
 # See README.md.
 - insert:
     - id: pmlr-watch

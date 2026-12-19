@@ -62,7 +62,9 @@ The two model services (`llm`, `agentDefaultModel`) are mounted by the compositi
   - After saving the record, the library downloads the PDF to the folder selected in **Papers** → **Settings**. If the download fails, the paper stays in the library. Click **Download PDF** there to retry or upload a copy from paper details. Chat and plan tasks use the local copy first and keep the source links as a fallback.
   - Click **PDF** in an update, search result or archive entry to preview the paper in a new tab. The preview uses a local library copy when available. Otherwise it fetches and validates the PDF from the source or a mirror. Previewing a paper does not add it to the library. If the preview fails, retry or follow the original link.
   - **Sources** (the sliders button): list the monitored sites and add, edit, or remove one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for `listing` — the link pattern that decides which anchors are papers. **Add with the assistant** takes a natural-language description (site address, keywords, …), sends it to the chat on the left, and the assistant configures the source from there. Saving stores the list beside the plugin's snapshot and re-scans immediately; **Reset** drops the stored list and returns to the configured sources.
-- **Common source presets** group arXiv, ACL Anthology, CVPR, PMLR and selected engineering journals by research area. Select multiple entries and add them together. Existing sources are marked and kept. Presets supply feed URLs or listing patterns. CVPR 2026 covers that edition only.
+- **Common source presets** group arXiv, ACL Anthology, CVPR, PMLR and selected engineering journals by research area. Select multiple entries and add them together. Existing sources are marked and kept. Presets supply feed URLs, listing patterns or conference catalogs.
+- **CVPR and NeurIPS Proceedings** use the official catalogs to follow new editions automatically. A `conference` source starts with the latest published edition as a silent baseline, checks for additions and indexes later editions as they appear. Previously indexed papers remain searchable. The original CVPR 2026 preset upgrades in place and keeps its source ID.
+- **OpenReview** offers separate ICLR, ICML and NeurIPS main conference presets with the same rollover behavior. Only public accepted papers are monitored. If the notes API fails, the reader uses OpenReview links in the official conference program, which may be incomplete or delayed. Papers are deduplicated within each source, so another source may list the same paper.
   - IEEE, ScienceDirect and Springer presets include links to the publisher for institutional access. Sign in on the publisher or university page to read entitled full texts. Monitoring uses public feeds and does not receive browser credentials or sessions.
 - **`paper_updates` tool.** `list` returns recorded updates, `check` sweeps now, `status` reports every configured source.
 - **`paper_sources` tool.** Manages sources from the chat: `list` shows the current sources, `add`/`update`/`remove` change sites, `reset` returns to the configured defaults. A change to a content-defining field (address, kind, link pattern) quietly re-establishes the baseline, so the new address's existing catalogue is never reported as one burst of updates.
@@ -129,6 +131,7 @@ Both halves have a test that runs without a browser or a running Host:
 ```sh
 node test/parse.test.mjs      # document parsers (HTML, citeproc YAML, RSS/Atom, listings)
 node test/search.test.mjs     # keyword parsing, ranking, and filters
+node test/conferences.test.mjs # conference rollover, migration and OpenReview fallback
 node test/selection.test.mjs  # PMLR volume selection across both series
 node test/abstracts.test.mjs  # abstract backfill merge
 node test/archive-analysis.test.mjs  # archive taxonomy, verdicts, model-answer parsing
@@ -157,7 +160,7 @@ Every verdict is an independent temperature-0 request sharing only the fixed sys
 
 ## Known Limitations and Deferred Work
 
-- **PMLR coverage is complete; other sources are not.** A `pmlr` source indexes every volume the site lists. A `feed` or `listing` source indexes only what that document currently publishes: an item that scrolls out of a feed is dropped from the index on the next sweep (its recorded updates remain).
+- **PMLR coverage is complete; other sources are not.** A `pmlr` source indexes every volume the site lists. A `conference` source starts with the latest publication and does not backfill older editions. A `feed` or `listing` scan reads what the document currently publishes.
 - **Abstracts may lag behind papers.** A volume whose metadata download exceeds the request deadline is read from its HTML page, which has no abstracts. Its papers are indexed and searchable by title and authors immediately, and the background backfill adds abstracts over the following sweeps.
 - **Detects additions, not edits.** A changed title or abstract on an already indexed paper is not reported as an update.
 - **Large volumes are slow to read.** A PMLR volume's metadata runs from a few kilobytes to over ten megabytes; a sweep reads four at a time with a 120 s per-request deadline, and a timeout is reported as a partial failure and retried next sweep.

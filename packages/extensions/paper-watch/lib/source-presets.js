@@ -17,6 +17,16 @@ const arxiv = (code, title, group) => ({
   },
 })
 
+// The catalog URL identifies a series. Annual links come from the publisher.
+export const CONFERENCES = [
+  { id: 'cvpr', title: 'CVPR', url: 'https://openaccess.thecvf.com/', provider: 'CVF Open Access' },
+  { id: 'neurips', title: 'NeurIPS Proceedings', url: 'https://proceedings.neurips.cc/', provider: 'NeurIPS' },
+  ...['ICLR', 'ICML', 'NeurIPS'].map(venue => ({
+    id: 'openreview-' + venue.toLowerCase(), title: 'OpenReview · ' + venue,
+    url: 'https://openreview.net/group?id=' + venue + '.cc', provider: 'OpenReview', venue,
+  })),
+]
+
 export const SOURCE_PRESETS = [
   arxiv('cs.LG', 'Machine Learning', 'learning'),
   arxiv('cs.AI', 'Artificial Intelligence', 'learning'),
@@ -82,20 +92,12 @@ export const SOURCE_PRESETS = [
       keywords: [],
     },
   },
-  {
-    group: 'conferences',
-    provider: 'Open Access',
-    label: 'CVPR 2026',
-    entry: {
-      id: 'cvpr-2026',
-      kind: 'listing',
-      title: 'CVPR 2026 · Open Access',
-      url: 'https://openaccess.thecvf.com/CVPR2026?day=all',
-      hrefPattern: '/content/CVPR2026/html/[^/?]+_paper\\.html$',
-      maxItems: 10000,
-      keywords: [],
-    },
-  },
+  ...CONFERENCES.map(({ id, title, url, provider, venue }) => ({
+    group: venue ? 'openreview' : 'conferences',
+    provider,
+    label: venue || title,
+    entry: { id, title, kind: 'conference', url, keywords: [] },
+  })),
   {
     group: 'conferences',
     provider: 'PMLR',

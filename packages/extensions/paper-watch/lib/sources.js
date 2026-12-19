@@ -5,7 +5,8 @@
  * stable id, a title, an optional abstract, links, and a date — so the sweep, the
  * index, and the panel never branch on which site produced a record.
  *
- * Three kinds are supported:
+ * Supported sources:
+ *  - `conference`: a rolling series with an official catalog.
  *  - `pmlr`: the built-in proceedings layout, read from the site index plus each
  *    volume's machine-readable `citeproc.yaml` (falling back to the volume HTML).
  *  - `feed`: any RSS 2.0 or Atom document.
@@ -13,6 +14,8 @@
  *    which hrefs count with a regular expression.
  */
 
+import { readConference } from './conferences.js'
+import { CONFERENCES } from './source-presets.js'
 import { fetchFollowing } from './http.js'
 import {
   parseCiteproc, parseCompiledAt, parseFeed, parseListing, parseVolumeIndex, parseVolumePage, resolveLink,
@@ -61,6 +64,22 @@ export function normalizeSource(raw, defaults, index) {
   const id = typeof entry.id === 'string' && entry.id.trim().length > 0
     ? entry.id.trim().replace(/[^A-Za-z0-9_.-]/g, '-')
     : `source-${index + 1}`
+
+  // Preserve the old preset's source id and paper URLs so its existing
+  // index, history, library references and baseline continue to match.
+  const legacyCvpr = id === 'cvpr-2026' && kind === 'listing'
+    && entry.url === 'https://openaccess.thecvf.com/CVPR2026?day=all'
+    && compilePattern(entry.hrefPattern)?.source === /\/content\/CVPR2026\/html\/[^/?]+_paper\.html$/.source
+    && !entry.titlePattern
+  if (kind === 'conference' || legacyCvpr) {
+    const series = CONFERENCES.find(row => legacyCvpr ? row.id === 'cvpr' : row.url === entry.url)
+    if (!series) return { error: id + ': unknown conference catalog' }
+    const title = typeof entry.title === 'string' ? entry.title.trim() : ''
+    return { source: {
+      id, kind: 'conference', url: series.url, keywords,
+      title: !title || (legacyCvpr && title === 'CVPR 2026 · Open Access') ? series.title : title,
+    } }
+  }
 
   if (kind === 'pmlr') {
     const origin = typeof entry.url === 'string' && entry.url.length > 0 ? entry.url : 'https://proceedings.mlr.press'
@@ -137,7 +156,7 @@ export function normalizeSource(raw, defaults, index) {
     }
   }
 
-  return { error: `${id}: unknown kind "${kind}" (expected pmlr, feed, or listing)` }
+  return { error: `${id}: unknown kind "${kind}" (expected pmlr, conference, feed, or listing)` }
 }
 
 /**
@@ -280,6 +299,7 @@ function publishedOn(text) {
  */
 export async function readSource(source, documents, options = {}) {
   const { signal, knownVolumes = [], onProgress } = options
+  if (source.kind === 'conference') return readConference(source, documents, options)
   const nextDocuments = { ...documents }
 
   if (source.kind === 'feed') {

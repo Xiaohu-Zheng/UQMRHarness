@@ -315,7 +315,8 @@ export function indexPaper(papers, sourceId, item, now) {
     title: item.title,
     authors: item.authors ?? '',
     pages: item.pages ?? '',
-    abstract: (item.abstract ?? '').slice(0, ABSTRACT_LIMIT),
+    // Public conference schedules may omit an abstract available in the notes API.
+    abstract: (item.abstract ?? existing?.abstract ?? '').slice(0, ABSTRACT_LIMIT),
     url: item.url ?? null,
     pdf: item.pdf ?? null,
     publishedAt: item.publishedAt ?? null,

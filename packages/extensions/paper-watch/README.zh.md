@@ -62,7 +62,9 @@
   - 保存记录后，系统会把 PDF 下载到**论文管理** → **设置**中的 **PDF 存储根目录**。下载失败不影响入库，可在文献库点击**下载 PDF** 重试，或在详情页上传。发送到对话和制定方案时优先使用本地文件，并保留原始链接备用。
   - 在监测、检索或待归档列表中，点击 **PDF** 可在新标签页预览论文。系统优先读取文献库中的本地文件，找不到时尝试从来源或镜像获取并校验 PDF。仅预览不会将论文加入文献库。预览失败时可重试或前往原文。
   - **来源**（滑块按钮）：列出监视的站点，添加、编辑或移除一个。表单接受一个类型（`feed`、`listing` 或 `pmlr`）、一个 URL，以及 —— 对 `listing` —— 决定哪些锚点是论文的链接模式。**智能添加来源**接受一段自然语言描述（站点地址、关键词等），发送后由左侧对话中的助手代为配置。保存把列表存储在插件快照旁并立即重扫；**重置**丢弃已存列表，回到配置的来源。
-- **常用来源预设**按研究方向整理 arXiv、ACL Anthology、CVPR、PMLR 和部分工程期刊。可勾选多个来源批量添加，已配置的来源会标出并保留。预设自动填写订阅地址或列表链接规则。CVPR 2026 仅覆盖该届会议。
+- **常用来源预设**按研究方向整理 arXiv、ACL Anthology、CVPR、PMLR 和部分工程期刊。可勾选多个来源批量添加，已配置的来源会标出并保留。预设自动填写订阅地址、列表链接规则或会议目录。
+- **CVPR 和 NeurIPS Proceedings** 根据官方目录自动跟踪新一届。会议系列（`conference`）首次扫描只为最新已发表的一届建立索引，不推送提醒。后续扫描会检查增补论文并收录新一届，已入索引的往届论文仍可检索。原有的 CVPR 2026 预设会自动升级，保留原来源 ID。
+- **OpenReview** 可分别勾选 ICLR、ICML 和 NeurIPS，按相同规则跨年跟踪，只收录公开的主会录用论文。论文接口不可用时，改用会议官网日程中的 OpenReview 链接，收录可能有延迟或遗漏。各来源独立去重，同一论文可能出现在多个来源。
   - IEEE、ScienceDirect 和 Springer 预设提供**机构访问**链接，可在出版平台选择学校并登录，访问学校授权的全文。监测使用公开订阅数据，不获取浏览器账号、密码或会话。
 - **`paper_updates` 工具。** `list` 返回已记录的更新，`check` 立即扫描，`status` 报告每个已配置来源。
 - **`paper_sources` 工具。** 在对话中管理来源：`list` 列出当前来源，`add`/`update`/`remove` 增改删站点，`reset` 回到配置的默认来源。内容定义字段（地址、类型、链接模式）变化时自动重建基线，存量论文不作为新增报告。
@@ -129,6 +131,7 @@
 ```sh
 node test/parse.test.mjs      # document parsers (HTML, citeproc YAML, RSS/Atom, listings)
 node test/search.test.mjs     # keyword parsing, ranking, and filters
+node test/conferences.test.mjs # conference rollover, migration and OpenReview fallback
 node test/selection.test.mjs  # PMLR volume selection across both series
 node test/abstracts.test.mjs  # abstract backfill merge
 node test/archive-analysis.test.mjs  # archive taxonomy, verdicts, model-answer parsing
@@ -157,7 +160,7 @@ node test/client.test.mjs     # client registration, copy, and every panel state
 
 ## 已知限制与延期工作
 
-- **PMLR 覆盖是完整的；其他来源不是。** `pmlr` 来源索引站点列出的每一卷。`feed` 或 `listing` 来源只索引该文档当前发布的内容：滚出 feed 的条目在下次扫描时从索引中移除（其已记录的更新保留）。
+- **PMLR 覆盖是完整的；其他来源不是。** `pmlr` 来源索引站点列出的每一卷。`conference` 来源从最新已发表的一届开始，不回填更早的论文集。`feed` 和 `listing` 每次扫描读取文档当前发布的内容。
 - **摘要可能滞后于论文。** 元数据下载超出请求时限的卷从其 HTML 页面读取，后者没有摘要。其论文立即按标题和作者入索引并可检索，后台回填在后续扫描中补上摘要。
 - **检测新增，不检测修改。** 已入索引论文上变化的标题或摘要不会被报告为更新。
 - **大卷读取慢。** PMLR 卷的元数据从几千字节到超过十兆字节；一次扫描并发读四卷，每请求时限 120 秒，超时被报告为部分失败并在下次扫描重试。

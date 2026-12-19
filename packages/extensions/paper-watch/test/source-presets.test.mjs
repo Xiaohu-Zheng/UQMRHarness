@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { SOURCE_PRESETS } from '../lib/source-presets.js'
 import { normalizeSource } from '../lib/sources.js'
-import { parseFeed, parseListing } from '../lib/parse.js'
+import { parseFeed } from '../lib/parse.js'
 
 test('every preset is a valid, unique source configuration', () => {
   const ids = new Set()
@@ -21,13 +21,8 @@ test('every preset is a valid, unique source configuration', () => {
   assert.equal(SOURCE_PRESETS.filter(p => p.accessUrl).length, 3)
 })
 
-test('the CVPR rule accepts papers and excludes navigation and supplements', () => {
-  const entry = SOURCE_PRESETS.find(p => p.entry.id === 'cvpr-2026').entry
-  const { source } = normalizeSource(entry, {}, 0)
-  const html = '<a href="/content/CVPR2026/html/Test_paper.html">Paper title</a>'
-    + '<a href="/content/CVPR2026/html/Test_supplemental.html">Supplement</a>'
-    + '<a href="/CVPR2026">Home page</a>'
-  assert.deepEqual(parseListing(html, entry.url, source).map(p => p.title), ['Paper title'])
+test('conference readers are restricted to known catalogs', () => {
+  assert.match(normalizeSource({ kind: 'conference', url: 'https://example.org/' }, {}, 0).error, /unknown conference/)
 })
 
 test('RSS creator metadata is available to search', () => {
