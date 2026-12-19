@@ -19,6 +19,7 @@
     "apps/web/tests/question-composer.e2e.ts",
     "apps/web/tests/paper-watch-plan.e2e.ts",
     "apps/web/tests/paper-watch-search.e2e.ts",
+    "apps/web/tests/paper-watch-presets.e2e.ts",
     "apps/web/tests/approval-composer.e2e.ts",
     "apps/web/tests/plan-review.e2e.ts",
     "apps/web/tests/steering.e2e.ts",

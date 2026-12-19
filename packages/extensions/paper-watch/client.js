@@ -227,6 +227,16 @@ window.__ModuleLoader__.load({
       'sources.smartSending': '发送中…',
       'sources.smartSent': '已发送到左侧对话，助手将开始配置。',
       'sources.smartLead': '请把下面的信息配置为论文监测来源（调用 paper_sources 工具）。若缺少地址，先向用户确认；若地址是网站主页而不是 RSS 订阅链接，先访问该地址寻找 RSS/Atom 链接；列表页类型需要链接正则。完成后报告结果。用户信息：\n',
+      'presets.title': '常用来源预设',
+      'presets.hint': '按研究方向勾选，系统会自动填写订阅地址和解析配置。',
+      'presets.learning': '机器学习与人工智能', 'presets.statistics': '统计与不确定性',
+      'presets.engineering': '信号、控制与机器人', 'presets.applications': '视觉与语言',
+      'presets.conferences': '会议论文集', 'presets.configured': '已配置',
+      'presets.add': '添加所选来源', 'presets.saved': '已保存所选来源。',
+      'presets.errors': '部分来源扫描失败，可稍后重试。',
+      'presets.access': '机构访问',
+      'presets.accessHint': '部分全文需要机构权限。打开出版平台，选择机构并在学校登录页登录。监测使用公开订阅数据。',
+
       'sources.empty': '还没有任何来源。',
       'sources.managed': '当前使用面板里自定义的来源列表。',
       'sources.configured': '当前使用插件配置里的来源。',
@@ -450,6 +460,16 @@ window.__ModuleLoader__.load({
       'sources.smartSending': 'Sending…',
       'sources.smartSent': 'Sent to the conversation; the assistant will configure it.',
       'sources.smartLead': 'Configure the following as a monitored paper source (use the paper_sources tool). If the address is missing, ask the user first; if it is a site homepage rather than an RSS/Atom feed, fetch the address and look for the feed link; a listing source needs a link pattern. Report the outcome when done. User text:\n',
+      'presets.title': 'Common source presets',
+      'presets.hint': 'Select sources by research area to configure their feeds and parsers automatically.',
+      'presets.learning': 'Machine learning and AI', 'presets.statistics': 'Statistics and uncertainty',
+      'presets.engineering': 'Signals, control and robotics', 'presets.applications': 'Vision and language',
+      'presets.conferences': 'Conference proceedings', 'presets.configured': 'Configured',
+      'presets.add': 'Add selected sources', 'presets.saved': 'Selected sources saved.',
+      'presets.errors': 'Some sources could not be scanned. Retry later.',
+      'presets.access': 'Institutional access',
+      'presets.accessHint': 'Some full texts require institutional access. Open the publisher, select your institution and sign in on its page. Monitoring uses public feeds.',
+
       'sources.empty': 'No sources yet.',
       'sources.managed': 'Using the source list managed here.',
       'sources.configured': 'Using the sources from the plugin configuration.',
@@ -527,6 +547,17 @@ window.__ModuleLoader__.load({
 .pw-card { transition: border-color .18s, box-shadow .18s, transform .18s; }
 .pw-card:focus-within { border-color: var(--pw-edge); }
 .pw-form { gap: 14px; }
+.pw-presets { display: flex; flex-direction: column; gap: 10px; }
+.pw-preset-group { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid var(--pw-line); }
+.pw-preset-heading { font-weight: 600; color: var(--pw-muted); font-size: 12px; }
+.pw-preset-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 5px; }
+.pw-preset-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.pw-access-link { color: var(--pw-accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; align-self: flex-start; }
+.pw-preset-option { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 7px 8px; border: 1px solid var(--pw-line); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
+.pw-preset-option:has(input:checked) { background: var(--pw-soft); border-color: var(--pw-edge); color: var(--pw-accent); }
+.pw-preset-option:has(input:disabled) { color: var(--pw-muted); cursor: default; }
+.pw-preset-option input { accent-color: var(--pw-accent); flex: none; }
+.pw-preset-status { margin-inline-start: auto; font-size: 11px; color: var(--pw-muted); }
 .pw-form-title { color: var(--pw-ink); font-size: 15px; font-weight: 600; }
 .pw-form-row { display: flex; flex-direction: column; gap: 5px; }
 .pw-label { font-size: 12px; font-weight: 500; }
@@ -2781,6 +2812,7 @@ window.__ModuleLoader__.load({
       const [notice, setNotice] = React.useState(null)
       const [smartText, setSmartText] = React.useState('')
       const [smartBusy, setSmartBusy] = React.useState(false)
+      const [selectedPresets, setSelectedPresets] = React.useState([])
 
       const set = (field) => (event) => {
         const value = event.target.value
@@ -2797,6 +2829,7 @@ window.__ModuleLoader__.load({
           title: typeof source.title === 'string' ? source.title : '',
           hrefPattern: typeof source.hrefPattern === 'string' ? source.hrefPattern : '',
           keywords: Array.isArray(source.keywords) ? source.keywords.join(', ') : '',
+          maxItems: source.maxItems, titlePattern: source.titlePattern,
         })
         setNotice(null)
       }
@@ -2813,6 +2846,10 @@ window.__ModuleLoader__.load({
         ...draft.id.trim().length > 0 ? { id: draft.id.trim() } : {},
         ...draft.title.trim().length > 0 ? { title: draft.title.trim() } : {},
         ...draft.kind === 'listing' ? { hrefPattern: draft.hrefPattern.trim() } : {},
+        ...editing !== null && editing.kind === draft.kind && Number.isFinite(editing.maxItems)
+          ? { maxItems: editing.maxItems } : {},
+        ...draft.kind === 'listing' && editing?.kind === 'listing' && editing.titlePattern
+          ? { titlePattern: editing.titlePattern } : {},
         ...draft.keywords.trim().length > 0
           ? { keywords: draft.keywords.split(/[,，\s]+/).map((word) => word.trim()).filter((word) => word.length > 0) }
           : {},
@@ -2859,6 +2896,30 @@ window.__ModuleLoader__.load({
           setPending(false)
         }
       }, [draft, editing, onReload, pending, sources, t, writeSources])
+
+      const addPresets = async () => {
+        if (pending || sources.phase !== 'ready') return
+        const current = sources.data.raw
+        const presets = sources.data.presets ?? []
+        const entries = presets.filter(({ entry }) => selectedPresets.includes(entry.id)
+          && !current.some(source => source.id === entry.id || source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, '')))
+          .map(({ entry }) => entry)
+        if (!entries.length) return
+        setPending(true)
+        setNotice(null)
+        try {
+          const result = await writeSources([...current, ...entries])
+          setSelectedPresets([])
+          setNotice(result.sweep?.errors?.length
+            ? { tone: 'error', text: t('presets.saved') + ' ' + t('presets.errors') + ' ' + result.sweep.errors.join(' · ') }
+            : { tone: 'note', text: t('presets.saved') })
+          await onReload()
+        } catch (error) {
+          setNotice({ tone: 'error', text: t('sources.addFailed') + ' · ' + String(error?.message ?? error) })
+        } finally {
+          setPending(false)
+        }
+      }
 
       const onRemove = React.useCallback(async (id) => {
         if (pending) return
@@ -2939,6 +3000,31 @@ window.__ModuleLoader__.load({
       return h('div', { className: 'pw-stack' },
         h('div', { className: 'pw-note' }, data.managed ? t('sources.managed') : t('sources.configured')),
         h('div', { className: 'pw-note' }, t('sources.hint')),
+        h('section', { className: 'pw-form pw-presets', 'aria-label': t('presets.title') },
+          h('div', { className: 'pw-form-title' }, t('presets.title')),
+          h('div', { className: 'pw-hint' }, t('presets.hint')),
+          h('div', { className: 'pw-hint' }, t('presets.accessHint')),
+          ...['learning', 'statistics', 'engineering', 'applications', 'conferences'].map(group =>
+            h('div', { key: group, className: 'pw-preset-group' },
+              h('div', { className: 'pw-preset-heading' }, t('presets.' + group)),
+              h('div', { className: 'pw-preset-options' }, ...(data.presets ?? []).filter(p => p.group === group).map(({ entry, accessUrl }) => {
+                const configured = data.raw.some(source => source.id === entry.id
+                  || source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, ''))
+                return h('div', { key: entry.id, className: 'pw-preset-item' },
+                  h('label', { className: 'pw-preset-option' },
+                  h('input', { type: 'checkbox', checked: configured || selectedPresets.includes(entry.id),
+                    disabled: configured || pending,
+                    onChange: event => {
+                      const checked = event.target.checked
+                      setSelectedPresets(previous => checked ? [...previous, entry.id] : previous.filter(id => id !== entry.id))
+                    } }),
+                  h('span', null, entry.title),
+                  configured ? h('span', { className: 'pw-preset-status' }, t('presets.configured')) : null),
+                  accessUrl ? h('a', { className: 'pw-access-link', href: accessUrl, target: '_blank', rel: 'noreferrer' }, t('presets.access')) : null)
+              })))),
+          h('div', { className: 'pw-form-actions' },
+            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || !selectedPresets.length,
+              onClick: () => { void addPresets() } }, pending ? t('action.saving') : t('presets.add')))),
         list.length === 0
           ? h('div', { className: 'pw-note' }, t('sources.empty'))
           : h('div', { className: 'pw-list' },
@@ -2949,6 +3035,10 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
                 h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
               h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
+              (data.presets ?? []).find(p => p.accessUrl && (p.entry.id === source.id || p.entry.url === source.url))?.accessUrl
+                ? h('a', { className: 'pw-access-link', target: '_blank', rel: 'noreferrer',
+                  href: data.presets.find(p => p.accessUrl && (p.entry.id === source.id || p.entry.url === source.url)).accessUrl }, t('presets.access'))
+                : null,
               Array.isArray(source.keywords) && source.keywords.length > 0
                 ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
                 : null))),

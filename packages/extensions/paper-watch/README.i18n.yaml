@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write packages/extensions/paper-watch/README.md
-README.md: e90cc440c3241d1bc65cc4a22ed4096a3d510e1f
-README.zh.md: 80fd694efccf50e537a604095f04705654cef032
+README.md: 4691da3ff328c32c8175ae0a995c8ba9e92d2845
+README.zh.md: 6cce673fa429ffbf125d74eb79ffb79d61aafda1

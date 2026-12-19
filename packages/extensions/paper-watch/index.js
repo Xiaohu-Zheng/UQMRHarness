@@ -20,6 +20,7 @@
  */
 
 import { normalizeConfig } from './lib/config.js'
+import { SOURCE_PRESETS } from './lib/source-presets.js'
 import { searchMode, searchPapers } from './lib/search.js'
 import { normalizeSource } from './lib/sources.js'
 import { indexPath, loadIndex, loadState, paperKey, saveState, stateFile } from './lib/store.js'
@@ -1181,10 +1182,12 @@ export function apply(ctx, config) {
               title: source.title,
               url: source.url,
               keywords: source.keywords,
+              ...source.kind !== 'pmlr' ? { maxItems: source.maxItems } : {},
               ...source.kind === 'pmlr' ? { recentVolumes: source.recentVolumes, volumes: source.volumes } : {},
               ...source.kind === 'listing' ? { hrefPattern: source.hrefPattern.source, titlePattern: source.titlePattern?.source ?? null } : {},
             })),
             raw: rawSources(settings.sources),
+            presets: SOURCE_PRESETS,
           })
           return
         }

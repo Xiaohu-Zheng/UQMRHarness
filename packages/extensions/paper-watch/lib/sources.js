@@ -132,7 +132,7 @@ export function normalizeSource(raw, defaults, index) {
         keywords,
         hrefPattern,
         titlePattern,
-        maxItems: Number.isFinite(Number(entry.maxItems)) ? Math.max(1, Math.min(500, Math.trunc(Number(entry.maxItems)))) : 200,
+        maxItems: Number.isFinite(Number(entry.maxItems)) ? Math.max(1, Math.min(10000, Math.trunc(Number(entry.maxItems)))) : 200,
       },
     }
   }

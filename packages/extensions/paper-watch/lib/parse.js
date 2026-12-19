@@ -344,7 +344,7 @@ export function parseFeed(text, base) {
     items.push({
       id,
       title: title.length > 0 ? title : url,
-      authors: '',
+      authors: plainText(matchGroup(record, /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i)),
       pages: '',
       abstract: plainText(summaryHtml).slice(0, 2000),
       url,
