@@ -5,6 +5,8 @@
  */
 const arxiv = (code, title, group) => ({
   group,
+  provider: 'arXiv · ' + code,
+  label: title,
   entry: {
     id: 'arxiv-' + code,
     kind: 'feed',
@@ -27,7 +29,8 @@ export const SOURCE_PRESETS = [
   arxiv('cs.SY', 'Systems and Control (Computer Science)', 'engineering'),
   arxiv('cs.RO', 'Robotics', 'engineering'),
   {
-    group: 'engineering',
+    group: 'journals',
+    provider: 'IEEE Xplore',
     accessUrl: 'https://ieeexplore.ieee.org/',
     entry: {
       id: 'ieee-iot-journal',
@@ -39,7 +42,9 @@ export const SOURCE_PRESETS = [
     },
   },
   {
-    group: 'engineering',
+    group: 'journals',
+    provider: 'ScienceDirect',
+    label: 'Reliability Engineering & System Safety',
     accessUrl: 'https://www.sciencedirect.com/journal/reliability-engineering-and-system-safety',
     entry: {
       id: 'ress-sciencedirect',
@@ -51,7 +56,9 @@ export const SOURCE_PRESETS = [
     },
   },
   {
-    group: 'engineering',
+    group: 'journals',
+    provider: 'Springer Nature',
+    label: 'Journal of Intelligent Manufacturing',
     accessUrl: 'https://link.springer.com/journal/10845',
     entry: {
       id: 'jim-springer',
@@ -76,7 +83,9 @@ export const SOURCE_PRESETS = [
     },
   },
   {
-    group: 'applications',
+    group: 'conferences',
+    provider: 'Open Access',
+    label: 'CVPR 2026',
     entry: {
       id: 'cvpr-2026',
       kind: 'listing',
@@ -89,6 +98,7 @@ export const SOURCE_PRESETS = [
   },
   {
     group: 'conferences',
+    provider: 'PMLR',
     entry: {
       id: 'pmlr',
       kind: 'pmlr',

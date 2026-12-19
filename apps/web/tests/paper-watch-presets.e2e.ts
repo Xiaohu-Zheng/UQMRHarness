@@ -37,9 +37,35 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
   await presets.getByRole('checkbox', { name: /CVPR 2026/ }).check()
   await presets.getByRole('checkbox', { name: /Reliability Engineering & System Safety/ }).check()
   expect(await presets.getByRole('link', { name: '机构访问' }).count()).toBe(3)
+  await presets.getByText('已选 3 个来源').waitFor()
+  for (const width of [340, 560, 720]) {
+    const style = await page.addStyleTag({ content: '.pw-page { max-width: ' + width + 'px !important; }' })
+    const fits = await presets.evaluate((region) => {
+      const scroll = region.querySelector('.pw-source-scroll')!
+      return scroll.scrollWidth <= scroll.clientWidth &&
+        [...region.querySelectorAll('input[type=checkbox]')].every((input) => {
+          const box = input.getBoundingClientRect()
+          const copy = input.nextElementSibling!.getBoundingClientRect()
+          return box.width <= 20 && box.height <= 20 && copy.width >= 100 &&
+            copy.right <= input.parentElement!.getBoundingClientRect().right
+        })
+    })
+    expect(fits).toBe(true)
+    await style.evaluate((el) => { el.parentNode?.removeChild(el) })
+  }
+  await page.getByRole('button', { name: '自定义添加' }).click()
+  await page.getByText('智能添加来源', { exact: true }).waitFor()
+  await page.getByRole('button', { name: '常用预设' }).click()
+  await presets.getByText('已选 3 个来源').waitFor()
   await presets.getByRole('button', { name: '添加所选来源' }).click()
   await page.getByText('已保存所选来源。').waitFor()
   expect(saved?.map(s => s.id)).toEqual(['pmlr', 'arxiv-cs.LG', 'ress-sciencedirect', 'cvpr-2026'])
   expect(saved?.find(s => s.id === 'cvpr-2026')?.hrefPattern).toContain('_paper')
   expect(await presets.getByRole('checkbox', { name: /CVPR 2026/ }).isDisabled()).toBe(true)
+  await page.getByRole('button', { name: /已配置.*4/ }).click()
+  const cvpr = page.locator('.pw-src-card').filter({ hasText: 'CVPR 2026' })
+  await cvpr.getByRole('button', { name: '编辑' }).click()
+  expect(await page.locator('.pw-form input[type=url]').inputValue()).toContain('CVPR2026')
+  await page.getByRole('button', { name: '取消', exact: true }).click()
+  await cvpr.waitFor()
 })

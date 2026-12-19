@@ -228,14 +228,16 @@ window.__ModuleLoader__.load({
       'sources.smartSent': '已发送到左侧对话，助手将开始配置。',
       'sources.smartLead': '请把下面的信息配置为论文监测来源（调用 paper_sources 工具）。若缺少地址，先向用户确认；若地址是网站主页而不是 RSS 订阅链接，先访问该地址寻找 RSS/Atom 链接；列表页类型需要链接正则。完成后报告结果。用户信息：\n',
       'presets.title': '常用来源预设',
-      'presets.hint': '按研究方向勾选，系统会自动填写订阅地址和解析配置。',
+      'presets.hint': '按研究方向选择来源，订阅地址和解析规则将自动填写。',
+      'sources.presets': '常用预设', 'sources.active': '已配置', 'sources.custom': '自定义添加',
+      'presets.selected': '已选 {count} 个来源',
       'presets.learning': '机器学习与人工智能', 'presets.statistics': '统计与不确定性',
       'presets.engineering': '信号、控制与机器人', 'presets.applications': '视觉与语言',
-      'presets.conferences': '会议论文集', 'presets.configured': '已配置',
+      'presets.journals': '工业与可靠性期刊', 'presets.conferences': '会议论文集', 'presets.configured': '已配置',
       'presets.add': '添加所选来源', 'presets.saved': '已保存所选来源。',
       'presets.errors': '部分来源扫描失败，可稍后重试。',
       'presets.access': '机构访问',
-      'presets.accessHint': '部分全文需要机构权限。打开出版平台，选择机构并在学校登录页登录。监测使用公开订阅数据。',
+      'presets.accessHint': '监测使用公开订阅。阅读受限全文时，可通过「机构访问」在出版平台选择学校并登录。',
 
       'sources.empty': '还没有任何来源。',
       'sources.managed': '当前使用面板里自定义的来源列表。',
@@ -461,14 +463,16 @@ window.__ModuleLoader__.load({
       'sources.smartSent': 'Sent to the conversation; the assistant will configure it.',
       'sources.smartLead': 'Configure the following as a monitored paper source (use the paper_sources tool). If the address is missing, ask the user first; if it is a site homepage rather than an RSS/Atom feed, fetch the address and look for the feed link; a listing source needs a link pattern. Report the outcome when done. User text:\n',
       'presets.title': 'Common source presets',
-      'presets.hint': 'Select sources by research area to configure their feeds and parsers automatically.',
+      'presets.hint': 'Select sources by research area. Feed addresses and parsing rules are filled in automatically.',
+      'sources.presets': 'Presets', 'sources.active': 'Configured', 'sources.custom': 'Custom',
+      'presets.selected': '{count} selected',
       'presets.learning': 'Machine learning and AI', 'presets.statistics': 'Statistics and uncertainty',
       'presets.engineering': 'Signals, control and robotics', 'presets.applications': 'Vision and language',
-      'presets.conferences': 'Conference proceedings', 'presets.configured': 'Configured',
+      'presets.journals': 'Industry and reliability journals', 'presets.conferences': 'Conference proceedings', 'presets.configured': 'Configured',
       'presets.add': 'Add selected sources', 'presets.saved': 'Selected sources saved.',
       'presets.errors': 'Some sources could not be scanned. Retry later.',
       'presets.access': 'Institutional access',
-      'presets.accessHint': 'Some full texts require institutional access. Open the publisher, select your institution and sign in on its page. Monitoring uses public feeds.',
+      'presets.accessHint': 'Monitoring uses public feeds. For restricted articles, use Institutional access to sign in through your school.',
 
       'sources.empty': 'No sources yet.',
       'sources.managed': 'Using the source list managed here.',
@@ -547,17 +551,48 @@ window.__ModuleLoader__.load({
 .pw-card { transition: border-color .18s, box-shadow .18s, transform .18s; }
 .pw-card:focus-within { border-color: var(--pw-edge); }
 .pw-form { gap: 14px; }
-.pw-presets { display: flex; flex-direction: column; gap: 10px; }
-.pw-preset-group { display: flex; flex-direction: column; gap: 5px; padding-top: 8px; border-top: 1px solid var(--pw-line); }
-.pw-preset-heading { font-weight: 600; color: var(--pw-muted); font-size: 12px; }
-.pw-preset-options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr)); gap: 5px; }
-.pw-preset-item { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.pw-access-link { color: var(--pw-accent); font-size: 12px; text-decoration: underline; text-underline-offset: 2px; align-self: flex-start; }
-.pw-preset-option { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 7px 8px; border: 1px solid var(--pw-line); border-radius: 8px; cursor: pointer; overflow-wrap: anywhere; }
-.pw-preset-option:has(input:checked) { background: var(--pw-soft); border-color: var(--pw-edge); color: var(--pw-accent); }
+.pw-body:has(> .pw-source-manager) { display: flex; flex-direction: column; padding: 0; overflow: hidden; }
+.pw-source-manager, .pw-presets { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.pw-source-manager [hidden] { display: none; }
+.pw-source-switch { display: flex; flex: none; margin: 12px 14px 4px; padding: 3px; gap: 3px; background: var(--pw-surface); border: 1px solid var(--pw-line); border-radius: 12px; }
+.pw-source-switch button { display: flex; align-items: center; justify-content: center; gap: 5px; flex: 1; min-width: 0; padding: 6px 3px; font: inherit; font-size: 12px; border-radius: 9px; border: 0; background: transparent; color: var(--pw-muted); cursor: pointer; }
+.pw-source-switch button[aria-pressed=true] { background: var(--pw-soft); color: var(--pw-accent); font-weight: 600; }
+.pw-source-switch .pw-tab-count { color: var(--pw-accent); background: var(--pw-soft); }
+.pw-source-manager > .pw-notice { flex: none; margin: 6px 14px 0; max-height: 20%; overflow: auto; }
+.pw-source-scroll { min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 10px 15px 16px; }
+.pw-preset-group { margin-top: 17px; }
+.pw-preset-heading { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 600; }
+.pw-preset-heading::before { content: ""; width: 3px; height: 13px; background: var(--pw-accent); border-radius: 2px; }
+.pw-preset-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.pw-preset-pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pw-preset-group > .pw-hint { margin-top: 8px; }
+.pw-preset-item { display: flex; flex-direction: column; min-width: 0; border: 1px solid var(--pw-line); border-radius: 12px; background: var(--pw-surface); box-shadow: var(--pw-shadow); transition: background-color .15s, border-color .15s; }
+.pw-preset-option { display: flex; flex: 1; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; cursor: pointer; }
+.pw-preset-option input[type=checkbox] { flex: 0 0 16px; width: 16px; height: 16px; padding: 0; margin: 0; cursor: inherit; accent-color: var(--pw-accent); }
+.pw-preset-copy { min-width: 0; flex: 1; font-size: 13px; line-height: 1.4; font-weight: 500; overflow-wrap: anywhere; }
+.pw-preset-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px; margin-bottom: 3px; font-size: 11px; color: var(--pw-muted); }
+.pw-preset-status { font-weight: 600; color: var(--pw-accent); }
+.pw-preset-item:has(input:enabled):hover, .pw-preset-item:focus-within { border-color: var(--pw-edge); }
+.pw-preset-item:has(input:enabled:checked) { border-color: var(--pw-accent); background: var(--pw-soft); }
 .pw-preset-option:has(input:disabled) { color: var(--pw-muted); cursor: default; }
-.pw-preset-option input { accent-color: var(--pw-accent); flex: none; }
-.pw-preset-status { margin-inline-start: auto; font-size: 11px; color: var(--pw-muted); }
+.pw-access-link { display: inline-flex; align-items: center; gap: 3px; color: var(--pw-accent); font-size: 12px; text-decoration: none; align-self: flex-start; }
+.pw-access-link svg { width: 14px; height: 14px; }
+.pw-access-link:hover { text-decoration: underline; }
+.pw-preset-item .pw-access-link { margin: -2px 0 9px 38px; }
+.pw-preset-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 15px; background: var(--pw-surface); border-top: 1px solid var(--pw-line); font-size: 12px; color: var(--pw-muted); }
+.pw-preset-footer .pw-btn { margin-inline-start: auto; }
+.pw-source-scroll .pw-src-head { flex-wrap: wrap; }
+.pw-source-scroll .pw-src-name { flex: 1 1 100px; min-width: 0; }
+@container pw-panel (max-width: 680px) {
+  .pw-preset-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container pw-panel (max-width: 460px) {
+  .pw-source-switch button > svg { display: none; }
+  .pw-source-switch { margin-inline: 10px; }
+  .pw-preset-options, .pw-preset-pairs { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .pw-source-scroll, .pw-preset-footer { padding-inline: 10px; }
+  .pw-preset-option { padding-block: 8px; }
+}
 .pw-form-title { color: var(--pw-ink); font-size: 15px; font-weight: 600; }
 .pw-form-row { display: flex; flex-direction: column; gap: 5px; }
 .pw-label { font-size: 12px; font-weight: 500; }
@@ -2813,6 +2848,7 @@ window.__ModuleLoader__.load({
       const [smartText, setSmartText] = React.useState('')
       const [smartBusy, setSmartBusy] = React.useState(false)
       const [selectedPresets, setSelectedPresets] = React.useState([])
+      const [section, setSection] = React.useState('presets')
 
       const set = (field) => (event) => {
         const value = event.target.value
@@ -2822,6 +2858,7 @@ window.__ModuleLoader__.load({
       /** Fill the form from a listed source; the id stays fixed while editing. */
       const startEdit = (source) => {
         setEditing(source)
+        setSection('custom')
         setDraft({
           kind: source.kind,
           url: source.url,
@@ -2835,6 +2872,7 @@ window.__ModuleLoader__.load({
       }
 
       const cancelEdit = () => {
+        setSection('active')
         setEditing(null)
         setDraft(emptyDraft)
       }
@@ -2885,6 +2923,7 @@ window.__ModuleLoader__.load({
           }
           const result = await writeSources(next)
           setEditing(null)
+          setSection('active')
           setDraft(emptyDraft)
           setNotice(isEdit
             ? { tone: 'note', text: t('sources.editDone') }
@@ -2897,13 +2936,13 @@ window.__ModuleLoader__.load({
         }
       }, [draft, editing, onReload, pending, sources, t, writeSources])
 
+      const isConfigured = entry => sources.data.raw.some(source =>
+        source.id === entry.id || source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, ''))
+
       const addPresets = async () => {
         if (pending || sources.phase !== 'ready') return
         const current = sources.data.raw
-        const presets = sources.data.presets ?? []
-        const entries = presets.filter(({ entry }) => selectedPresets.includes(entry.id)
-          && !current.some(source => source.id === entry.id || source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, '')))
-          .map(({ entry }) => entry)
+        const entries = chosen.map(({ entry }) => entry)
         if (!entries.length) return
         setPending(true)
         setNotice(null)
@@ -2997,103 +3036,126 @@ window.__ModuleLoader__.load({
       const data = sources.data
       const list = Array.isArray(data.sources) ? data.sources : []
       const editingTitle = editing !== null
-      return h('div', { className: 'pw-stack' },
-        h('div', { className: 'pw-note' }, data.managed ? t('sources.managed') : t('sources.configured')),
-        h('div', { className: 'pw-note' }, t('sources.hint')),
-        h('section', { className: 'pw-form pw-presets', 'aria-label': t('presets.title') },
-          h('div', { className: 'pw-form-title' }, t('presets.title')),
-          h('div', { className: 'pw-hint' }, t('presets.hint')),
-          h('div', { className: 'pw-hint' }, t('presets.accessHint')),
-          ...['learning', 'statistics', 'engineering', 'applications', 'conferences'].map(group =>
-            h('div', { key: group, className: 'pw-preset-group' },
-              h('div', { className: 'pw-preset-heading' }, t('presets.' + group)),
-              h('div', { className: 'pw-preset-options' }, ...(data.presets ?? []).filter(p => p.group === group).map(({ entry, accessUrl }) => {
-                const configured = data.raw.some(source => source.id === entry.id
-                  || source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, ''))
-                return h('div', { key: entry.id, className: 'pw-preset-item' },
-                  h('label', { className: 'pw-preset-option' },
-                  h('input', { type: 'checkbox', checked: configured || selectedPresets.includes(entry.id),
-                    disabled: configured || pending,
-                    onChange: event => {
-                      const checked = event.target.checked
-                      setSelectedPresets(previous => checked ? [...previous, entry.id] : previous.filter(id => id !== entry.id))
-                    } }),
-                  h('span', null, entry.title),
-                  configured ? h('span', { className: 'pw-preset-status' }, t('presets.configured')) : null),
-                  accessUrl ? h('a', { className: 'pw-access-link', href: accessUrl, target: '_blank', rel: 'noreferrer' }, t('presets.access')) : null)
-              })))),
-          h('div', { className: 'pw-form-actions' },
-            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || !selectedPresets.length,
-              onClick: () => { void addPresets() } }, pending ? t('action.saving') : t('presets.add')))),
-        list.length === 0
-          ? h('div', { className: 'pw-note' }, t('sources.empty'))
-          : h('div', { className: 'pw-list' },
-            list.map((source) => h('div', { key: source.id, className: 'pw-src-card' },
-              h('div', { className: 'pw-src-head' },
-                h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconSliders)),
-                h('div', { className: 'pw-src-name' }, source.title),
-                h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
-                h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
-              h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
-              (data.presets ?? []).find(p => p.accessUrl && (p.entry.id === source.id || p.entry.url === source.url))?.accessUrl
-                ? h('a', { className: 'pw-access-link', target: '_blank', rel: 'noreferrer',
-                  href: data.presets.find(p => p.accessUrl && (p.entry.id === source.id || p.entry.url === source.url)).accessUrl }, t('presets.access'))
-                : null,
-              Array.isArray(source.keywords) && source.keywords.length > 0
-                ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
-                : null))),
-        h('div', { className: 'pw-form' },
-          h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
-          h('div', { className: 'pw-form-row' },
-            h('label', { className: 'pw-label' }, t('sources.kind')),
-            h('select', { value: draft.kind, onChange: set('kind') },
-              h('option', { value: 'feed' }, t('sources.kindFeed')),
-              h('option', { value: 'listing' }, t('sources.kindListing')),
-              h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
-            h('div', { className: 'pw-hint' }, t({
-              feed: 'sources.kindFeedHint',
-              listing: 'sources.kindListingHint',
-              pmlr: 'sources.kindPmlrHint',
-            }[draft.kind]))),
-          h('div', { className: 'pw-form-row' },
-            h('label', { className: 'pw-label' }, t('sources.url')),
-            h('input', { type: 'url', value: draft.url, placeholder: t('sources.urlHint'), onChange: set('url') })),
-          draft.kind === 'listing'
-            ? h('div', { className: 'pw-form-row' },
-              h('label', { className: 'pw-label' }, t('sources.hrefPattern')),
-              h('input', { type: 'text', value: draft.hrefPattern, placeholder: t('sources.hrefPatternHint'), onChange: set('hrefPattern') }))
-            : null,
-          h('div', { className: 'pw-form-row' },
-            h('label', { className: 'pw-label' }, t('sources.titleField')),
-            h('input', { type: 'text', value: draft.title, placeholder: t('sources.titleHint'), onChange: set('title') })),
-          h('div', { className: 'pw-form-row' },
-            h('label', { className: 'pw-label' }, t('sources.id')),
-            h('input', { type: 'text', value: draft.id, placeholder: t('sources.idHint'), disabled: editingTitle, onChange: set('id') })),
-          h('div', { className: 'pw-form-row' },
-            h('label', { className: 'pw-label' }, t('sources.keywords')),
-            h('input', { type: 'text', value: draft.keywords, placeholder: t('sources.keywordsHint'), onChange: set('keywords') })),
-          h('div', { className: 'pw-form-actions' },
-            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || draft.url.trim().length === 0, onClick: () => { void onAdd() } },
-              pending ? (editingTitle ? t('action.saving') : t('action.adding')) : (editingTitle ? t('action.save') : t('action.add'))),
-            editingTitle
-              ? h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: cancelEdit }, t('action.cancel'))
-              : h('button', { type: 'button', className: 'pw-btn', disabled: pending || !data.managed, onClick: () => { void onResetSources() } }, t('action.reset')))),
-        h('div', { className: 'pw-form' },
-          h('div', { className: 'pw-form-title' }, t('sources.smartTitle')),
-          h('div', { className: 'pw-form-row' },
-            h('textarea', {
-              className: 'pw-smart-input', rows: 3,
-              value: smartText,
-              placeholder: t('sources.smartHint'),
-              onChange: (event) => setSmartText(event.target.value),
+      const presets = data.presets ?? []
+      const chosen = presets.filter(({ entry }) => selectedPresets.includes(entry.id) && !isConfigured(entry))
+      const accessLink = url => url && h('a', {
+        className: 'pw-access-link', href: url, target: '_blank', rel: 'noreferrer',
+        title: t('presets.accessHint'),
+      }, t('presets.access'), h(IconExternal))
+
+      const presetCard = ({ entry, accessUrl, label = entry.title, provider = 'RSS' }) => {
+        const configured = isConfigured(entry)
+        return h('div', { key: entry.id, className: 'pw-preset-item' },
+          h('label', { className: 'pw-preset-option', title: entry.url },
+            h('input', {
+              type: 'checkbox', 'aria-label': entry.title, checked: configured || selectedPresets.includes(entry.id),
+              disabled: configured || pending,
+              onChange: event => {
+                const checked = event.target.checked
+                setSelectedPresets(previous => checked ? [...previous, entry.id] : previous.filter(id => id !== entry.id))
+              },
+            }),
+            h('span', { className: 'pw-preset-copy' },
+              h('span', { className: 'pw-preset-meta' }, provider,
+                configured && h('span', { className: 'pw-preset-status' }, t('presets.configured'))),
+              label)),
+          accessLink(accessUrl))
+      }
+
+      return h('div', { className: 'pw-source-manager' },
+        h('div', { className: 'pw-source-switch', role: 'group', 'aria-label': t('sources.title') },
+          [['presets', IconLibrary], ['active', IconSliders], ['custom', IconPlus]].map(([key, Icon]) =>
+            h('button', {
+              key, type: 'button', 'aria-pressed': section === key, disabled: pending,
+              onClick: () => { setSection(key); setNotice(null) },
+            }, h(Icon), t(key === 'custom' && editingTitle ? 'sources.editTitle' : 'sources.' + key),
+            key === 'active' && h('span', { className: 'pw-tab-count' }, list.length)))),
+        notice && h('div', {
+          className: notice.tone === 'error' ? 'pw-notice pw-notice-error' : 'pw-notice',
+          role: notice.tone === 'error' ? 'alert' : 'status',
+        }, notice.text),
+        h('section', { className: 'pw-presets', hidden: section !== 'presets', 'aria-label': t('presets.title') },
+          h('div', { className: 'pw-source-scroll' },
+            h('div', { className: 'pw-hint' }, t('presets.hint')),
+            ['learning', 'statistics', 'engineering', 'journals', 'applications', 'conferences'].map(group => {
+              const items = presets.filter(p => p.group === group)
+              return items.length > 0 && h('div', { key: group, className: 'pw-preset-group' },
+                h('h3', { className: 'pw-preset-heading' }, t('presets.' + group)),
+                h('div', { className: items.length % 3 === 0 ? 'pw-preset-options' : 'pw-preset-options pw-preset-pairs' }, items.map(presetCard)),
+                items.some(p => p.accessUrl) && h('div', { className: 'pw-hint' }, t('presets.accessHint')))
             })),
-          h('div', { className: 'pw-form-actions' },
-            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: smartBusy || smartText.trim().length === 0, onClick: () => { void sendSmart() } },
-              smartBusy ? t('sources.smartSending') : t('sources.smartSend')))),
-        notice === null
-          ? null
-          : h('div', { className: notice.tone === 'error' ? 'pw-error' : 'pw-note', role: notice.tone === 'error' ? 'alert' : 'status' }, notice.text),
-      )
+          h('div', { className: 'pw-preset-footer' },
+            h('span', { 'aria-live': 'polite' }, fill(t('presets.selected'), { count: chosen.length })),
+            chosen.length > 0 && h('button', {
+              type: 'button', className: 'pw-link-btn', disabled: pending, onClick: () => setSelectedPresets([]),
+            }, t('action.clear')),
+            h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || !chosen.length,
+              onClick: () => { void addPresets() } }, h(IconPlus), pending ? t('action.saving') : t('presets.add')))),
+        h('div', { className: 'pw-source-scroll pw-stack', hidden: section !== 'active' },
+          h('div', { className: 'pw-list-head' },
+            h('span', null, data.managed ? t('sources.managed') : t('sources.configured')),
+            h('button', { type: 'button', className: 'pw-btn', disabled: pending || !data.managed, onClick: () => { void onResetSources() } }, t('action.reset'))),
+          list.length === 0
+            ? h('div', { className: 'pw-note' }, t('sources.empty'))
+            : h('div', { className: 'pw-list' },
+              list.map((source) => h('div', { key: source.id, className: 'pw-src-card' },
+                h('div', { className: 'pw-src-head' },
+                  h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconSliders)),
+                  h('div', { className: 'pw-src-name' }, source.title),
+                  h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
+                  h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
+                h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
+                accessLink(presets.find(p => p.entry.url === source.url)?.accessUrl),
+                Array.isArray(source.keywords) && source.keywords.length > 0
+                  ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
+                  : null)))),
+        h('div', { className: 'pw-source-scroll pw-stack', hidden: section !== 'custom' },
+          h('div', { className: 'pw-form' },
+            h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
+            h('div', { className: 'pw-form-row' },
+              h('label', { className: 'pw-label' }, t('sources.kind')),
+              h('select', { value: draft.kind, onChange: set('kind') },
+                h('option', { value: 'feed' }, t('sources.kindFeed')),
+                h('option', { value: 'listing' }, t('sources.kindListing')),
+                h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
+              h('div', { className: 'pw-hint' }, t({
+                feed: 'sources.kindFeedHint',
+                listing: 'sources.kindListingHint',
+                pmlr: 'sources.kindPmlrHint',
+              }[draft.kind]))),
+            h('div', { className: 'pw-form-row' },
+              h('label', { className: 'pw-label' }, t('sources.url')),
+              h('input', { type: 'url', value: draft.url, placeholder: t('sources.urlHint'), onChange: set('url') })),
+            draft.kind === 'listing'
+              ? h('div', { className: 'pw-form-row' },
+                h('label', { className: 'pw-label' }, t('sources.hrefPattern')),
+                h('input', { type: 'text', value: draft.hrefPattern, placeholder: t('sources.hrefPatternHint'), onChange: set('hrefPattern') }))
+              : null,
+            h('div', { className: 'pw-form-row' },
+              h('label', { className: 'pw-label' }, t('sources.titleField')),
+              h('input', { type: 'text', value: draft.title, placeholder: t('sources.titleHint'), onChange: set('title') })),
+            h('div', { className: 'pw-form-row' },
+              h('label', { className: 'pw-label' }, t('sources.id')),
+              h('input', { type: 'text', value: draft.id, placeholder: t('sources.idHint'), disabled: editingTitle, onChange: set('id') })),
+            h('div', { className: 'pw-form-row' },
+              h('label', { className: 'pw-label' }, t('sources.keywords')),
+              h('input', { type: 'text', value: draft.keywords, placeholder: t('sources.keywordsHint'), onChange: set('keywords') })),
+            h('div', { className: 'pw-form-actions' },
+              h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: pending || draft.url.trim().length === 0, onClick: () => { void onAdd() } },
+                pending ? (editingTitle ? t('action.saving') : t('action.adding')) : (editingTitle ? t('action.save') : t('action.add'))),
+              editingTitle && h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: cancelEdit }, t('action.cancel')))),
+          h('div', { className: 'pw-form' },
+            h('div', { className: 'pw-form-title' }, t('sources.smartTitle')),
+            h('div', { className: 'pw-form-row' },
+              h('textarea', {
+                className: 'pw-smart-input', rows: 3,
+                value: smartText,
+                placeholder: t('sources.smartHint'),
+                onChange: (event) => setSmartText(event.target.value),
+              })),
+            h('div', { className: 'pw-form-actions' },
+              h('button', { type: 'button', className: 'pw-btn pw-btn-primary', disabled: smartBusy || smartText.trim().length === 0, onClick: () => { void sendSmart() } },
+                smartBusy ? t('sources.smartSending') : t('sources.smartSend'))))))
     }
 
     /** Chat-bubble glyph for the send-to-conversation card action. */
