@@ -22,6 +22,7 @@
 
 import { normalizeConfig } from './lib/config.js'
 import { SOURCE_PRESETS } from './lib/source-presets.js'
+import { cachedCatalog, getCatalog } from './lib/catalog.js'
 import { searchMode, searchPapers } from './lib/search.js'
 import { normalizeSource } from './lib/sources.js'
 import { indexPath, loadIndex, loadState, paperKey, saveState, stateFile } from './lib/store.js'
@@ -210,6 +211,8 @@ async function resetChangedBaselines(file, before, after) {
       || old.url !== source.url
       || (old.hrefPattern?.source ?? null) !== (source.hrefPattern?.source ?? null)
       || (old.recentVolumes ?? null) !== (source.recentVolumes ?? null)
+      || (old.seriesKey ?? null) !== (source.seriesKey ?? null)
+      || (old.venueTemplate ?? null) !== (source.venueTemplate ?? null)
     if (!contentChanged) continue
     delete state.sources[source.id]
     reset.push(source.id)
@@ -1178,6 +1181,18 @@ export function apply(ctx, config) {
         sseClients.delete(res)
       })
     }, 'paper-watch: events stream')
+    registerRoute('exact', '/paper-watch/catalog', async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' })
+      try {
+        const refresh = new URL(req.url, 'http://localhost').searchParams.get('refresh')
+        if (refresh) return sendJson(res, 200, await getCatalog(refresh === 'force'))
+        const catalog = cachedCatalog()
+        void getCatalog().catch(error => ctx.logger?.warn?.('paper-watch: catalog refresh failed: ' + String(error)))
+        sendJson(res, 200, catalog)
+      } catch (error) {
+        sendJson(res, 502, { error: String(error.message ?? error) })
+      }
+    })
     registerRoute('exact', ROUTE_SOURCES, async (req, res) => {
       try {
         // GET lists the effective sources plus the raw entries the panel edits;
@@ -1195,7 +1210,8 @@ export function apply(ctx, config) {
               url: source.url,
               keywords: source.keywords,
               ...source.kind !== 'pmlr' ? { maxItems: source.maxItems } : {},
-              ...source.kind === 'pmlr' ? { recentVolumes: source.recentVolumes, volumes: source.volumes } : {},
+              ...source.kind === 'pmlr' ? { recentVolumes: source.recentVolumes, volumes: source.volumes, ...source.seriesKey ? { seriesKey: source.seriesKey } : {} } : {},
+              ...source.venueTemplate ? { venueTemplate: source.venueTemplate } : {},
               ...source.kind === 'listing' ? { hrefPattern: source.hrefPattern.source, titlePattern: source.titlePattern?.source ?? null } : {},
             })),
             raw: rawSources(settings.sources),

@@ -16,6 +16,7 @@
 
 import { readConference } from './conferences.js'
 import { CONFERENCES } from './source-presets.js'
+import { pmlrKey, reviewLink, validTemplate } from './catalog.js'
 import { fetchFollowing } from './http.js'
 import {
   parseCiteproc, parseCompiledAt, parseDate, parseFeed, parseListing, parseVolumeIndex, parseVolumePage, resolveLink,
@@ -71,6 +72,9 @@ export function normalizeSource(raw, defaults, index) {
     && entry.url === 'https://openaccess.thecvf.com/CVPR2026?day=all'
     && compilePattern(entry.hrefPattern)?.source === /\/content\/CVPR2026\/html\/[^/?]+_paper\.html$/.source
     && !entry.titlePattern
+  if (kind === 'conference' && validTemplate(entry.venueTemplate) && entry.url === reviewLink(entry.venueTemplate)) {
+    return { source: { id, kind, title: entry.title || entry.venueTemplate, url: entry.url, venueTemplate: entry.venueTemplate, keywords } }
+  }
   if (kind === 'conference' || legacyCvpr) {
     const series = CONFERENCES.find(row => legacyCvpr ? row.id === 'cvpr' : row.url === entry.url)
     if (!series) return { error: id + ': unknown conference catalog' }
@@ -100,6 +104,7 @@ export function normalizeSource(raw, defaults, index) {
         title: typeof entry.title === 'string' && entry.title.length > 0 ? entry.title : 'PMLR proceedings',
         url: `${parsed.origin}/`,
         recentVolumes: recent,
+        ...(typeof entry.seriesKey === 'string' && entry.seriesKey.trim() ? { seriesKey: entry.seriesKey.trim() } : {}),
         volumes: Array.isArray(entry.volumes)
           ? entry.volumes.filter((volume) => typeof volume === 'string' && /^[vr]\d+$/.test(volume.trim())).map((volume) => volume.trim())
           : [],
@@ -473,6 +478,9 @@ export function selectVolumes(previous, source, extraIds = []) {
         ? volume.url
         : `${source.url.replace(/\/+$/, '')}/${volume.id}/`,
     })
+  }
+  if (source.seriesKey) {
+    for (const [id, volume] of byId) if (pmlrKey(volume.title) !== source.seriesKey) byId.delete(id)
   }
   const all = [...byId.values()]
   const window = source.recentVolumes < 0 ? Number.POSITIVE_INFINITY : source.recentVolumes

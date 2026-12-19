@@ -2,6 +2,7 @@
 import { fetchFollowing } from './http.js'
 import { plainText, resolveLink } from './parse.js'
 import { CONFERENCES } from './source-presets.js'
+import { reviewUrl } from './catalog.js'
 
 const api = 'https://api2.openreview.net'
 const venueCatalog = api + '/groups?id=venues'
@@ -15,6 +16,9 @@ function json(response) {
 }
 
 function check(response) {
+  if (response.status === 403 && response.body?.includes('ChallengeRequiredError')) {
+    throw new Error('OpenReview requires browser verification (HTTP 403)')
+  }
   if (response.status !== 200) throw new Error('HTTP ' + response.status + (response.error ? ' ' + response.error : ''))
 }
 
@@ -25,7 +29,14 @@ function editions(series, response) {
     if (!years.has(year)) years.set(year, new Set())
     years.get(year).add(url)
   }
-  if (series.venue) {
+  if (series.venueTemplate) {
+    const members = json(response).groups?.find(group => group.id === 'venues')?.members ?? []
+    const escaped = series.venueTemplate.split('{year}')
+    for (const member of members) {
+      const year = member.slice(escaped[0].length, escaped[0].length + 4)
+      if (/^20\d\d$/.test(year) && member === series.venueTemplate.replace('{year}', year)) add(year, member)
+    }
+  } else if (series.venue) {
     const members = json(response).groups?.find(group => group.id === 'venues')?.members ?? []
     for (const member of members) {
       const [host, year, name, extra] = member.split('/')
@@ -131,7 +142,9 @@ function programPapers(response, venue) {
 
 /** Read the latest published edition initially, then refresh it and discover later editions. */
 export async function readConference(source, documents, options = {}, request = fetchFollowing) {
-  const series = CONFERENCES.find(entry => entry.url === source.url)
+  const series = source.venueTemplate
+    ? { venueTemplate: source.venueTemplate, venue: source.title, title: source.title }
+    : CONFERENCES.find(entry => entry.url === source.url)
   const get = (url, cache) => request(url, { signal: options.signal, cache })
   const next = { ...documents }
   const previous = options.knownVolumes ?? []
@@ -158,7 +171,7 @@ export async function readConference(source, documents, options = {}, request = 
   }
 
   try {
-    const catalog = await get(series.venue ? venueCatalog : series.url)
+    const catalog = await get(series.venueTemplate ? reviewUrl : series.venue ? venueCatalog : series.url)
     const years = editions(series, catalog)
     const targets = [...years.keys()].sort().reverse()
     if (latest && targets[0] < latest) throw new Error('outdated conference catalog')
@@ -176,7 +189,7 @@ export async function readConference(source, documents, options = {}, request = 
           try {
             items = await openReview(url, get, report)
           } catch (error) {
-            if (options.signal?.aborted) throw error
+            if (options.signal?.aborted || series.venueTemplate) throw error
             report({ phase: 'program' })
             const name = series.venue.toLowerCase()
             const program = 'https://' + name + '.cc/static/virtual/data/' + name + '-' + year + '-orals-posters.json'
@@ -200,7 +213,7 @@ export async function readConference(source, documents, options = {}, request = 
       }
       if (unchanged && !latest) break
     }
-    if (!papers.size && !unchanged) throw new Error('no published papers found')
+    if (!papers.size && !unchanged && !series.venueTemplate) throw new Error('no published papers found')
     return {
       items: papers.size ? [...papers.values()] : null,
       errors, documents: next, siteChanged: papers.size > 0,

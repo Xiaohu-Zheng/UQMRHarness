@@ -69,6 +69,7 @@ export function rawSources(sources) {
         title: source.title,
         url: source.url,
         recentVolumes: source.recentVolumes,
+        ...source.seriesKey ? { seriesKey: source.seriesKey } : {},
         ...source.volumes.length > 0 ? { volumes: source.volumes } : {},
         ...source.keywords.length > 0 ? { keywords: source.keywords } : {},
       }

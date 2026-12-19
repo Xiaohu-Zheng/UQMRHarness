@@ -26,6 +26,18 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
       await route.fulfill({ response, json: data })
     }
   })
+  await page.route('**/paper-watch/catalog*', async (route) => {
+    const entry = (id: string, title: string, kind: string, url: string) => ({ id, title, kind, url, keywords: [] })
+    await route.fulfill({ json: { errors: [], presets: [
+      { group: 'pmlrCatalog', label: 'UAI', provider: 'PMLR',
+        entry: { ...entry('pmlr-uai', 'UAI', 'pmlr', 'https://proceedings.mlr.press/'), seriesKey: 'uai', recentVolumes: -1 } },
+      { group: 'reviewCatalog', label: 'ICLR', provider: 'OpenReview',
+        entry: entry('openreview-iclr', 'OpenReview · ICLR', 'conference', 'https://openreview.net/group?id=ICLR.cc') },
+      { group: 'reviewCatalog', label: 'KDD', provider: 'OpenReview',
+        entry: { ...entry('or-kdd', 'KDD', 'conference', 'https://openreview.net/group?id=KDD.org%2F%7Byear%7D%2FResearch_Track'),
+          venueTemplate: 'KDD.org/{year}/Research_Track' } },
+    ] } })
+  })
   await page.goto(app.baseUrl)
   await page.getByRole('button', { name: '继续', exact: true }).click()
   await page.getByText('论文监测', { exact: true }).first().click()
@@ -36,11 +48,14 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
   await presets.getByRole('checkbox', { name: /Machine Learning$/ }).check()
   await presets.getByRole('checkbox', { name: 'CVPR', exact: true }).check()
   await presets.getByRole('checkbox', { name: 'NeurIPS Proceedings' }).check()
+  await presets.getByRole('checkbox', { name: 'UAI' }).check()
+  await presets.getByRole('button', { name: 'OpenReview', exact: true }).click()
   await presets.getByRole('checkbox', { name: 'OpenReview · ICLR' }).check()
-  expect(await presets.getByRole('checkbox', { name: /OpenReview/ }).count()).toBe(3)
+  await presets.getByRole('searchbox', { name: '搜索会议、赛道或研讨会' }).fill('KDD')
+  await presets.getByRole('checkbox', { name: 'KDD', exact: true }).check()
   await presets.getByRole('checkbox', { name: /Reliability Engineering & System Safety/ }).check()
   expect(await presets.getByRole('link', { name: '机构访问' }).count()).toBe(3)
-  await presets.getByText('已选 5 个来源').waitFor()
+  await presets.getByText('已选 7 个来源').waitFor()
   for (const width of [340, 560, 720]) {
     const style = await page.addStyleTag({ content: '.pw-page { max-width: ' + width + 'px !important; }' })
     const fits = await presets.evaluate((region) => {
@@ -59,13 +74,13 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
   await page.getByRole('button', { name: '自定义添加' }).click()
   await page.getByText('智能添加来源', { exact: true }).waitFor()
   await page.getByRole('button', { name: '常用预设' }).click()
-  await presets.getByText('已选 5 个来源').waitFor()
+  await presets.getByText('已选 7 个来源').waitFor()
   await presets.getByRole('button', { name: '添加所选来源' }).click()
   await page.getByText('已保存所选来源。').waitFor()
-  expect(saved?.map(s => s.id)).toEqual(['pmlr', 'arxiv-cs.LG', 'ress-sciencedirect', 'cvpr', 'neurips', 'openreview-iclr'])
-  expect(saved?.filter(s => s.kind === 'conference')).toHaveLength(3)
+  expect(saved?.map(s => s.id)).toEqual(['pmlr', 'arxiv-cs.LG', 'ress-sciencedirect', 'cvpr', 'neurips', 'pmlr-uai', 'openreview-iclr', 'or-kdd'])
+  expect(saved?.filter(s => s.kind === 'conference')).toHaveLength(4)
   expect(await presets.getByRole('checkbox', { name: /CVPR/ }).isDisabled()).toBe(true)
-  await page.getByRole('button', { name: /已配置.*6/ }).click()
+  await page.getByRole('button', { name: /已配置.*8/ }).click()
   const cvpr = page.locator('.pw-src-card').filter({ hasText: 'CVPR' })
   await cvpr.getByRole('button', { name: '编辑' }).click()
   expect(await page.locator('.pw-form input[type=url]').inputValue()).toBe('https://openaccess.thecvf.com/')

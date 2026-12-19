@@ -65,8 +65,10 @@
   - 在监测、检索或待归档列表中，点击 **PDF** 可在新标签页预览论文。系统优先读取文献库中的本地文件，找不到时尝试从来源或镜像获取并校验 PDF。仅预览不会将论文加入文献库。预览失败时可重试或前往原文。
   - **来源**（滑块按钮）：列出监视的站点，添加、编辑或移除一个。表单接受一个类型（`feed`、`listing` 或 `pmlr`）、一个 URL，以及 —— 对 `listing` —— 决定哪些锚点是论文的链接模式。**智能添加来源**接受一段自然语言描述（站点地址、关键词等），发送后由左侧对话中的助手代为配置。保存把列表存储在插件快照旁并立即重扫；**重置**丢弃已存列表，回到配置的来源。
 - **常用来源预设**按研究方向整理 arXiv、ACL Anthology、CVPR、PMLR 和部分工程期刊。可勾选多个来源批量添加，已配置的来源会标出并保留。预设自动填写订阅地址、列表链接规则或会议目录。
+- **会议目录**从 PMLR 和 OpenReview 的公开目录加载条目，可搜索并勾选会议、赛道和研讨会。PMLR 按规范化的论文集名称匹配卷次，OpenReview 按会议路径跨年读取公开录用论文。部分赛道尚无公开论文，接口不可用时会报告失败，目录可使用缓存并手动刷新。
+- 已配置的 PMLR 全量来源会继续扫描全部卷次。只希望监测所选会议时，可在已配置中移除全量来源。
 - **CVPR 和 NeurIPS Proceedings** 根据官方目录自动跟踪新一届。会议系列（`conference`）首次扫描为最新已发表的一届建立完整索引。后续扫描会检查增补论文并收录新一届，已入索引的往届论文仍可检索。原有的 CVPR 2026 预设会自动升级，保留原来源 ID。
-- **OpenReview** 可分别勾选 ICLR、ICML 和 NeurIPS，按相同规则跨年跟踪，只收录公开的主会录用论文。论文接口不可用时，改用会议官网日程中的 OpenReview 链接，收录可能有延迟或遗漏。OpenReview 提供发表时间戳（`pdate`）时采用该录用日期。未提供具体发表日期的会议日程或论文集仅供检索。
+- **OpenReview** 保留原有 ICLR、ICML 和 NeurIPS 主会来源 ID。论文接口不可用时，改用会议官网日程中的 OpenReview 链接，收录可能有延迟或遗漏。OpenReview 提供发表时间戳（`pdate`）时采用该录用日期。未提供具体发表日期的会议日程或论文集仅供检索。
   - IEEE、ScienceDirect 和 Springer 预设提供**机构访问**链接，可在出版平台选择学校并登录，访问学校授权的全文。监测使用公开订阅数据，不获取浏览器账号、密码或会话。
 - **`paper_updates` 工具。** `list` 返回已记录的更新，`check` 立即扫描，`status` 报告每个已配置来源。
 - **`paper_sources` 工具。** 在对话中管理来源：`list` 列出当前来源，`add`/`update`/`remove` 增改删站点，`reset` 回到配置的默认来源。内容定义字段（地址、类型、链接模式）变化时重新按近 30 天的发表日期筛选。
@@ -134,6 +136,7 @@
 node test/parse.test.mjs      # document parsers (HTML, citeproc YAML, RSS/Atom, listings)
 node test/search.test.mjs     # keyword parsing, ranking, and filters
 node test/publications.test.mjs # publication windows, migration and deduplication
+node test/catalog.test.mjs # conference catalogs and per-venue selection
 node test/conferences.test.mjs # conference rollover, migration and OpenReview fallback
 node test/selection.test.mjs  # PMLR volume selection across both series
 node test/abstracts.test.mjs  # abstract backfill merge
