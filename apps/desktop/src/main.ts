@@ -1,5 +1,6 @@
 import { app, type BrowserWindow } from 'electron'
 import { join } from 'node:path'
+import { bindInstitutionAccess } from './institution.ts'
 import { writeCrashLog } from './crash-log.ts'
 import { findFreePort, resolveRuntimeSpec, startRuntime, stopRuntime, type RunningRuntime } from './runtime.ts'
 import { createWindow, showRuntimeFailure } from './window.ts'
@@ -88,6 +89,7 @@ async function boot(): Promise<void> {
     }
     running.child.once('close', reportExit)
     try {
+      bindInstitutionAccess(appWindow, `http://127.0.0.1:${port}`)
       await appWindow.loadURL(`http://127.0.0.1:${port}/`)
       booted = true
     } catch (error: unknown) {

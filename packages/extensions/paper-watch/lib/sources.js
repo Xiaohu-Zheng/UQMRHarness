@@ -14,6 +14,7 @@
  *    which hrefs count with a regular expression.
  */
 
+import { dblpSource, readDblp } from './dblp.js'
 import { journalSource, readJournal } from './journals.js'
 import { readConference, readReviewCatalog } from './conferences.js'
 import { cvfUrl, readCvf } from './cvf.js'
@@ -68,6 +69,10 @@ export function normalizeSource(raw, defaults, index) {
     ? entry.id.trim().replace(/[^A-Za-z0-9_.-]/g, '-')
     : `source-${index + 1}`
 
+  if (kind === 'dblp') {
+    const source = dblpSource(entry.stream, entry.title, keywords)
+    return source ? { source } : { error: id + ': invalid DBLP venue' }
+  }
   const journal = journalSource(entry, id, keywords)
   if (journal) return journal
 
@@ -322,6 +327,7 @@ function publishedOn(text) {
  */
 export async function readSource(source, documents, options = {}) {
   const { signal, knownVolumes = [], onProgress } = options
+  if (source.kind === 'dblp') return readDblp(source, documents, options)
   if (source.kind === 'journal') return readJournal(source, documents, options)
   if (source.kind === 'conference') return readConference(source, documents, options)
   if (source.kind === 'cvf') return readCvf(source, documents, options)

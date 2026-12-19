@@ -46,7 +46,7 @@ async function request(url, signal, fetcher = fetchFollowing) {
   }
 }
 
-async function json(url, params, options) {
+export async function json(url, params, options) {
   const query = new URLSearchParams(params).toString()
   const body = await request(url + (query ? '?' + query : ''), options.signal, options.fetcher)
   try { return JSON.parse(body) } catch { throw new Error('Invalid metadata response') }

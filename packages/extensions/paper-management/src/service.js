@@ -15,6 +15,7 @@ import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { setTimeout as delay } from 'node:timers/promises'
 import { downloadPdf, pdfCandidates, webUrl } from './pdf.js'
+import { openCopies, readContact, setContact, literature } from './literature.js'
 import { exportPdfs } from './remote-pdf.js'
 import { PLAN_LIMIT, readLibraryPlan, saveLibraryPlan } from './plan.js'
 import { Service } from '@deepseek-ai/cordis'
@@ -670,11 +671,17 @@ export class PaperLibraryService extends Service {
   /** Use the same size limits, validation and mirror fallback for previews and saves. */
   async fetchRemotePdf(doc, cancellation) {
     let candidates = pdfCandidates(doc).map(url => ({ url, retryAt: 0 }))
-    if (!candidates.length) return { pdfError: 'noSource' }
+    const direct = new Set(candidates.map(c => c.url))
     const expires = Date.now() + 120000
     const timeout = AbortSignal.timeout(120000)
     const deadline = cancellation ? AbortSignal.any([cancellation, timeout]) : timeout
-    let pdfError = 'network'
+    let pdfError = candidates.length ? 'network' : 'noSource'
+    const tryOpen = async () => {
+      const urls = (await openCopies(doc, deadline)).filter(url => !direct.has(url))
+      if (urls.length) pdfError = 'network'
+      return urls.map(url => ({ url, retryAt: 0 }))
+    }
+    if (!direct.size) candidates = await tryOpen()
     // Visit every mirror before repeating a transient failure. A publisher's
     // Retry-After applies only to that URL, never to the other sources.
     for (const backoff of [0, 600, 1600]) {
@@ -696,6 +703,7 @@ export class PaperLibraryService extends Service {
           }
         }
       }
+      if (!backoff && direct.size && !deadline.aborted) next.unshift(...await tryOpen())
       candidates = next
     }
     return { pdfError }
@@ -1564,6 +1572,18 @@ export class PaperLibraryService extends Service {
       }
 
       scoped.effect(() => scoped.webServer.register({
+        kind: 'exact', path: '/paper-management/unpaywall',
+        handler: guarded(async (req, res) => {
+          if (req.method === 'GET') return sendJson(res, 200, { enabled: !!await readContact() })
+          if (req.method === 'DELETE') await setContact('')
+          else if (req.method === 'POST') {
+            const { value } = await readJsonBody(req, 1024)
+            if (!value?.email || !await setContact(value.email)) return sendJson(res, 400, { error: 'invalid-email' })
+          } else return sendJson(res, 405, { error: 'method-not-allowed' })
+          return sendJson(res, 200, { enabled: req.method === 'POST' })
+        }),
+      }), 'paper-management: public PDF lookup')
+      scoped.effect(() => scoped.webServer.register({
         kind: 'exact', path: '/paper-management/actions',
         handler: guarded(async (req, res) => {
           if (req.method !== 'POST') return sendJson(res, 405, { error: 'method-not-allowed' })
@@ -1576,6 +1596,10 @@ export class PaperLibraryService extends Service {
               (sourceRef && paper.sourceRef === sourceRef) || (link && paper.link === link)))
             : this.getPaper(id)
           if (!doc) return sendJson(res, 404, { error: 'paper-not-found' })
+          if (action === 'literature') {
+            try { return sendJson(res, 200, await literature(doc)) }
+            catch { return sendJson(res, 502, { error: 'openalex-unavailable' }) }
+          }
           if (action === 'source' || action === 'pdf') {
             const result = action === 'pdf' ? await this.ensurePdf(doc) : { local: await this.localPdf(doc).catch(() => null) }
             return sendJson(res, 200, { ...result, id: doc.id, remote: pdfCandidates(doc)[0] || webUrl(doc.link), link: webUrl(doc.link) })
@@ -1845,7 +1869,11 @@ export class PaperLibraryService extends Service {
             if (body.error !== undefined) {
               return sendJson(res, body.error === 'payload-too-large' ? 413 : 400, { error: body.error })
             }
-            const result = await this.savePdf(paperId, body.value)
+            const automatic = url.searchParams.get('automatic') === '1'
+            if (automatic && (body.value.subarray(0, 5).toString() !== '%PDF-' || !body.value.subarray(-1024).includes('%%EOF'))) {
+              return sendJson(res, 400, { error: 'pdf-invalid' })
+            }
+            const result = await this.savePdf(paperId, body.value, { automatic })
             if (result.error !== undefined) return sendJson(res, 400, { error: result.error })
             if (result.status === 'not-found') return sendJson(res, 404, { error: 'paper-not-found' })
             return sendJson(res, 200, { status: result.status, paper: result.paper })

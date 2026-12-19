@@ -490,6 +490,36 @@ try {
       respond(stream)
       return request
     }
+    const contactRoute = '/paper-management/unpaywall'
+    const email = 'fixture@example.invalid'
+    assert.equal((await h.web.dispatch('POST', contactRoute, { email: 'bad' })).status, 400)
+    assert.deepEqual((await h.web.dispatch('POST', contactRoute, { email })).json, { enabled: true })
+    assert.deepEqual((await h.web.dispatch('GET', contactRoute)).json, { enabled: true })
+    const originalFetch = globalThis.fetch
+    const copy = 'https://example.org/open.pdf'
+    let lookups = 0
+    try {
+      globalThis.fetch = async endpoint => {
+        lookups++
+        const request = new URL(endpoint)
+        assert.equal(request.host, 'api.unpaywall.org')
+        assert.equal(request.searchParams.get('email'), email)
+        return Response.json({ is_oa: true, doi: '10.1234/study', best_oa_location: { url_for_pdf: copy },
+          oa_locations: [{ url_for_pdf: 'https://127.0.0.1/test.pdf' }, { url_for_pdf: copy }] })
+      }
+      outcomes = [404, 200]
+      const doc = { link: 'https://doi.org/10.1234/STUDY', pdfUrl: url }
+      assert.deepEqual((await h.service.fetchRemotePdf(doc)).bytes, valid)
+      assert.deepEqual(attempts.splice(0), [url, copy])
+      assert.equal(lookups, 1)
+      assert.deepEqual((await h.web.dispatch('DELETE', contactRoute)).json, { enabled: false })
+      assert.equal((await h.service.fetchRemotePdf({ link: doc.link })).pdfError, 'noSource')
+      assert.equal(lookups, 1)
+      const upload = '/paper-management/pdf?automatic=1&paper=' + a1.paper.id
+      assert.equal((await h.web.dispatch('POST', upload, Buffer.from('<html>Login</html>'), { 'content-type': 'application/pdf' })).status, 400)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
     outcomes = [null, 503, 200]
     const recovered = await h.service.addPaper({ title: 'Retry watch' }, options)
     assert.equal(recovered.pdfStatus, 'saved')

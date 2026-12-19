@@ -259,7 +259,11 @@ window.__ModuleLoader__.load({
       'presets.journals': '工业与可靠性期刊', 'presets.conferences': '会议论文集', 'presets.configured': '已配置',
       'presets.add': '添加所选来源', 'presets.saved': '已保存所选来源。',
       'presets.errors': '部分来源扫描失败，可稍后重试。',
-      'sources.journal': '添加期刊',
+      'sources.journal': '期刊与 DBLP',
+      'dblp.tab': 'DBLP', 'dblp.title': 'DBLP 会议与期刊', 'dblp.placeholder': '输入会议或期刊名称，如 KDD、TPAMI',
+      'dblp.hint': '持续跟进新一届会议和期刊更新，使用 OpenAlex 补充发表日。', 'dblp.guide': '先索引监测时间段覆盖年份的论文。只有年份的记录可检索，不触发新论文提醒。',
+      'dblp.invalid': '请输入 1 至 120 个字符。', 'dblp.empty': '未找到会议或期刊，请尝试英文简称。', 'dblp.matches': '找到 {count} 个会议或期刊。',
+
       'journal.title': '查找期刊',
       'journal.hint': '通过 Crossref 和 OpenAlex 监测新论文，无需机构登录。',
       'journal.placeholder': '输入期刊名称或 ISSN',
@@ -534,7 +538,11 @@ window.__ModuleLoader__.load({
       'presets.journals': 'Industry and reliability journals', 'presets.conferences': 'Conference proceedings', 'presets.configured': 'Configured',
       'presets.add': 'Add selected sources', 'presets.saved': 'Selected sources saved.',
       'presets.errors': 'Some sources could not be scanned. Retry later.',
-      'sources.journal': 'Add journal',
+      'sources.journal': 'Journals & DBLP',
+      'dblp.tab': 'DBLP', 'dblp.title': 'DBLP venues', 'dblp.placeholder': 'Conference or journal, e.g. KDD, TPAMI',
+      'dblp.hint': 'Follow a series across years. OpenAlex supplies publication dates.', 'dblp.guide': 'Index the years in the watch window. Year-only records are searchable without alerts.',
+      'dblp.invalid': 'Enter 1–120 characters.', 'dblp.empty': 'No venues found. Try an acronym.', 'dblp.matches': '{count} venues found.',
+
       'journal.title': 'Find a journal',
       'journal.hint': 'Monitor publications via Crossref and OpenAlex without institutional sign-in.',
       'journal.placeholder': 'Journal title or ISSN',
@@ -1652,7 +1660,8 @@ window.__ModuleLoader__.load({
               method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'pdf', id }),
             })
             const reason = ['storage', 'invalid', 'noSource', 'tooLarge'].includes(result.pdfError) ? result.pdfError : 'uncached'
-            setNotice(t(result.local ? 'library.cached' : 'library.' + reason))
+            const local = result.local || await window.uqmrInstitution?.save(id, result.link, result.remote)
+            setNotice(t(local ? 'library.cached' : 'library.' + reason))
           } catch (error) {
             setNotice({ tone: 'error', text: String(error.message) })
           } finally {
@@ -1987,6 +1996,11 @@ window.__ModuleLoader__.load({
             return
           }
           setLibDup((previous) => ({ ...previous, [key]: null }))
+          if (result.pdfStatus === 'unavailable' && result.paper?.id
+            && await window.uqmrInstitution?.save(result.paper.id, link, paper.pdf)) {
+            result.pdfStatus = 'saved'
+            refreshFeed()
+          }
           const failure = ['storage', 'invalid', 'noSource', 'tooLarge'].includes(result.pdfError) ? result.pdfError : 'uncached'
           setNotice(t(result.pdfStatus === 'saved' ? 'library.cached'
             : result.pdfStatus === 'unavailable' ? 'library.' + failure : 'library.saved'))
@@ -2975,6 +2989,8 @@ window.__ModuleLoader__.load({
     }
 
     function JournalFinder({ t, pending, isConfigured, onAdd }) {
+      const [dblp, setDblp] = React.useState(false)
+      const label = key => t((dblp ? 'dblp.' : 'journal.') + key)
       const [query, setQuery] = React.useState('')
       const [result, setResult] = React.useState(null)
       const [busy, setBusy] = React.useState(false)
@@ -2984,7 +3000,7 @@ window.__ModuleLoader__.load({
         setBusy(true)
         setResult(null)
         try {
-          setResult(await requestJson(routeUrl('journals?q=' + encodeURIComponent(query.trim()))))
+          setResult(await requestJson(routeUrl('journals?q=' + encodeURIComponent(query.trim()) + (dblp ? '&db=dblp' : ''))))
         } catch {
           setResult({ items: [], failed: true })
         } finally {
@@ -2995,26 +3011,31 @@ window.__ModuleLoader__.load({
         : result.failed || result.errors?.length === 2 ? 'journal.failed'
         : !result.items.length ? 'journal.empty' : 'journal.matches'
       return h('section', { className: 'pw-source-scroll pw-stack pw-journals' },
+        h('div', { className: 'pw-catalog-controls' },
+          [false, true].map(value => h('button', { key: String(value), type: 'button', disabled: busy,
+            className: 'pw-btn', 'aria-pressed': value === dblp,
+            onClick: () => { setDblp(value); setResult(null); setQuery('') },
+          }, value ? t('dblp.tab') : 'Crossref · OpenAlex'))),
         h('div', { className: 'pw-journal-search' },
           h('div', { className: 'pw-journal-heading' },
             h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconLibrary)),
-            h('div', null, h('strong', null, t('journal.title')), h('div', { className: 'pw-hint' }, t('journal.hint')))),
+            h('div', null, h('strong', null, label('title')), h('div', { className: 'pw-hint' }, label('hint')))),
           h('form', { onSubmit: search },
             h('div', { className: 'pw-field' }, h(IconSearch),
               h('input', { type: 'search', className: 'pw-input', autoFocus: true, maxLength: 160,
-                disabled: busy, value: query, placeholder: t('journal.placeholder'), 'aria-label': t('journal.placeholder'),
+                disabled: busy, value: query, placeholder: label('placeholder'), 'aria-label': label('placeholder'),
                 onChange: e => { setQuery(e.target.value); setResult(null) } })),
             h('button', { type: 'submit', className: 'pw-btn pw-btn-primary', disabled: !query.trim() || busy },
               busy && h('span', { className: 'pw-spin' }), t(busy ? 'journal.looking' : 'journal.find')))),
         h('div', { className: 'pw-hint', role: 'status' },
-          result ? fill(t(message), { count: result.items.length }) : t(busy ? 'journal.looking' : 'journal.guide'),
+          result ? fill(dblp && ['journal.invalid','journal.empty','journal.matches'].includes(message) ? label(message.slice(8)) : t(message), { count: result.items.length }) : busy ? t('journal.looking') : label('guide'),
           result?.errors?.length ? ' · ' + result.errors.join(' · ') : ''),
-        result?.items.map(({ entry, publisher, providers }) => {
+        result?.items.map(({ entry, publisher, providers = ['DBLP'] }) => {
           const configured = isConfigured(entry)
           return h('article', { key: entry.id, className: 'pw-src-card pw-journal-row' },
             h('div', { className: 'pw-journal-copy' },
               h('strong', null, entry.title),
-              h('div', { className: 'pw-hint' }, [publisher, 'ISSN ' + entry.issns.join(' / ')].filter(Boolean).join(' · ')),
+              h('div', { className: 'pw-hint' }, entry.stream ? entry.stream : [publisher, 'ISSN ' + entry.issns.join(' / ')].filter(Boolean).join(' · ')),
               h('div', { className: 'pw-journal-badges' }, providers.map(name => h('span', { key: name }, name)))),
             h('button', { type: 'button', className: 'pw-btn', disabled: configured || pending, onClick: () => onAdd(entry) },
               !configured && h(IconPlus), t(configured ? 'presets.configured' : 'journal.add')))
@@ -3022,6 +3043,11 @@ window.__ModuleLoader__.load({
     }
 
     function JournalStatus({ t, source, record }) {
+      if (source.kind === 'dblp') return h('div', { className: 'pw-journal-copy' },
+        h('div', { className: 'pw-hint' }, 'DBLP · ' + source.stream + ' · ',
+          record?.lastCheckAt ? fill(t('journal.indexed'), { count: record.items }) : t('journal.wait')),
+        record?.lastError && h('div', { className: 'pw-hint', role: 'status' }, t('journal.retry') + ' · ' + record.lastError))
+
       return h('div', { className: 'pw-journal-copy' },
         h('div', { className: 'pw-hint' }, 'ISSN ' + source.issns.join(' / '),
           record?.statuses ? ' · ' + fill(t('journal.indexed'), { count: record.items }) : ' · ' + t('journal.wait')),
@@ -3099,6 +3125,7 @@ window.__ModuleLoader__.load({
       /** One raw entry composed from the draft, keeping PMLR window fields. */
       const draftEntry = () => ({
         kind: draft.kind,
+        ...(draft.kind === 'dblp' ? { stream: editing.stream } : {}),
         ...(draft.kind === 'journal' ? { issn: editing.issn, issns: editing.issns } : {}),
         url: draft.url.trim(),
         ...draft.id.trim().length > 0 ? { id: draft.id.trim() } : {},
@@ -3357,11 +3384,11 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'pw-list' },
               list.map((source) => h('div', { key: source.id, className: 'pw-src-card' },
                 h('div', { className: 'pw-src-head' },
-                  h('span', { className: 'pw-tile', 'aria-hidden': true }, h(source.kind === 'journal' ? IconLibrary : IconSliders)),
+                  h('span', { className: 'pw-tile', 'aria-hidden': true }, h(source.issn || source.stream ? IconLibrary : IconSliders)),
                   h('div', { className: 'pw-src-name' }, source.title),
                   h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
                   h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
-                source.kind === 'journal' ? h(JournalStatus, { t, source, record: records?.find(r => r.id === source.id) })
+                source.issn || source.stream ? h(JournalStatus, { t, source, record: records?.find(r => r.id === source.id) })
                   : h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
                 Array.isArray(source.keywords) && source.keywords.length > 0
                   ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
@@ -3371,14 +3398,15 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
             h('div', { className: 'pw-form-row' },
               h('label', { className: 'pw-label' }, t('sources.kind')),
-              h('select', { value: draft.kind, onChange: set('kind'), disabled: ['journal', 'conference', 'cvf', 'review-catalog'].includes(draft.kind) },
+              h('select', { value: draft.kind, onChange: set('kind'), disabled: ['dblp', 'journal', 'conference', 'cvf', 'review-catalog'].includes(draft.kind) },
+                draft.kind === 'dblp' && h('option', { value: 'dblp' }, 'DBLP'),
                 draft.kind === 'journal' && h('option', { value: 'journal' }, t('sources.kindJournal')),
                 ['conference', 'cvf', 'review-catalog'].includes(draft.kind) && h('option', { value: draft.kind }, t('sources.kindConference')),
                 h('option', { value: 'feed' }, t('sources.kindFeed')),
                 h('option', { value: 'listing' }, t('sources.kindListing')),
                 h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
               h('div', { className: 'pw-hint' }, t({
-                journal: 'journal.edit', feed: 'sources.kindFeedHint',
+                dblp: 'dblp.hint', journal: 'journal.edit', feed: 'sources.kindFeedHint',
                 conference: 'sources.kindConferenceHint',
                 listing: 'sources.kindListingHint',
                 pmlr: 'sources.kindPmlrHint', cvf: 'sources.kindConferenceHint', 'review-catalog': 'sources.kindConferenceHint',
@@ -3386,7 +3414,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-form-row' },
               h('label', { className: 'pw-label' }, draft.kind === 'journal' ? 'ISSN' : t('sources.url')),
               draft.kind === 'journal' ? h('input', { readOnly: true, value: editing.issns.join(' / ') })
-                : h('input', { type: 'url', value: draft.url, readOnly: ['conference', 'cvf', 'review-catalog'].includes(draft.kind), placeholder: t('sources.urlHint'), onChange: set('url') })),
+                : h('input', { type: 'url', value: draft.url, readOnly: ['dblp', 'conference', 'cvf', 'review-catalog'].includes(draft.kind), placeholder: t('sources.urlHint'), onChange: set('url') })),
             draft.kind === 'listing'
               ? h('div', { className: 'pw-form-row' },
                 h('label', { className: 'pw-label' }, t('sources.hrefPattern')),

@@ -24,6 +24,7 @@ function resolveIconPath(): string {
  */
 export function createWindow(): BrowserWindow {
   const window = new BrowserWindow({
+    webPreferences: { preload: join(app.getAppPath(), 'src', 'institution-preload.cjs'), sandbox: true, contextIsolation: true, nodeIntegration: false },
     width: 1280,
     height: 800,
     minWidth: 960,

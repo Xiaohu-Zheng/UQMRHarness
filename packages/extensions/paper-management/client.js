@@ -33,6 +33,43 @@ window.__ModuleLoader__.load({
 
     /** Copy for the two shipped languages; the locale service falls back to English. */
     const zh = {
+      'access.title': "机构访问与全文授权",
+      'access.hint': "选择平台后，在出版商页面选择学校并登录。启用后，公开下载失败时会尝试机构访问。实际权限由学校订阅决定。",
+      'access.web': "机构会话仅限桌面端。浏览器登录后可手动下载并上传 PDF。",
+      'access.login': "打开登录",
+      'access.reopen': "重新登录",
+      'access.clear': "清除会话",
+      'access.on': "已启用",
+      'access.problem': "无法完成操作，请重试或使用外部浏览器。",
+      'access.expired': "未获取全文，请检查机构登录及订阅权限，或手动上传 PDF。",
+      'access.email': "Unpaywall 联系邮箱",
+      'access.emailHint': "启用后，本机会保存邮箱，向 Unpaywall 发送邮箱和 DOI 查找开放 PDF。停用将删除邮箱。",
+      'access.enable': "启用",
+      'access.disable': "停用",
+      'access.change': "更新邮箱",
+      'access.open': "在浏览器打开",
+      'access.restart': "各平台会话独立保存。重启后需重新打开平台以启用下载。",
+      'graph.title': "引用与相关论文",
+      'graph.go': "查看图谱",
+      'graph.again': "刷新",
+      'graph.hint': "按需向 OpenAlex 查询 DOI，缺少 DOI 时使用标题。",
+      'graph.references': "参考文献",
+      'graph.citing': "引用本文",
+      'graph.related': "相关推荐",
+      'graph.loading': "正在加载文献关系…",
+      'graph.missing': "没有唯一匹配，请在编辑页填写 DOI 链接。",
+      'graph.error': "OpenAlex 暂时不可用，请稍后重试。",
+      'graph.partial': "部分关系未能加载，可稍后刷新。",
+      'graph.empty': "暂无可展示的论文。",
+      'graph.cites': "被引",
+      'graph.year': "年度被引",
+      'graph.save': "加入文献库",
+      'graph.added': "已入库",
+      'graph.failed': "保存失败，重试",
+      'graph.focus': "本文",
+      'graph.note': "箭头指向被引用论文，虚线表示相关性。每组最多列出 20 篇。",
+      'graph.previous': "上一篇",
+      'graph.next': "下一篇",
       'dock.collapse': '收起侧栏', 'dock.expand': '展开侧栏',
       'paperTool.abstract': '摘要',
       'paperTool.noAbstract': '暂无摘要。可在编辑论文中补充。',
@@ -232,6 +269,43 @@ window.__ModuleLoader__.load({
 
     /** English copy for the same keys. */
     const en = {
+      'access.title': "Institutional access",
+      'access.hint': "Choose your institution on the publisher page. After public downloads fail, enabled profiles try your institution’s subscriptions.",
+      'access.web': "Institutional sessions require the desktop app. In a browser, download and upload the PDF manually.",
+      'access.login': "Sign in",
+      'access.reopen': "Sign in again",
+      'access.clear': "Clear session",
+      'access.on': "Enabled",
+      'access.problem': "Could not complete this action. Retry or use an external browser.",
+      'access.expired': "Check institutional sign-in and access or upload the PDF manually.",
+      'access.email': "Unpaywall contact email",
+      'access.emailHint': "Your email is stored locally and sent with the DOI to find open PDFs. Disable to delete it.",
+      'access.enable': "Enable",
+      'access.disable': "Disable",
+      'access.change': "Update email",
+      'access.open': "Open in browser",
+      'access.restart': "Profiles are isolated. Reopen each portal after restart to enable downloads.",
+      'graph.title': "Citations and discovery",
+      'graph.go': "Explore graph",
+      'graph.again': "Refresh",
+      'graph.hint': "Query OpenAlex by DOI or, when unavailable, title.",
+      'graph.references': "References",
+      'graph.citing': "Citing works",
+      'graph.related': "Related",
+      'graph.loading': "Loading connections…",
+      'graph.missing': "No unique match. Add a DOI link to the paper.",
+      'graph.error': "OpenAlex unavailable. Try again later.",
+      'graph.partial': "Some connections are unavailable. Retry later.",
+      'graph.empty': "No works to show.",
+      'graph.cites': "Citations",
+      'graph.year': "Citations by year",
+      'graph.save': "Add to library",
+      'graph.added': "In library",
+      'graph.failed': "Retry save",
+      'graph.focus': "This paper",
+      'graph.note': "Arrows point to cited works. Dashes show similarity. Up to 20 works per group.",
+      'graph.previous': "Previous",
+      'graph.next': "Next",
       'dock.collapse': 'Collapse panel', 'dock.expand': 'Expand panel',
       'paperTool.abstract': 'Abstract',
       'paperTool.noAbstract': 'No abstract yet. Add one in Edit paper.',
@@ -711,6 +785,29 @@ window.__ModuleLoader__.load({
 .pm-row-value { flex: 1; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .pm-row-value a { color: var(--pm-accent); }
 .pm-hint { color: var(--pm-muted); font-size: 12px; }
+.pm-access { display: grid; gap: 12px; margin-top: 12px; }
+.pm-access-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; min-width: 0; }
+.pm-access-row > strong { margin-inline-end: auto; }
+.pm-form .pm-access-row input { flex: 1 1 170px; }
+.pm-portal { padding: 10px 12px; border: 1px solid var(--pm-line); border-radius: 12px; }
+.pm-portal a, .pm-picked a { color: var(--pm-accent); text-decoration: none; font-weight: 600; }
+.pm-portal a { font-size: 17px; padding-inline: 5px; }
+.pm-portal a:hover, .pm-picked a:hover { text-decoration: underline; }
+.pm-network { display: grid; gap: 10px; min-width: 0; margin: 6px 0; }
+.pm-metrics { justify-content: space-between; padding: 13px 16px; border: 1px solid var(--pm-edge); background: linear-gradient(115deg,var(--pm-soft),var(--pm-surface)); border-radius: 14px; }
+.pm-metrics strong { font-size: 24px; font-variant-numeric: tabular-nums; }
+.pm-spark { flex: 1 1 180px; display: flex; align-items: end; justify-content: space-evenly; max-width: 290px; }
+.pm-spark span { display: flex; align-items: center; flex-direction: column; font-size: 10px; color: var(--pm-muted); gap: 2px; }
+.pm-spark i { background: var(--pm-accent); opacity: .72; border-radius: 3px; width: 14px; }
+.pm-network-tabs { display: flex; padding: 3px; border-radius: 11px; background: var(--pm-soft); flex-wrap: wrap; }
+.pm-network-tabs button { background: transparent; color: var(--pm-muted); cursor: pointer; border: none; border-radius: 8px; padding: 7px; font: inherit; font-size: 12px; flex: 1 1 auto; }
+.pm-network-tabs [aria-pressed=true] { color: var(--pm-accent); font-weight: 600; background: var(--pm-surface); box-shadow: var(--pm-shadow); }
+.pm-map { color: var(--pm-accent); max-width: 520px; margin: 0 auto; }
+.pm-map svg { width: 100%; height: auto; display: block; }
+.pm-map g { cursor: pointer; }
+.pm-map g:hover circle, .pm-map g:focus-visible circle { stroke-width: 3; }
+.pm-picked { overflow-wrap: anywhere; display: grid; gap: 7px; padding: 12px; border: 1px solid var(--pm-edge); border-radius: 12px; margin: 6px 0; }
+.pm-picked .pm-btn:last-child { margin-inline-start: auto; background: var(--pm-soft); color: var(--pm-accent); }
 .pm-form textarea { resize: vertical; min-height: 72px; }
 .pm-picker { position: relative; }
 .pm-form .pm-picker input { padding-right: 36px; text-overflow: ellipsis; }
@@ -1454,11 +1551,14 @@ window.__ModuleLoader__.load({
             return
           }
           if (action === 'pdf') {
-            const source = await request('pdf')
+            let source = await request('pdf')
+            const bridge = window.uqmrInstitution
+            if (!source.local && bridge && await bridge.save(doc.id, doc.link, doc.pdfUrl)) source = await request('source')
             setLocal(source.local)
             if (!source.local) {
               // Never navigate to a URL the downloader just rejected.
-              setMessage(t('pdf.' + (source.pdfError || 'network')))
+              const enabled = bridge && (await bridge.status())?.length
+              setMessage(t(enabled ? 'access.expired' : 'pdf.' + (source.pdfError || 'network')))
               if (source.link) setLinks([source.link])
               return
             }
@@ -1747,6 +1847,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'pm-detail-title' }, doc.title),
           h('div', { className: 'pm-detail-chips' }, chips),
           tools,
+          h(LiteratureGraph, { key: doc.id, doc, t }),
           h('div', { className: 'pm-detail-section' }, infoRows),
           categoryChips.length > 0
             ? h('div', { className: 'pm-detail-section' },
@@ -2006,6 +2107,138 @@ window.__ModuleLoader__.load({
                   : null)))
     }
 
+    function AccessSettings({ t }) {
+      const bridge = window.uqmrInstitution
+      const [profiles, setProfiles] = React.useState([])
+      const [enabled, setEnabled] = React.useState(false)
+      const [email, setEmail] = React.useState('')
+      const [busy, setBusy] = React.useState('')
+      const [error, setError] = React.useState(false)
+      React.useEffect(() => {
+        requestJson(routeUrl('unpaywall')).then(r => setEnabled(r.enabled)).catch(() => setError(true))
+        bridge?.status().then(list => setProfiles(list || [])).catch(() => setError(true))
+      }, [])
+      const run = async (key, action) => {
+        setBusy(key)
+        setError(false)
+        try {
+          if (key === 'mail') {
+            const result = await requestJson(routeUrl('unpaywall'), action === 'clear' ? { method: 'DELETE' } : {
+              method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email: email.trim() }),
+            })
+            setEnabled(result.enabled)
+            setEmail('')
+          } else {
+            if (!await bridge[action](key)) setError(true)
+            setProfiles(await bridge.status() || [])
+          }
+        } catch { setError(true) } finally { setBusy('') }
+      }
+      return h('div', { className: 'pm-access' },
+        h('section', { className: 'pm-form' },
+          h('div', { className: 'pm-access-row' }, h('strong', null, 'Unpaywall'),
+            enabled && h('span', { className: 'pm-chip pm-chip-track' }, t('access.on'))),
+          h('div', { className: 'pm-hint' }, t('access.emailHint')),
+          h('form', { className: 'pm-access-row', onSubmit: e => { e.preventDefault(); void run('mail', 'save') } },
+            h('input', { type: 'email', value: email, required: true, maxLength: 254, placeholder: t('access.email'),
+              'aria-label': t('access.email'), onChange: e => setEmail(e.target.value) }),
+            h('button', { type: 'submit', className: 'pm-btn pm-btn-primary', disabled: !!busy || !email.trim() }, t(enabled ? 'access.change' : 'access.enable')),
+            enabled && h('button', { type: 'button', className: 'pm-btn', disabled: !!busy, onClick: () => run('mail', 'clear') }, t('access.disable')))),
+        error && h('div', { className: 'pm-notice pm-notice-error', role: 'alert' }, t('access.problem')),
+        h('section', { className: 'pm-form' },
+          h('strong', null, t('access.title')),
+          h('div', { className: 'pm-hint' }, t(bridge ? 'access.hint' : 'access.web')),
+          [['ieee','IEEE Xplore','ieeexplore.ieee.org'], ['elsevier','ScienceDirect','www.sciencedirect.com'], ['springer','Springer Nature','link.springer.com']].map(([key, name, site]) =>
+            h('div', { key, className: 'pm-access-row pm-portal' },
+              h('strong', null, name),
+              profiles.includes(key) && h('span', { className: 'pm-chip pm-chip-track' }, t('access.on')),
+              bridge && h('button', { type: 'button', className: 'pm-btn', disabled: !!busy, onClick: () => run(key, 'login') },
+                busy === key ? '…' : t(profiles.includes(key) ? 'access.reopen' : 'access.login')),
+              bridge && h('button', { type: 'button', className: 'pm-link-btn', disabled: !!busy, onClick: () => run(key, 'clear') }, t('access.clear')),
+              h('a', { href: 'https://' + site + '/', target: '_blank', rel: 'noreferrer', title: t('access.open'), 'aria-label': t('access.open') + ' ' + name }, '↗'))),
+          bridge && h('div', { className: 'pm-hint' }, t('access.restart'))))
+    }
+
+    function LiteratureGraph({ doc, t }) {
+      const [data, setData] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const [group, setGroup] = React.useState('references')
+      const [pick, setPick] = React.useState(0)
+      const [saved, setSaved] = React.useState({})
+      const groups = ['references', 'citing', 'related']
+      const load = async () => {
+        setBusy(true)
+        try {
+          const info = await requestJson(routeUrl('actions'), {
+            method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: doc.id, action: 'literature' }),
+          })
+          setData(info)
+          setGroup(groups.find(g => info[g]?.length) || groups[0])
+          setPick(0)
+        } catch { setData({ error: true }) } finally { setBusy(false) }
+      }
+      const save = async p => {
+        const update = status => setSaved(prev => ({ ...prev, [p.id]: status }))
+        update('saving')
+        try {
+          await requestJson(routeUrl('papers'), {
+            method: 'POST', headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({ title: p.title, authors: p.authors, link: p.url, publicationDate: String(p.year || ''), sourceRef: 'openalex:' + p.id }),
+          })
+          update('added')
+        } catch { update('failed') }
+      }
+      const rows = data?.[group] ?? []
+      const selected = rows[pick]
+      const years = data?.years?.slice(-6) ?? []
+      const max = Math.max(1, ...years.map(y => y.count))
+      const labels = [data?.referenceCount, data?.paper?.count, data?.related?.length]
+      return h('section', { className: 'pm-detail-section pm-literature' },
+        h('div', { className: 'pm-access-row' }, h('strong', null, t('graph.title')),
+          h('button', { type: 'button', className: 'pm-btn', disabled: busy, onClick: load }, t(data ? 'graph.again' : 'graph.go'))),
+        busy || !data?.paper ? h('div', { className: 'pm-hint', role: 'status' }, t(busy ? 'graph.loading'
+          : data?.missing ? 'graph.missing' : data?.error ? 'graph.error' : 'graph.hint')) :
+          h('div', { className: 'pm-network' },
+            h('div', { className: 'pm-access-row pm-metrics' },
+              h('div', null, h('div', { className: 'pm-hint' }, 'OpenAlex · ' + t('graph.cites')), h('strong', null, data.paper.count.toLocaleString())),
+              years.length > 0 && h('div', { className: 'pm-spark', 'aria-label': t('graph.year') },
+                years.map(y => h('span', { key: y.year, title: y.year + ' · ' + y.count }, y.count,
+                  h('i', { style: { height: (2 + 28 * y.count / max) + 'px' } }), y.year)))),
+            h('div', { className: 'pm-network-tabs' }, groups.map((g, i) =>
+              h('button', { type: 'button', key: g, 'aria-pressed': group === g, onClick: () => { setGroup(g); setPick(0) } }, t('graph.' + g) + ' ' + labels[i]))),
+            !!data.failed.length && h('div', { className: 'pm-hint' }, t('graph.partial')),
+            selected ? h('div', null,
+              h('div', { className: 'pm-map' },
+                h('svg', { viewBox: '0 0 400 176', role: 'group', 'aria-label': t('graph.title') },
+                  h('defs', null, h('marker', { id: 'pm-arrow', markerWidth: 6, markerHeight: 6, refX: 5, refY: 3, orient: 'auto-start-reverse' },
+                    h('path', { d: 'M0 0L6 3L0 6Z', fill: 'currentColor' }))),
+                  rows.map((p, i) => {
+                    const a = Math.PI * 2 * i / rows.length
+                    const x = 200 + 166 * Math.cos(a), y = 88 + 69 * Math.sin(a)
+                    const dx = (x - 200) / Math.hypot(x - 200, y - 88), dy = (y - 88) / Math.hypot(x - 200, y - 88)
+                    return h('g', { key: p.id, role: 'button', tabIndex: 0, 'aria-label': p.title, 'aria-pressed': i === pick,
+                      onClick: () => setPick(i), onKeyDown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setPick(i) } } },
+                      h('title', null, p.title),
+                      h('line', { x1: 200 + dx * 26, y1: 88 + dy * 26, x2: x - dx * 13, y2: y - dy * 13, stroke: 'currentColor',
+                        strokeDasharray: group === 'related' ? '3 3' : undefined, opacity: i === pick ? 1 : 0.28,
+                        markerEnd: group === 'references' ? 'url(#pm-arrow)' : undefined, markerStart: group === 'citing' ? 'url(#pm-arrow)' : undefined }),
+                      h('circle', { cx: x, cy: y, r: i === pick ? 12 : 10, stroke: 'currentColor', fill: i === pick ? 'currentColor' : 'var(--pm-surface)' }),
+                      h('text', { x, y: y + 3.5, textAnchor: 'middle', fontSize: 10, fill: i === pick ? 'var(--pm-surface)' : 'currentColor' }, i + 1))
+                  }),
+                  h('circle', { cx: 200, cy: 88, r: 22, fill: 'var(--pm-soft)', stroke: 'currentColor' }),
+                  h('text', { x: 200, y: 91, textAnchor: 'middle', fontSize: 9, fill: 'currentColor' }, t('graph.focus')))),
+              h('div', { className: 'pm-picked', 'aria-live': 'polite' },
+                h('a', { href: selected.url, target: '_blank', rel: 'noreferrer' }, selected.title + ' ↗'),
+                h('div', { className: 'pm-hint' }, [selected.year, selected.venue, selected.authors.slice(0, 3).join(', '), t('graph.cites') + ' ' + selected.count].filter(Boolean).join(' · ')),
+                h('div', { className: 'pm-access-row' },
+                  h('button', { className: 'pm-btn', 'aria-label': t('graph.previous'), disabled: !pick, onClick: () => setPick(pick - 1) }, '‹'),
+                  (pick + 1) + ' / ' + rows.length,
+                  h('button', { className: 'pm-btn', 'aria-label': t('graph.next'), disabled: pick === rows.length - 1, onClick: () => setPick(pick + 1) }, '›'),
+                  h('button', { className: 'pm-btn', disabled: ['added','saving'].includes(saved[selected.id]), onClick: () => save(selected) },
+                    saved[selected.id] === 'saving' ? '…' : t('graph.' + (saved[selected.id] || 'save'))))),
+              h('div', { className: 'pm-hint' }, t('graph.note'))) : h('div', { className: 'pm-hint' }, t('graph.empty'))))
+    }
+
     /** The PDF-root settings view. */
     function SettingsView({ t, settings, busy, notice, onSave, onReset, onMigrate }) {
       const [draft, setDraft] = React.useState('')
@@ -2046,7 +2279,8 @@ window.__ModuleLoader__.load({
               : null),
           data !== null && data.previousPdfRoot !== null
             ? h('div', { className: 'pm-hint' }, t('settings.migrateHint'))
-            : null))
+            : null),
+        h(AccessSettings, { t }))
     }
 
     /**

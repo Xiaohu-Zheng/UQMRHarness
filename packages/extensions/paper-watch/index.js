@@ -21,6 +21,7 @@
  */
 
 import { normalizeConfig } from './lib/config.js'
+import { findDblp } from './lib/dblp.js'
 import { findJournals } from './lib/journals.js'
 import { SOURCE_PRESETS } from './lib/source-presets.js'
 import { cachedCatalog, getCatalog } from './lib/catalog.js'
@@ -366,7 +367,7 @@ export function apply(ctx, config) {
     // Platform-wide catalogs can contain thousands of editions. Save immediately
     // and let the shared progress view report the background scan.
     if (validated.sources.some(source => (added.includes(source.id) || reset.includes(source.id))
-      && (source.kind === 'journal' || source.kind === 'review-catalog' || (source.kind === 'cvf' && !source.cvfSeries)))) {
+      && (['dblp', 'journal', 'review-catalog'].includes(source.kind) || (source.kind === 'cvf' && !source.cvfSeries)))) {
       void Promise.resolve(running).catch(() => {}).then(() => runSweep())
         .catch(error => ctx.logger?.warn?.('paper-watch: background scan failed: ' + String(error)))
       return { sources: validated.sources, added, reset, sweep: { newPapers: 0, errors: [], pending: true } }
@@ -1208,8 +1209,9 @@ export function apply(ctx, config) {
     })
     registerRoute('exact', '/paper-watch/journals', async (req, res) => {
       if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' })
-      const query = new URL(req.url, 'http://localhost').searchParams.get('q')
-      sendJson(res, 200, await findJournals(query))
+      const params = new URL(req.url, 'http://localhost').searchParams
+      const lookup = params.get('db') === 'dblp' ? findDblp : findJournals
+      sendJson(res, 200, await lookup(params.get('q')))
     }, 'paper-watch: public journal lookup')
     registerRoute('exact', ROUTE_SOURCES, async (req, res) => {
       try {
@@ -1227,6 +1229,7 @@ export function apply(ctx, config) {
               title: source.title,
               url: source.url,
               keywords: source.keywords,
+              ...(source.stream ? { stream: source.stream } : {}),
               ...(source.issn ? { issn: source.issn, issns: source.issns } : {}),
               ...source.kind !== 'pmlr' ? { maxItems: source.maxItems } : {},
               ...source.kind === 'pmlr' ? { recentVolumes: source.recentVolumes, volumes: source.volumes, ...source.seriesKey ? { seriesKey: source.seriesKey } : {} } : {},

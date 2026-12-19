@@ -65,7 +65,7 @@ export function validateSources(entries, defaults) {
  */
 export function rawSources(sources) {
   return sources.map((source) => {
-    if (['journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) return { ...source }
+    if (['dblp', 'journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) return { ...source }
     if (source.kind === 'pmlr') {
       return {
         id: source.id,

@@ -140,7 +140,7 @@ export async function sweep(ctx, config, options = {}) {
     const baseline = !previous?.publishedThrough
     const recentStart = dayKey(started, -29)
     const lastDay = previous?.publishedThrough ?? recentStart
-    const since = source.kind === 'journal' && lastDay > recentStart ? recentStart : lastDay
+    const since = ['journal', 'dblp'].includes(source.kind) && lastDay > recentStart ? recentStart : lastDay
     // A recovered provider may finish an older window after the other databases advanced.
     const notifySince = source.kind === 'journal'
       ? (previous?.statuses ?? []).reduce((day, p) => p.name !== 'RSS' && p.retryFrom && p.retryFrom < day ? p.retryFrom : day, since)
@@ -152,6 +152,7 @@ export async function sweep(ctx, config, options = {}) {
       // may answer 304 while individual volume pages still change.
       result = await readSource(source, previous?.documents ?? {}, {
         signal, since, today, fetcher: options.fetcher, previousStatuses: previous?.statuses,
+        previousPapers: source.kind === 'dblp' ? Object.values(papers).filter(p => p.sourceId === source.id) : undefined,
         knownVolumes: previous?.volumes ?? [],
         onProgress: report,
       })
@@ -197,7 +198,7 @@ export async function sweep(ctx, config, options = {}) {
       for (const item of result.items) indexPaper(papers, source.id, item, checkedAt)
       summary.indexed += result.items.length
     }
-    if (record.itemCount === 0 || ['journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) {
+    if (record.itemCount === 0 || ['dblp', 'journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) {
       record.itemCount = indexedCount(papers, source.id)
     }
     const stats = {

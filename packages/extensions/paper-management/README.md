@@ -48,6 +48,14 @@ In an SSH session, ask the agent to copy library PDFs to a folder such as `UQMRH
 
 In SSH sessions, `paper_library` returns transfer instructions for `get`. Use `export_pdf` with a workspace-relative `directory` and either one `id` or `all=true`. The Host checks the current and previous PDF roots. Set `downloadMissing=true` to also try fetching missing copies on the Host. Each file is verified with SHA-256 before publication. Existing files are never replaced. The result counts uploaded, identical, failed and unprocessed entries.
 
+## Access and discovery
+
+In Settings, enable Unpaywall by supplying a contact email. The Host stores it locally and sends it with DOI lookups to Unpaywall. Disable the integration to delete it. Direct downloads and open copies use the same PDF validation.
+
+Desktop users can enable each publisher separately. Select the institution on the publisher page and sign in there. The isolated profile retains the session subject to the publisher’s expiry policy. Reopen the portal after restarting the app to enable retries. Clear the profile to sign out locally. After public downloads fail, the panel tries supported publisher URLs for enabled profiles. Some providers require a separate browser or manual PDF upload.
+
+In a paper’s detail view, request OpenAlex citation counts, references, citing works and recommendations. The request sends the DOI or, if absent, the title. Only a unique exact match is used. The graph distinguishes citation direction from recommendations and shows a subset of results.
+
 ## Where to use it
 
 Each paper card shows its archive status. Set **Archive status** when adding or editing a paper. New papers saved from the pending archive start as **Pending**. Once the archive is complete, mark the paper **Archived**. Approval and sending an execution request leave the status unchanged.
