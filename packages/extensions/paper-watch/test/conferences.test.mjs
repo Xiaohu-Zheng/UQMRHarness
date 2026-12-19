@@ -7,13 +7,16 @@ import { join } from 'node:path'
 import { Readable } from 'node:stream'
 import test from 'node:test'
 import { readConference } from '../lib/conferences.js'
-import { SOURCE_PRESETS } from '../lib/source-presets.js'
+import { CONFERENCES } from '../lib/source-presets.js'
 import { normalizeSource } from '../lib/sources.js'
 import { loadIndex, loadState } from '../lib/store.js'
 import { rawSources } from '../lib/user-sources.js'
 import { sweep } from '../lib/watch.js'
 
-const preset = id => SOURCE_PRESETS.find(p => p.entry.id === id).entry
+const preset = id => {
+  const { title, url } = CONFERENCES.find(p => p.id === id)
+  return { id, title, url, kind: 'conference', keywords: [] }
+}
 const ok = data => ({ status: 200, body: typeof data === 'string' ? data : JSON.stringify(data) })
 
 test('upgrading CVPR preserves the old baseline and indexes undated editions without false alerts', async t => {

@@ -36,6 +36,10 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
       { group: 'reviewCatalog', label: 'KDD', provider: 'OpenReview',
         entry: { ...entry('or-kdd', 'KDD', 'conference', 'https://openreview.net/group?id=KDD.org%2F%7Byear%7D%2FResearch_Track'),
           venueTemplate: 'KDD.org/{year}/Research_Track' } },
+      { group: 'cvfCatalog', label: 'CVPR', provider: 'CVF Open Access', category: 'main',
+        entry: { ...entry('cvf-cvpr', 'CVPR', 'cvf', 'https://openaccess.thecvf.com/'), cvfSeries: 'CVPR:main' } },
+      { group: 'cvfCatalog', label: 'CVPR · Graphs', provider: 'CVF Open Access', category: 'workshop',
+        entry: { ...entry('cvf-graphs', 'CVPR · Graphs', 'cvf', 'https://openaccess.thecvf.com/'), cvfSeries: 'CVPR:workshop:graphs' } },
     ] } })
   })
   await page.goto(app.baseUrl)
@@ -45,17 +49,22 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
   const presets = page.getByRole('region', { name: '常用来源预设' })
   await presets.getByText('统计与不确定性').waitFor()
   expect(await presets.getByRole('checkbox', { name: /PMLR proceedings/ }).isDisabled()).toBe(true)
+  await presets.getByRole('checkbox', { name: 'OpenReview', exact: true }).waitFor()
+  await presets.getByRole('checkbox', { name: 'CVF Open Access', exact: true }).waitFor()
   await presets.getByRole('checkbox', { name: /Machine Learning$/ }).check()
-  await presets.getByRole('checkbox', { name: 'CVPR', exact: true }).check()
-  await presets.getByRole('checkbox', { name: 'NeurIPS Proceedings' }).check()
+  await presets.getByRole('button', { name: 'PMLR', exact: true }).click()
   await presets.getByRole('checkbox', { name: 'UAI' }).check()
   await presets.getByRole('button', { name: 'OpenReview', exact: true }).click()
   await presets.getByRole('checkbox', { name: 'OpenReview · ICLR' }).check()
   await presets.getByRole('searchbox', { name: '搜索会议、赛道或研讨会' }).fill('KDD')
   await presets.getByRole('checkbox', { name: 'KDD', exact: true }).check()
+  await presets.getByRole('button', { name: 'CVF Open Access', exact: true }).click()
+  await presets.getByText('主会 · 1').waitFor()
+  await presets.getByText('研讨会 · 1').waitFor()
+  await presets.getByRole('checkbox', { name: 'CVPR', exact: true }).check()
   await presets.getByRole('checkbox', { name: /Reliability Engineering & System Safety/ }).check()
   expect(await presets.getByRole('link', { name: '机构访问' }).count()).toBe(3)
-  await presets.getByText('已选 7 个来源').waitFor()
+  await presets.getByText('已选 6 个来源').waitFor()
   for (const width of [340, 560, 720]) {
     const style = await page.addStyleTag({ content: '.pw-page { max-width: ' + width + 'px !important; }' })
     const fits = await presets.evaluate((region) => {
@@ -74,13 +83,13 @@ it('selects research presets and preserves existing sources', async ({ onTestFin
   await page.getByRole('button', { name: '自定义添加' }).click()
   await page.getByText('智能添加来源', { exact: true }).waitFor()
   await page.getByRole('button', { name: '常用预设' }).click()
-  await presets.getByText('已选 7 个来源').waitFor()
+  await presets.getByText('已选 6 个来源').waitFor()
   await presets.getByRole('button', { name: '添加所选来源' }).click()
   await page.getByText('已保存所选来源。').waitFor()
-  expect(saved?.map(s => s.id)).toEqual(['pmlr', 'arxiv-cs.LG', 'ress-sciencedirect', 'cvpr', 'neurips', 'pmlr-uai', 'openreview-iclr', 'or-kdd'])
-  expect(saved?.filter(s => s.kind === 'conference')).toHaveLength(4)
-  expect(await presets.getByRole('checkbox', { name: /CVPR/ }).isDisabled()).toBe(true)
-  await page.getByRole('button', { name: /已配置.*8/ }).click()
+  expect(saved?.map(s => s.id)).toEqual(['pmlr', 'arxiv-cs.LG', 'ress-sciencedirect', 'pmlr-uai', 'openreview-iclr', 'or-kdd', 'cvf-cvpr'])
+  expect(saved?.filter(s => s.kind === 'conference')).toHaveLength(2)
+  expect(await presets.getByRole('checkbox', { name: 'CVPR', exact: true }).isDisabled()).toBe(true)
+  await page.getByRole('button', { name: /已配置.*7/ }).click()
   const cvpr = page.locator('.pw-src-card').filter({ hasText: 'CVPR' })
   await cvpr.getByRole('button', { name: '编辑' }).click()
   expect(await page.locator('.pw-form input[type=url]').inputValue()).toBe('https://openaccess.thecvf.com/')

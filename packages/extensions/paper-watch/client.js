@@ -240,8 +240,11 @@ window.__ModuleLoader__.load({
       'catalog.count': '匹配 {count} 个条目',
       'catalog.more': '显示更多',
       'catalog.fallback': '部分目录刷新失败，当前使用缓存，可稍后重试。',
-      'catalog.pmlrAll': '若已配置 PMLR 全量来源，仍会扫描全部卷次。只想监测所选会议时，可在已配置中移除全量来源。',
-      'catalog.hint': '勾选后自动跟踪对应会议或赛道的后续届次。OpenReview 仅收录公开录用记录。',
+      'catalog.pmlrAll': '若已配置全量来源，仍会扫描全部卷次。只想监测所选会议时，可在已配置中移除全量来源。',
+      'catalog.hint': '所选会议和研讨会将监测全部公开卷次，并跟踪后续更新。OpenReview 仅收录公开录用记录。',
+      'catalog.main': '主会', 'catalog.other': '其他赛道', 'catalog.workshop': '研讨会',
+      'catalog.allHint': '勾选后将监测OpenReview、PMLR、CVF Open Access所有会议、研讨会的全部卷次。可在会议目录中单独选择。',
+      'presets.background': '全量来源已保存，首次扫描将在后台进行，可在监测页面查看进度。',
       'presets.title': '常用来源预设',
       'presets.openreview': 'OpenReview · 主会录用论文',
       'sources.kindConference': '会议系列 · 自动跟踪新一届',
@@ -495,8 +498,11 @@ window.__ModuleLoader__.load({
       'catalog.count': '{count} matching entries',
       'catalog.more': 'Show more',
       'catalog.fallback': 'Some catalogs could not be refreshed. Cached entries remain available.',
-      'catalog.pmlrAll': 'An existing full PMLR source continues to scan all volumes. Remove it from Configured to monitor only selected series.',
-      'catalog.hint': 'Selected series follow future editions. OpenReview includes public accepted papers only.',
+      'catalog.pmlrAll': 'Full-platform sources scan all volumes. Remove them from Configured to monitor only selected series.',
+      'catalog.hint': 'Selected series include all public editions and follow future updates. OpenReview includes public accepted papers only.',
+      'catalog.main': 'Main conferences', 'catalog.other': 'Other tracks', 'catalog.workshop': 'Workshops',
+      'catalog.allHint': 'Selecting a platform monitors all conferences, workshops and volumes on OpenReview, PMLR or CVF Open Access. Use the catalog to select individual series.',
+      'presets.background': 'The full-platform source was saved. The initial scan runs in the background; see the watch page for progress.',
       'presets.title': 'Common source presets',
       'presets.openreview': 'OpenReview · Accepted papers',
       'sources.kindConference': 'Conference series · automatic updates',
@@ -606,6 +612,8 @@ window.__ModuleLoader__.load({
 .pw-catalog-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0; }
 .pw-catalog-controls [aria-pressed="true"] { color: var(--pw-accent); border-color: var(--pw-accent); }
 .pw-catalog-search { width: 100%; border: 1px solid var(--pw-line); border-radius: 8px; padding: 8px 10px; }
+.pw-catalog-section { margin: 12px 0; }
+.pw-catalog-heading { margin: 0 0 7px; font-size: 12px; font-weight: 600; color: var(--pw-muted); }
 .pw-preset-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .pw-preset-pairs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .pw-preset-group > .pw-hint { margin-top: 8px; }
@@ -2933,7 +2941,7 @@ window.__ModuleLoader__.load({
       const [selectedPresets, setSelectedPresets] = React.useState([])
       const [section, setSection] = React.useState('presets')
       const [catalog, setCatalog] = React.useState(null)
-      const [catalogProvider, setCatalogProvider] = React.useState('pmlrCatalog')
+      const [catalogProvider, setCatalogProvider] = React.useState('reviewCatalog')
       const [catalogQuery, setCatalogQuery] = React.useState('')
       const [catalogLimit, setCatalogLimit] = React.useState(36)
       const [catalogBusy, setCatalogBusy] = React.useState(false)
@@ -2989,6 +2997,8 @@ window.__ModuleLoader__.load({
         ...draft.kind === 'listing' ? { hrefPattern: draft.hrefPattern.trim() } : {},
         ...editing?.kind === draft.kind && editing?.seriesKey ? { seriesKey: editing.seriesKey } : {},
         ...editing?.kind === draft.kind && editing?.venueTemplate ? { venueTemplate: editing.venueTemplate } : {},
+        ...editing?.kind === draft.kind && editing?.cvfSeries ? { cvfSeries: editing.cvfSeries } : {},
+        ...editing?.kind === draft.kind && editing?.allVolumes ? { allVolumes: true } : {},
         ...editing !== null && editing.kind === draft.kind && Number.isFinite(editing.maxItems)
           ? { maxItems: editing.maxItems } : {},
         ...draft.kind === 'listing' && editing?.kind === 'listing' && editing.titlePattern
@@ -3042,7 +3052,8 @@ window.__ModuleLoader__.load({
       }, [draft, editing, onReload, pending, sources, t, writeSources])
 
       const isConfigured = entry => sources.data.raw.some(source =>
-        source.id === entry.id || (!entry.seriesKey && !source.seriesKey && !entry.venueTemplate && !source.venueTemplate
+        source.id === entry.id || (!['cvf', 'review-catalog'].includes(entry.kind) && !['cvf', 'review-catalog'].includes(source.kind)
+          && !entry.seriesKey && !source.seriesKey && !entry.venueTemplate && !source.venueTemplate
           && source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, '')))
 
       const addPresets = async () => {
@@ -3055,7 +3066,9 @@ window.__ModuleLoader__.load({
         try {
           const result = await writeSources([...current, ...entries])
           setSelectedPresets([])
-          setNotice(result.sweep?.errors?.length
+          setNotice(result.sweep?.pending
+            ? { tone: 'note', text: t('presets.background') }
+            : result.sweep?.errors?.length
             ? { tone: 'error', text: t('presets.saved') + ' ' + t('presets.errors') + ' ' + result.sweep.errors.join(' · ') }
             : { tone: 'note', text: t('presets.saved') })
           await onReload()
@@ -3148,6 +3161,10 @@ window.__ModuleLoader__.load({
         : staticPresets
       const catalogItems = presets.filter(p => p.group === catalogProvider
         && (p.label + ' ' + p.entry.title).toLowerCase().includes(catalogQuery.trim().toLowerCase()))
+      const catalogCategory = p => p.category ?? (/workshop|研讨会/i.test(p.label) ? 'workshop' : 'main')
+      const catalogGroups = ['main', 'other', 'workshop'].map(category => ({
+        category, items: catalogItems.filter(p => catalogCategory(p) === category),
+      })).filter(group => group.items.length)
       const chosen = presets.filter(({ entry }) => selectedPresets.includes(entry.id) && !isConfigured(entry))
       const accessLink = url => url && h('a', {
         className: 'pw-access-link', href: url, target: '_blank', rel: 'noreferrer',
@@ -3191,10 +3208,10 @@ window.__ModuleLoader__.load({
             catalog && h('div', { className: 'pw-preset-group' },
               h('h3', { className: 'pw-preset-heading' }, t('catalog.title')),
               h('div', { className: 'pw-catalog-controls' },
-                ...['pmlrCatalog', 'reviewCatalog'].map(group => h('button', {
+                ...[['reviewCatalog', 'OpenReview'], ['cvfCatalog', 'CVF Open Access'], ['pmlrCatalog', 'PMLR']].map(([group, label]) => h('button', {
                   key: group, type: 'button', className: 'pw-btn', 'aria-pressed': catalogProvider === group,
-                  onClick: () => { setCatalogProvider(group); setCatalogLimit(36) },
-                }, group === 'pmlrCatalog' ? 'PMLR' : 'OpenReview')),
+                  onClick: () => { setCatalogProvider(group); setCatalogQuery(''); setCatalogLimit(36) },
+                }, label)),
                 h('button', { type: 'button', className: 'pw-link-btn', disabled: catalogBusy,
                   onClick: () => { void loadCatalog(true, true) } }, t('catalog.refresh'))),
               h('input', { className: 'pw-input pw-catalog-search', type: 'search', value: catalogQuery,
@@ -3202,8 +3219,10 @@ window.__ModuleLoader__.load({
                 onChange: event => { setCatalogQuery(event.target.value); setCatalogLimit(36) } }),
               h('div', { className: 'pw-hint' }, fill(t('catalog.count'), { count: catalogItems.length })),
               catalogError && h('div', { className: 'pw-hint', role: 'status' }, t('catalog.fallback')),
-              h('div', { className: 'pw-preset-options' }, catalogItems.slice(0, catalogLimit).map(presetCard)),
-              catalogItems.length > catalogLimit && h('button', { type: 'button', className: 'pw-btn',
+              catalogGroups.map(({ category, items }) => h('div', { key: category, className: 'pw-catalog-section' },
+                h('h4', { className: 'pw-catalog-heading' }, t('catalog.' + category) + ' · ' + items.length),
+                h('div', { className: 'pw-preset-options' }, items.slice(0, catalogLimit).map(presetCard)))),
+              catalogGroups.some(group => group.items.length > catalogLimit) && h('button', { type: 'button', className: 'pw-btn',
                 onClick: () => setCatalogLimit(n => n + 36) }, t('catalog.more')),
               h('div', { className: 'pw-hint' }, t('catalog.hint')),
               catalogProvider === 'pmlrCatalog' && h('div', { className: 'pw-hint' }, t('catalog.pmlrAll'))),
@@ -3212,7 +3231,7 @@ window.__ModuleLoader__.load({
               return items.length > 0 && h('div', { key: group, className: 'pw-preset-group' },
                 h('h3', { className: 'pw-preset-heading' }, t('presets.' + group)),
                 h('div', { className: items.length % 3 === 0 ? 'pw-preset-options' : 'pw-preset-options pw-preset-pairs' }, items.map(presetCard)),
-                group === 'conferences' && h('div', { className: 'pw-hint' }, t('sources.annualHint')),
+                group === 'conferences' && h('div', { className: 'pw-hint' }, t('catalog.allHint')),
                 group === 'openreview' && h('div', { className: 'pw-hint' }, t('sources.reviewHint')),
                 items.some(p => p.accessUrl) && h('div', { className: 'pw-hint' }, t('presets.accessHint')))
             })),
@@ -3246,8 +3265,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
             h('div', { className: 'pw-form-row' },
               h('label', { className: 'pw-label' }, t('sources.kind')),
-              h('select', { value: draft.kind, onChange: set('kind'), disabled: draft.kind === 'conference' },
-                draft.kind === 'conference' && h('option', { value: 'conference' }, t('sources.kindConference')),
+              h('select', { value: draft.kind, onChange: set('kind'), disabled: ['conference', 'cvf', 'review-catalog'].includes(draft.kind) },
+                ['conference', 'cvf', 'review-catalog'].includes(draft.kind) && h('option', { value: draft.kind }, t('sources.kindConference')),
                 h('option', { value: 'feed' }, t('sources.kindFeed')),
                 h('option', { value: 'listing' }, t('sources.kindListing')),
                 h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
@@ -3255,11 +3274,11 @@ window.__ModuleLoader__.load({
                 feed: 'sources.kindFeedHint',
                 conference: 'sources.kindConferenceHint',
                 listing: 'sources.kindListingHint',
-                pmlr: 'sources.kindPmlrHint',
+                pmlr: 'sources.kindPmlrHint', cvf: 'sources.kindConferenceHint', 'review-catalog': 'sources.kindConferenceHint',
               }[draft.kind]))),
             h('div', { className: 'pw-form-row' },
               h('label', { className: 'pw-label' }, t('sources.url')),
-              h('input', { type: 'url', value: draft.url, readOnly: draft.kind === 'conference', placeholder: t('sources.urlHint'), onChange: set('url') })),
+              h('input', { type: 'url', value: draft.url, readOnly: ['conference', 'cvf', 'review-catalog'].includes(draft.kind), placeholder: t('sources.urlHint'), onChange: set('url') })),
             draft.kind === 'listing'
               ? h('div', { className: 'pw-form-row' },
                 h('label', { className: 'pw-label' }, t('sources.hrefPattern')),

@@ -27,6 +27,13 @@ export const CONFERENCES = [
   })),
 ]
 
+// Provider-wide sources include every public proceedings edition and track.
+export const PROVIDER_PRESETS = [
+  { group: 'conferences', provider: 'OpenReview', entry: { id: 'openreview-all', kind: 'review-catalog', title: 'OpenReview', url: 'https://api2.openreview.net/groups?id=venues', keywords: [] } },
+  { group: 'conferences', provider: 'CVF Open Access', entry: { id: 'cvf-all', kind: 'cvf', title: 'CVF Open Access', url: 'https://openaccess.thecvf.com/', keywords: [] } },
+  { group: 'conferences', provider: 'PMLR', entry: { id: 'pmlr', kind: 'pmlr', title: 'PMLR proceedings', url: 'https://proceedings.mlr.press/', recentVolumes: -1, keywords: [] } },
+]
+
 export const SOURCE_PRESETS = [
   arxiv('cs.LG', 'Machine Learning', 'learning'),
   arxiv('cs.AI', 'Artificial Intelligence', 'learning'),
@@ -92,22 +99,5 @@ export const SOURCE_PRESETS = [
       keywords: [],
     },
   },
-  ...CONFERENCES.map(({ id, title, url, provider, venue }) => ({
-    group: venue ? 'openreview' : 'conferences',
-    provider,
-    label: venue || title,
-    entry: { id, title, kind: 'conference', url, keywords: [] },
-  })),
-  {
-    group: 'conferences',
-    provider: 'PMLR',
-    entry: {
-      id: 'pmlr',
-      kind: 'pmlr',
-      title: 'PMLR proceedings',
-      url: 'https://proceedings.mlr.press/',
-      recentVolumes: -1,
-      keywords: [],
-    },
-  },
+  ...PROVIDER_PRESETS,
 ]

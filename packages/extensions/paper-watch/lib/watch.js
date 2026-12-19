@@ -186,7 +186,9 @@ export async function sweep(ctx, config, options = {}) {
       for (const item of result.items) indexPaper(papers, source.id, item, checkedAt)
       summary.indexed += result.items.length
     }
-    if (record.itemCount === 0 || source.kind === 'conference') record.itemCount = indexedCount(papers, source.id)
+    if (record.itemCount === 0 || ['conference', 'cvf', 'review-catalog'].includes(source.kind)) {
+      record.itemCount = indexedCount(papers, source.id)
+    }
     const stats = {
       id: source.id, kind: source.kind, items: record.itemCount, new: 0,
       read: result.items?.length ?? 0, unchanged: result.items === null,

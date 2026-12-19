@@ -121,6 +121,47 @@ async function openReview(venue, get, report) {
   }
 }
 
+/** Read public accepted papers from every conference and workshop venue. */
+export async function readReviewCatalog(source, documents, options = {}, request = fetchFollowing) {
+  const get = (url, cache) => request(url, { signal: options.signal, cache })
+  const response = await get(reviewUrl, {})
+  check(response)
+  const members = json(response).groups?.find(group => group.id === 'venues')?.members
+  if (!Array.isArray(members)) throw new Error('invalid OpenReview catalog')
+  const venues = [...new Set(members.filter(member => typeof member === 'string'
+    && /^[\w.-]+(?:\/[\w.-]+)*\/20\d\d\/[\w./-]+$/.test(member)
+    && !/proposal|blogpost|reviewer|recruit|volunteer|registration|test|submission/i.test(member.split(/\/20\d\d\//)[1])
+    && !/^(Workshop|Workshops|Conference\/Workshop)$/i.test(member.split(/\/20\d\d\//)[1])))]
+  if (!venues.length) throw new Error('empty OpenReview catalog')
+  const queue = [...venues]
+  const items = new Map()
+  const errors = []
+  const tracks = []
+  let done = 0
+  let blocked = false
+  options.onProgress?.({ phase: 'volumes', done, total: venues.length })
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    while (queue.length && !blocked) {
+      if (options.signal?.aborted) throw options.signal.reason ?? new Error('aborted')
+      const venue = queue.shift()
+      try {
+        const papers = await openReview(venue, get, () => {})
+        const year = /\/(20\d\d)\//.exec(venue)[1]
+        for (const paper of papers) items.set(paper.id, { ...paper, volume: venue, volumeTitle: venue, container: year })
+        tracks.push({ id: venue, title: venue, count: papers.length })
+      } catch (error) {
+        if (options.signal?.aborted) throw error
+        if (/HTTP (403|429)\b/.test(error.message)) {
+          if (!blocked) errors.push('OpenReview stopped after ' + error.message)
+          blocked = true
+        } else errors.push(venue + ': ' + error.message)
+      }
+      options.onProgress?.({ phase: 'volumes', done: ++done, total: venues.length })
+    }
+  }))
+  return { items: items.size ? [...items.values()] : null, errors, documents, siteChanged: items.size > 0, tracks }
+}
+
 // Public conference programs also publish OpenReview links. Keep the same
 // forum identity when the notes API becomes available again.
 function programPapers(response, venue) {
@@ -153,6 +194,7 @@ export async function readConference(source, documents, options = {}, request = 
   let active = latest
   let unchanged = false
   const errors = []
+  const tracks = []
 
   async function readPage(url, parse, allowUnpublished = false) {
     // A legacy single-page listing may have validators but no edition or PDF metadata.
@@ -178,7 +220,7 @@ export async function readConference(source, documents, options = {}, request = 
     for (const year of targets) {
       // Once a later edition is published, don't let an unavailable archive
       // block the rollover. Still collect intervening editions after a gap.
-      if (latest && (year < latest || (year === latest && active > latest))) break
+      if (!source.allVolumes && latest && (year < latest || (year === latest && active > latest))) break
       const container = (series.venue ?? series.title) + ' ' + year
       const report = update => options.onProgress?.({ year, ...update })
       report({ phase: 'edition' })
@@ -209,15 +251,16 @@ export async function readConference(source, documents, options = {}, request = 
       }
       if (papers.size > before) {
         if (!active || year > active) active = year
-        if (!latest) break
+        tracks.push({ id: year, title: container, url: source.url, count: papers.size - before })
+        if (!latest && !source.allVolumes) break
       }
-      if (unchanged && !latest) break
+      if (unchanged && !latest && !source.allVolumes) break
     }
     if (!papers.size && !unchanged && !series.venueTemplate) throw new Error('no published papers found')
     return {
       items: papers.size ? [...papers.values()] : null,
       errors, documents: next, siteChanged: papers.size > 0,
-      tracks: active ? [{ id: active, title: (series.venue ?? series.title) + ' ' + active, url: source.url }] : previous,
+      tracks: source.allVolumes ? tracks : active ? [{ id: active, title: (series.venue ?? series.title) + ' ' + active, url: source.url }] : previous,
     }
   } catch (error) {
     if (options.signal?.aborted) throw error

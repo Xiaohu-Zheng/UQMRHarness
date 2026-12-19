@@ -14,7 +14,8 @@
  *    which hrefs count with a regular expression.
  */
 
-import { readConference } from './conferences.js'
+import { readConference, readReviewCatalog } from './conferences.js'
+import { cvfUrl, readCvf } from './cvf.js'
 import { CONFERENCES } from './source-presets.js'
 import { pmlrKey, reviewLink, validTemplate } from './catalog.js'
 import { fetchFollowing } from './http.js'
@@ -72,8 +73,20 @@ export function normalizeSource(raw, defaults, index) {
     && entry.url === 'https://openaccess.thecvf.com/CVPR2026?day=all'
     && compilePattern(entry.hrefPattern)?.source === /\/content\/CVPR2026\/html\/[^/?]+_paper\.html$/.source
     && !entry.titlePattern
+  if (kind === 'cvf' && entry.url === cvfUrl) {
+    if (entry.cvfSeries !== undefined && (typeof entry.cvfSeries !== 'string'
+      || !/^(CVPR|ICCV|WACV|ACCV):(main|findings|demos|workshop:[\w+@.-]+)$/.test(entry.cvfSeries))) {
+      return { error: id + ': invalid CVF series' }
+    }
+    return { source: { id, kind, title: entry.title || 'CVF Open Access', url: cvfUrl, keywords,
+      ...(entry.cvfSeries ? { cvfSeries: entry.cvfSeries } : {}) } }
+  }
+  if (kind === 'review-catalog' && entry.url === 'https://api2.openreview.net/groups?id=venues') {
+    return { source: { id, kind, title: entry.title || 'OpenReview', url: entry.url, keywords } }
+  }
   if (kind === 'conference' && validTemplate(entry.venueTemplate) && entry.url === reviewLink(entry.venueTemplate)) {
-    return { source: { id, kind, title: entry.title || entry.venueTemplate, url: entry.url, venueTemplate: entry.venueTemplate, keywords } }
+    return { source: { id, kind, title: entry.title || entry.venueTemplate, url: entry.url, venueTemplate: entry.venueTemplate, keywords,
+      ...(entry.allVolumes === true ? { allVolumes: true } : {}) } }
   }
   if (kind === 'conference' || legacyCvpr) {
     const series = CONFERENCES.find(row => legacyCvpr ? row.id === 'cvpr' : row.url === entry.url)
@@ -81,6 +94,7 @@ export function normalizeSource(raw, defaults, index) {
     const title = typeof entry.title === 'string' ? entry.title.trim() : ''
     return { source: {
       id, kind: 'conference', url: series.url, keywords,
+      ...(entry.allVolumes === true ? { allVolumes: true } : {}),
       title: !title || (legacyCvpr && title === 'CVPR 2026 · Open Access') ? series.title : title,
     } }
   }
@@ -305,6 +319,8 @@ function publishedOn(text) {
 export async function readSource(source, documents, options = {}) {
   const { signal, knownVolumes = [], onProgress } = options
   if (source.kind === 'conference') return readConference(source, documents, options)
+  if (source.kind === 'cvf') return readCvf(source, documents, options)
+  if (source.kind === 'review-catalog') return readReviewCatalog(source, documents, options)
   const nextDocuments = { ...documents }
 
   if (source.kind === 'feed') {

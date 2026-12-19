@@ -213,6 +213,8 @@ async function resetChangedBaselines(file, before, after) {
       || (old.recentVolumes ?? null) !== (source.recentVolumes ?? null)
       || (old.seriesKey ?? null) !== (source.seriesKey ?? null)
       || (old.venueTemplate ?? null) !== (source.venueTemplate ?? null)
+      || (old.cvfSeries ?? null) !== (source.cvfSeries ?? null)
+      || (old.allVolumes ?? false) !== (source.allVolumes ?? false)
     if (!contentChanged) continue
     delete state.sources[source.id]
     reset.push(source.id)
@@ -358,6 +360,14 @@ export function apply(ctx, config) {
     const known = new Set(Object.keys((await loadState(file)).state.sources))
     const added = validated.sources.filter((source) => !known.has(source.id)).map((source) => source.id)
     const reset = await resetChangedBaselines(file, previous.sources, validated.sources)
+    // Platform-wide catalogs can contain thousands of editions. Save immediately
+    // and let the shared progress view report the background scan.
+    if (validated.sources.some(source => added.includes(source.id)
+      && (source.kind === 'review-catalog' || (source.kind === 'cvf' && !source.cvfSeries)))) {
+      void Promise.resolve(running).catch(() => {}).then(() => runSweep())
+        .catch(error => ctx.logger?.warn?.('paper-watch: background scan failed: ' + String(error)))
+      return { sources: validated.sources, added, reset, sweep: { newPapers: 0, errors: [], pending: true } }
+    }
     let swept = null
     try {
       swept = await runSweep()
@@ -1250,7 +1260,7 @@ export function apply(ctx, config) {
           managed: true,
           added: result.added,
           sources: result.sources.map((source) => ({ id: source.id, kind: source.kind, title: source.title, url: source.url })),
-          sweep: { newPapers: result.sweep.newPapers, errors: result.sweep.errors },
+          sweep: { newPapers: result.sweep.newPapers, errors: result.sweep.errors, pending: result.sweep.pending === true },
         })
       } catch (error) {
         sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })

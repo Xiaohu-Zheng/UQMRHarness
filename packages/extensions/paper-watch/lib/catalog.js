@@ -2,6 +2,7 @@ import { CONFERENCES } from './source-presets.js'
 import { createHash } from 'node:crypto'
 import { fetchFollowing } from './http.js'
 import { parseVolumeIndex } from './parse.js'
+import { cvfPresets, discoverCvf } from './cvf.js'
 import snapshot from './catalog-snapshot.json' with { type: 'json' }
 
 export const pmlrUrl = 'https://proceedings.mlr.press/'
@@ -47,29 +48,33 @@ export function validTemplate(template) {
     && !template.includes('..') && template.length <= 240
 }
 
-export function catalogPresets(pmlr, review) {
+export const catalogCategory = title => /workshop|\bW\b/i.test(title) ? 'workshop'
+  : /track|tutorial|findings|demos?|competition|bridge program/i.test(title) ? 'other' : 'main'
+
+export function catalogPresets(pmlr, review, cvf = []) {
   return [
     ...pmlr.map(({ key, title }) => ({
-      group: 'pmlrCatalog', provider: 'PMLR', label: title,
+      group: 'pmlrCatalog', provider: 'PMLR', label: title, category: catalogCategory(title),
       entry: { id: 'pmlr-' + hash(key), kind: 'pmlr', title, url: pmlrUrl, seriesKey: key, recentVolumes: -1, keywords: [] },
     })),
     ...review.filter(row => validTemplate(row.template)).map(({ template, title }) => {
       const legacy = CONFERENCES.find(row => row.venue && row.venue + '.cc/{year}/Conference' === template)
       return {
-        group: 'reviewCatalog', provider: 'OpenReview', label: title,
+        group: 'reviewCatalog', provider: 'OpenReview', label: title, category: catalogCategory(template.replaceAll('_', ' ')),
         entry: legacy
-          ? { id: legacy.id, kind: 'conference', title: legacy.title, url: legacy.url, keywords: [] }
-          : { id: 'or-' + hash(template), kind: 'conference', title, url: reviewLink(template), venueTemplate: template, keywords: [] },
+          ? { id: legacy.id, kind: 'conference', title: legacy.title, url: legacy.url, allVolumes: true, keywords: [] }
+          : { id: 'or-' + hash(template), kind: 'conference', title, url: reviewLink(template), venueTemplate: template, allVolumes: true, keywords: [] },
       }
     }),
+    ...cvfPresets(cvf),
   ].sort((a, b) => a.label.localeCompare(b.label))
 }
 
 let cached
 let loading
-const datasets = { pmlr: snapshot.pmlr, review: snapshot.review }
+const datasets = { pmlr: snapshot.pmlr, review: snapshot.review, cvf: snapshot.cvf ?? [] }
 export function cachedCatalog() {
-  return cached?.value ?? { presets: catalogPresets(snapshot.pmlr, snapshot.review), errors: [], cached: true }
+  return cached?.value ?? { presets: catalogPresets(datasets.pmlr, datasets.review, datasets.cvf), errors: [], cached: true }
 }
 export function getCatalog(force = false) {
   if (!force && cached && Date.now() - cached.at < 15 * 60_000) return Promise.resolve(cached.value)
@@ -89,12 +94,24 @@ export function getCatalog(force = false) {
         return fallback
       }
     }
-    const [pmlr, review] = await Promise.all([
+    const readCvf = async () => {
+      try {
+        const { rows, errors: failures } = await discoverCvf((url, cache) => fetchFollowing(url, { cache, timeoutMs: 15_000 }))
+        if (failures.length) errors.push('CVF: ' + failures.join('; '))
+        if (!failures.length) datasets.cvf = rows
+        return rows
+      } catch (error) {
+        errors.push('CVF: ' + error.message)
+        return datasets.cvf
+      }
+    }
+    const [pmlr, review, cvf] = await Promise.all([
       read(pmlrUrl, body => pmlrCatalog(parseVolumeIndex(body)), datasets.pmlr, 'PMLR'),
       read(reviewUrl, body => reviewCatalog(JSON.parse(body).groups?.find(g => g.id === 'venues')?.members ?? []),
         datasets.review, 'OpenReview'),
+      readCvf(),
     ])
-    const value = { presets: catalogPresets(pmlr, review), errors, cached: errors.length > 0 }
+    const value = { presets: catalogPresets(pmlr, review, cvf), errors, cached: errors.length > 0 }
     cached = { at: Date.now(), value }
     return value
   })().finally(() => { loading = null })
