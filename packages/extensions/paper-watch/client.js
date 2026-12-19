@@ -36,10 +36,10 @@ window.__ModuleLoader__.load({
       'feed.allCount': '全部', 'feed.new': '未入库', 'feed.saved': '已入库', 'feed.ignored': '已忽略',
       'feed.ignore': '忽略这篇论文', 'feed.restore': '恢复', 'feed.open': '查看文献',
       'feed.retry': '重试 PDF', 'feed.missing': '已入库 · PDF 缺失',
-      'feed.recent': '近 {count} 天', 'feed.window': '监测列表显示范围', 'feed.order': '按发现时间排序',
+      'feed.recent': '近 {count} 天', 'feed.window': '按发表日期筛选', 'feed.order': '按发表时间排序',
       'feed.newest': '最新优先', 'feed.oldest': '最早优先', 'feed.today': '今天', 'feed.yesterday': '昨天',
       'feed.week': '近 7 天', 'feed.before': '{date} 之前的监测记录',
-      'feed.find': '搜索标题、作者或来源', 'feed.from': '发现起始日期', 'feed.to': '发现截止日期',
+      'feed.find': '搜索标题、作者或来源', 'feed.from': '发表起始日期', 'feed.to': '发表截止日期',
       'feed.prev': '上一页', 'feed.next': '下一页', 'feed.none': '没有符合条件的监测记录',
       'feed.reset': '清除筛选', 'feed.more': '展开本页全部分组', 'feed.less': '收起本页全部分组',
       'feed.count': '{count} 篇', 'feed.pageCount': '本页 {count} 篇', 'feed.page': '第 {page} 页，共 {pages} 页',
@@ -53,7 +53,13 @@ window.__ModuleLoader__.load({
       'status.updates': '条更新',
       'status.papers': '篇',
       'status.sources': '监测来源',
-      'status.scanning': '正在扫描 {done}/{total} 个卷…',
+      'status.scanning': '{done}/{total} 卷',
+      'status.sourceStep': '来源 {sourceNumber}/{sourceCount}',
+      'status.fetching': '正在读取',
+      'status.papers': '已读取 {done}/{total} 篇',
+      'status.indexing': '正在更新索引',
+      'status.program': '正在读取会议日程',
+      'status.saving': '正在保存索引和监测记录…',
       'status.scanningStart': '正在扫描…',
       'status.volumesTotal': '站点共 {total} 个卷',
       'action.check': '立即扫描',
@@ -204,12 +210,13 @@ window.__ModuleLoader__.load({
       'search.go': '跳转',
       'search.noneIndexed': '索引还是空的，等第一次扫描完成。',
       'updates.empty': '还没有检测到新论文',
-      'updates.emptyBody': '检索覆盖全部 {count} 篇已索引论文；这里只显示基线之后新增的论文，目前还没有新增。',
-      'updates.emptyBeforeBaseline': '第一次扫描后会开始记录更新。',
-      'check.baseline': '已建立基线，之后只报告新增。',
+      'updates.emptyBody': '当前时段内没有新发表的论文。可在检索中查看全部 {count} 篇已索引论文，包括缺少发表日期的记录。',
+      'updates.emptyBeforeBaseline': '首次扫描会建立完整索引，并显示近 30 天发表的论文。',
+      'check.baseline': '已建立索引，近 30 天没有符合条件的新论文。',
       'check.done': '扫描完成：新增 {papers} 篇。',
       'check.none': '扫描完成，没有新增。',
       'check.failed': '扫描失败',
+      'check.partial': '扫描未全部成功，已发现新增 {papers} 篇。',
       'sources.title': '监测来源',
       'sources.addTitle': '添加来源',
       'sources.hint': '最常见的做法：选「订阅源」，把网站提供的 RSS 地址粘贴进来；没有订阅源的网站选「列表页」。来源可随时删除或重置。',
@@ -230,8 +237,8 @@ window.__ModuleLoader__.load({
       'presets.title': '常用来源预设',
       'presets.openreview': 'OpenReview · 主会录用论文',
       'sources.kindConference': '会议系列 · 自动跟踪新一届',
-      'sources.annualHint': 'CVPR 和 NeurIPS 从最新公开论文集开始，后续自动跟踪新一届。首次扫描只建立索引。',
-      'sources.reviewHint': '按会议选择，自动跟踪新一届。与其他论文集分别收录，同一篇论文可能出现在多个来源。',
+      'sources.annualHint': 'CVPR 和 NeurIPS 从最新公开论文集开始，后续自动跟踪新一届。没有明确发表日期的论文仅收录到检索索引。',
+      'sources.reviewHint': '按会议选择，自动跟踪新一届。检索保留各来源记录，监测按发表日期筛选并跨来源去重。',
       'sources.kindConferenceHint': '系统根据官方目录自动切换届次，可修改名称和提醒关键词。',
       'presets.hint': '按研究方向选择来源，订阅地址和解析规则将自动填写。',
       'sources.presets': '常用预设', 'sources.active': '已配置', 'sources.custom': '自定义添加',
@@ -276,10 +283,10 @@ window.__ModuleLoader__.load({
       'feed.allCount': 'All', 'feed.new': 'Unsaved', 'feed.saved': 'Saved', 'feed.ignored': 'Ignored',
       'feed.ignore': 'Ignore paper', 'feed.restore': 'Restore', 'feed.open': 'View paper',
       'feed.retry': 'Retry PDF', 'feed.missing': 'Saved · PDF missing',
-      'feed.recent': 'Last {count} days', 'feed.window': 'Watch window', 'feed.order': 'Sort by detection date',
+      'feed.recent': 'Last {count} days', 'feed.window': 'Publication window', 'feed.order': 'Sort by publication date',
       'feed.newest': 'Newest first', 'feed.oldest': 'Oldest first', 'feed.today': 'Today', 'feed.yesterday': 'Yesterday',
       'feed.week': 'Last 7 days', 'feed.before': 'Updates before {date}',
-      'feed.find': 'Search titles, authors or sources', 'feed.from': 'Detected from', 'feed.to': 'Detected through',
+      'feed.find': 'Search titles, authors or sources', 'feed.from': 'Published from', 'feed.to': 'Published through',
       'feed.prev': 'Previous', 'feed.next': 'Next', 'feed.none': 'No matching updates',
       'feed.reset': 'Clear filters', 'feed.more': 'Expand all groups on this page', 'feed.less': 'Collapse all groups on this page',
       'feed.count': '{count} papers', 'feed.pageCount': '{count} on this page', 'feed.page': 'Page {page} of {pages}',
@@ -293,7 +300,13 @@ window.__ModuleLoader__.load({
       'status.updates': 'updates',
       'status.papers': 'papers',
       'status.sources': 'Sources',
-      'status.scanning': 'Scanning volume {done}/{total}…',
+      'status.scanning': '{done}/{total} volumes',
+      'status.sourceStep': 'Source {sourceNumber}/{sourceCount}',
+      'status.fetching': 'Reading',
+      'status.papers': 'Read {done}/{total} papers',
+      'status.indexing': 'Updating index',
+      'status.program': 'Reading conference program',
+      'status.saving': 'Saving index and updates…',
       'status.scanningStart': 'Scanning…',
       'status.volumesTotal': '{total} volumes on the site',
       'action.check': 'Scan now',
@@ -444,12 +457,13 @@ window.__ModuleLoader__.load({
       'search.go': 'Go',
       'search.noneIndexed': 'The index is empty; wait for the first scan.',
       'updates.empty': 'No new papers detected yet',
-      'updates.emptyBody': 'Search covers all {count} indexed papers; this list shows only papers added since the baseline, and there are none yet.',
-      'updates.emptyBeforeBaseline': 'Updates start being recorded after the first scan.',
-      'check.baseline': 'Baseline recorded; only new papers are reported from now on.',
+      'updates.emptyBody': 'No new publications in this window. Search includes all {count} indexed papers, including undated entries.',
+      'updates.emptyBeforeBaseline': 'The first scan builds the full index and shows papers published in the last 30 days.',
+      'check.baseline': 'Index built. No matching new publications in the last 30 days.',
       'check.done': 'Scan finished: {papers} new paper(s).',
       'check.none': 'Scan finished; nothing new.',
       'check.failed': 'Scan failed',
+      'check.partial': 'Scan incomplete. Found {papers} new paper(s).',
       'sources.title': 'Monitored sources',
       'sources.addTitle': 'Add a source',
       'sources.hint': 'The common path: pick the first kind and paste the RSS address a site offers; sites without feeds work through Listing. Sources can be removed or reset here at any time.',
@@ -470,8 +484,8 @@ window.__ModuleLoader__.load({
       'presets.title': 'Common source presets',
       'presets.openreview': 'OpenReview · Accepted papers',
       'sources.kindConference': 'Conference series · automatic updates',
-      'sources.annualHint': 'CVPR and NeurIPS start with the latest public edition and follow new ones. The first scan builds the index silently.',
-      'sources.reviewHint': 'Choose conferences to follow across years. Papers may also appear in other proceedings.',
+      'sources.annualHint': 'CVPR and NeurIPS start with the latest public edition and follow new ones. Undated papers are indexed for search only.',
+      'sources.reviewHint': 'Choose conferences to follow across years. Search keeps all sources. Watch shows dated publications and deduplicates across sources.',
       'sources.kindConferenceHint': 'The official catalog determines the edition. You can edit the label and alert keywords.',
       'presets.hint': 'Select sources by research area. Feed addresses and parsing rules are filled in automatically.',
       'sources.presets': 'Presets', 'sources.active': 'Configured', 'sources.custom': 'Custom',
@@ -642,7 +656,7 @@ window.__ModuleLoader__.load({
   .pw-card, .pw-form { padding: 12px; }
 }
 
-.pw-title-row, .pw-scan { display: flex; align-items: center; gap: 8px; }
+.pw-title-row { display: flex; align-items: center; gap: 8px; }
 .pw-title { font-size: 14px; font-weight: 600; }
 .pw-manage { font-size: 12px; }
 .pw-page > .pw-status { padding: 6px 12px; background: var(--pw-soft); }
@@ -664,8 +678,11 @@ window.__ModuleLoader__.load({
 .pw-times span { white-space: nowrap; }
 .pw-times time { color: var(--pw-ink); }
 .pw-scanbar .pw-btn { margin-inline-start: auto; }
-.pw-scan { padding: 8px 10px; font-size: 12px; background: var(--pw-soft); border-radius: 9px; }
-.pw-scan-bar { flex: 1; height: 5px; overflow: hidden; background: var(--pw-line); border-radius: 4px; }
+.pw-scan { padding: 8px 10px; font-size: 12px; background: var(--pw-soft); border-radius: 9px; display: grid; align-items: center; grid-template-columns: auto minmax(0, 1fr) auto; gap: 7px 10px; font-variant-numeric: tabular-nums; }
+.pw-scan strong { color: var(--pw-accent); white-space: nowrap; }
+.pw-scan-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-scan-step { color: var(--pw-muted); }
+.pw-scan-bar { grid-column: 1 / -1; height: 4px; overflow: hidden; background: var(--pw-line); border-radius: 4px; }
 .pw-scan-fill { height: 100%; background: var(--pw-accent); border-radius: inherit; transition: width .24s; }
 .pw-search { display: flex; flex-wrap: wrap; gap: 8px; padding: 2px 0; }
 .pw-search .pw-field { flex: 1 1 220px; min-height: 39px; }
@@ -1018,7 +1035,7 @@ window.__ModuleLoader__.load({
     const readState = () => requestJson(routeUrl('state.json'))
 
     /** Ask the Host to sweep every source now. */
-    const checkNow = () => requestJson(routeUrl('refresh'), { method: 'POST' })
+    const checkNow = signal => requestJson(routeUrl('refresh'), { method: 'POST', signal })
 
     /**
      * Run one keyword search on the Host.
@@ -1168,6 +1185,26 @@ window.__ModuleLoader__.load({
      */
     function fill(template, params) {
       return template.replace(/\{(\w+)\}/g, (match, name) => (name in params ? String(params[name]) : match))
+    }
+
+    // Each source occupies one segment. Volume and paper counts describe only
+    // the current source. Reserve the last portion for the durable write.
+    function ScanProgress({ scan, t }) {
+      const { phase, sourceNumber, sourceCount, sourceTitle, total, done, year } = scan
+      const saving = phase === 'saving'
+      const reading = Boolean(sourceNumber && sourceCount)
+      const step = saving ? t('status.saving') : reading ? fill(t('status.sourceStep'), scan) : t('status.scanningStart')
+      const label = [sourceTitle || scan.source, year].filter(Boolean).join(' · ')
+      const detail = total > 0 ? fill(t(phase === 'papers' ? 'status.papers' : 'status.scanning'), scan)
+        : t(phase === 'indexing' ? 'status.indexing' : phase === 'program' ? 'status.program' : 'status.fetching')
+      const fraction = phase === 'indexing' ? 1 : total > 0 ? Math.min(1, done / total) : 0
+      const percent = saving ? 98 : reading ? Math.floor(96 * (sourceNumber - 1 + fraction) / sourceCount) : 0
+      return h('div', { className: 'pw-scan', role: 'status' },
+        h('strong', null, step),
+        reading && h('span', { className: 'pw-scan-name', title: label }, label),
+        reading && h('span', { className: 'pw-scan-step' }, detail),
+        h('div', { className: 'pw-scan-bar', 'aria-hidden': true },
+          h('div', { className: 'pw-scan-fill', style: { width: percent + '%' } })))
     }
 
     // Open synchronously while the browser still has the user's click.
@@ -1549,12 +1586,22 @@ window.__ModuleLoader__.load({
       const alive = React.useRef(true)
       const ticket = React.useRef(0)
 
+      const stateRequest = React.useRef(0)
+      const manualScan = React.useRef(null)
       const load = React.useCallback(async () => {
+        const request = ++stateRequest.current
         try {
           const data = await readState()
-          if (alive.current) setState({ phase: 'ready', data })
+          if (!alive.current || request !== stateRequest.current) return
+          const pendingScan = manualScan.current
+          if (pendingScan && !data.scan && data.lastSweep && data.lastCheckAt && data.lastCheckAt !== pendingScan.previous) {
+            // A completed poll can arrive before a long-lived POST returns.
+            pendingScan.resolve({ ...data, sweep: data.lastSweep })
+          } else {
+            setState({ phase: 'ready', data })
+          }
         } catch (error) {
-          if (alive.current) {
+          if (alive.current && request === stateRequest.current) {
             setState({ phase: 'error', message: String(error?.message ?? error), status: Number(error?.status ?? 0) })
           }
         }
@@ -1585,8 +1632,7 @@ window.__ModuleLoader__.load({
         }
       }, [])
 
-      const scanning = state.phase === 'ready'
-        && state.data.scan !== null && state.data.scan !== undefined
+      const scanning = state.phase === 'ready' && Boolean(state.data.scan) && state.data.scan.running !== false
 
       // Mount effects, run once: install the stylesheet and mark this panel alive
       // for as long as it is mounted.
@@ -1622,36 +1668,50 @@ window.__ModuleLoader__.load({
         return () => { stream.close() }
       }, [])
 
-      // Polling, restarted when the cadence changes: a full PMLR sweep reads every
-      // volume and runs for minutes, so it polls fast while one is in flight and
-      // slowly when idle. Keeping it apart from the mount effect means a cadence
-      // change never clears the liveness flag.
       React.useEffect(() => {
         void load()
-        // The pending queue drives the Archive tab badge, so it is read on mount too.
         void loadPending()
-        const timer = setInterval(() => { void load() }, scanning ? 2_000 : 60_000)
-        return () => { clearInterval(timer) }
-      }, [load, loadPending, scanning])
+      }, [load, loadPending])
+
+      // Start polling on click, even while the first scan response is pending.
+      // Schedule from completion to avoid piling up requests on a slow Host.
+      const checking = busy || scanning
+      React.useEffect(() => {
+        let stopped = false
+        const interval = checking ? 1_000 : 60_000
+        const poll = async () => {
+          await load()
+          if (!stopped) timer = setTimeout(poll, interval)
+        }
+        let timer = setTimeout(poll, interval)
+        return () => { stopped = true; clearTimeout(timer) }
+      }, [load, checking])
       const onCheck = React.useCallback(async () => {
-        if (busy) return
+        if (checking || manualScan.current) return
+        const controller = new AbortController()
+        const polled = new Promise(resolve => {
+          manualScan.current = { previous: state.data?.lastCheckAt, resolve }
+        })
+        stateRequest.current += 1
         setBusy(true)
         setNotice(null)
         try {
-          const data = await checkNow()
+          const data = await Promise.race([checkNow(controller.signal), polled])
           if (!alive.current) return
+          // Ignore scan-in-progress responses still in transit.
+          stateRequest.current += 1
           setState({ phase: 'ready', data })
           const papers = Number(data.sweep?.newPapers ?? 0)
           const established = Array.isArray(data.sweep?.sources)
             && data.sweep.sources.some((entry) => entry.baseline === true)
-          setNotice(papers === 0 && established
-            ? { tone: 'note', text: t('check.baseline') }
-            : papers === 0
-              ? { tone: 'note', text: t('check.none') }
-              : { tone: 'note', text: fill(t('check.done'), { papers }) })
-          void load()
+          if (data.sweep?.errors?.length) {
+            setNotice({ tone: 'error', text: fill(t('check.partial'), { papers }) })
+          } else {
+            setNotice(papers ? fill(t('check.done'), { papers }) : t(established ? 'check.baseline' : 'check.none'))
+          }
         } catch (error) {
           if (!alive.current) return
+          void load()
           setNotice({
             tone: 'error',
             text: Number(error?.status ?? 0) === 401
@@ -1659,9 +1719,11 @@ window.__ModuleLoader__.load({
               : `${t('check.failed')}: ${String(error?.message ?? error)}`,
           })
         } finally {
+          manualScan.current = null
+          controller.abort()
           if (alive.current) setBusy(false)
         }
-      }, [busy, load, t])
+      }, [checking, load, state.data?.lastCheckAt, t])
 
       // Page turns and retries use the submitted filters, even if the inputs
       // have been edited since then. A new search always starts on page one.
@@ -2009,9 +2071,9 @@ window.__ModuleLoader__.load({
       const configured = Array.isArray(data.sources) ? data.sources : []
       const indexed = Number(data.indexedPapers ?? 0)
       /** The Host's in-flight scan progress, when one is running. */
-      const scan = data.scan === null || data.scan === undefined ? null : data.scan
+      const scan = scanning ? data.scan : busy ? { phase: 'starting' } : null
       const sweep = data.lastSweep
-      const partial = Array.isArray(sweep?.errors) && sweep.errors.length > 0
+      const partial = !checking && Array.isArray(sweep?.errors) && sweep.errors.length > 0
         ? `${t('error.partial')}${sweep.errors.join('; ')}`
         : null
       const errorText = sweep === null || sweep === undefined
@@ -2063,19 +2125,7 @@ window.__ModuleLoader__.load({
               count > 0 ? h('span', { className: 'pw-tab-count' }, String(count)) : null))),
             h('button', { type: 'button', className: 'pw-manage', onClick: () => { if (!planGuard.current || planGuard.current()) openSources() }, 'aria-label': t('action.manage'), title: t('action.manage') },
               h(IconSliders), h('span', null, t('action.manage')))),
-        // A full sweep runs for minutes: a labelled strip with a real progress bar
-        // rather than an indeterminate spinner that never seems to move.
-        scan === null
-          ? null
-          : h('div', { className: 'pw-scan', role: 'status' },
-            h('span', null, scan.total > 0
-              ? fill(t('status.scanning'), { done: scan.done, total: scan.total })
-              : t('status.scanningStart')),
-            h('div', { className: 'pw-scan-bar', 'aria-hidden': true },
-              h('div', {
-                className: 'pw-scan-fill',
-                style: { width: scan.total > 0 ? `${Math.min(100, Math.round((scan.done / scan.total) * 100))}%` : '15%' },
-              }))),
+        scan && h(ScanProgress, { scan, t }),
         notice === null
           ? null
           : h('div', {
@@ -2257,12 +2307,16 @@ window.__ModuleLoader__.load({
     const dateText = date => [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'),
       String(date.getDate()).padStart(2, '0')].join('-')
 
-    function groupByDetection(events, t, history) {
+    function publicationTime(item) {
+      return new Date(item.publishedAt ? item.publishedAt + 'T00:00:00' : item.at)
+    }
+
+    function groupByPublication(events, t, history) {
       const groups = new Map()
       const now = new Date()
       const day = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000
       for (const event of events) {
-        const at = new Date(event.at)
+        const at = publicationTime(event)
         const age = day(now) - day(at)
         const recent = age < 7
         const monday = new Date(at)
@@ -2274,9 +2328,9 @@ window.__ModuleLoader__.load({
         groups.get(key).items.push(event)
       }
       return [...groups.values()].map(group => {
-        const dates = group.items.map(item => dateText(new Date(item.at))).sort()
+        const dates = group.items.map(item => dateText(publicationTime(item))).sort()
         const range = dates[0] === dates.at(-1) ? dates[0] : dates[0] + ' – ' + dates.at(-1)
-        return { ...group, range, label: group.label || range, defaultOpen: group.recent && !history }
+        return { ...group, range, label: group.label || range, defaultOpen: !history }
       })
     }
 
@@ -2315,7 +2369,7 @@ window.__ModuleLoader__.load({
         feed.error, h('button', { className: 'pw-btn', onClick: reload }, t('action.reload')))
       if (data.historyAvailable && !feed) return h('div', { className: 'pw-skeleton pw-skeleton-card', role: 'status' }, t('status.loading'))
       const events = feed?.events ?? data.events ?? []
-      const groups = groupByDetection(events, t, history)
+      const groups = groupByPublication(events, t, history)
       const filtered = current.q || current.from || current.to || current.filter !== 'allCount'
       const isOpen = group => opened[group.key] ?? (group.defaultOpen || !feed || Boolean(filtered))
       const allOpen = groups.every(isOpen)

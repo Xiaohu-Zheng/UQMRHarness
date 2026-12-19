@@ -146,7 +146,7 @@ test('parseFeed reads RSS 2.0 items', () => {
 test('parseFeed reads Atom entries', () => {
   const atom = `<?xml version="1.0"?><feed xmlns="http://www.w3.org/2005/Atom">
   <entry><title>Atom Paper</title><link rel="alternate" href="https://example.org/atom-1"/>
-    <id>urn:atom-1</id><summary>A summary</summary><updated>2026-11-30T10:00:00Z</updated></entry>
+    <id>urn:atom-1</id><summary>A summary</summary><updated>2026-12-10T10:00:00Z</updated><published>2026-11-30T10:00:00Z</published></entry>
 </feed>`
   const items = parseFeed(atom, 'https://example.org/atom.xml')
   assert.equal(items.length, 1)
@@ -154,6 +154,7 @@ test('parseFeed reads Atom entries', () => {
   assert.equal(items[0].url, 'https://example.org/atom-1')
   assert.equal(items[0].id, 'urn:atom-1')
   assert.equal(items[0].publishedAt, '2026-11-30')
+  assert.equal(parseFeed(atom.replace(/<published>.*?<\/published>/, ''), 'https://example.org/')[0].publishedAt, null)
 })
 
 test('parseFeed returns nothing for a document without records', () => {

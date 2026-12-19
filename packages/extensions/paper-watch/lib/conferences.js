@@ -85,7 +85,7 @@ function forumPaper(id, title, authors, abstract) {
 
 // A venue can be listed months before decisions. Only accepted public notes have
 // the main venueid. An empty result must not advance the monitored edition.
-async function openReview(venue, get) {
+async function openReview(venue, get, report) {
   const items = new Map()
   let offset = 0
   while (true) {
@@ -99,11 +99,14 @@ async function openReview(venue, get) {
       const { title, authors, abstract, venueid } = note.content
       if (venueid?.value !== venue || note.ddate) continue
       const paper = forumPaper(note.forum ?? note.id, title.value, authors?.value ?? [], abstract?.value)
+      // OpenReview pdate is the venue's acceptance date, unlike mdate or cdate.
+      if (Number.isFinite(note.pdate) && note.pdate > 0) paper.publishedAt = new Date(note.pdate).toISOString().slice(0, 10)
       items.set(paper.id, paper)
     }
     offset += notes.length
     if (count && (!notes.length || items.size === before)) throw new Error('incomplete OpenReview page')
     if (offset >= count) return [...items.values()]
+    report({ phase: 'papers', done: offset, total: count })
   }
 }
 
@@ -164,14 +167,17 @@ export async function readConference(source, documents, options = {}, request = 
       // block the rollover. Still collect intervening editions after a gap.
       if (latest && (year < latest || (year === latest && active > latest))) break
       const container = (series.venue ?? series.title) + ' ' + year
+      const report = update => options.onProgress?.({ year, ...update })
+      report({ phase: 'edition' })
       const before = papers.size
       for (const url of years.get(year)) {
         let items
         if (series.venue) {
           try {
-            items = await openReview(url, get)
+            items = await openReview(url, get, report)
           } catch (error) {
             if (options.signal?.aborted) throw error
+            report({ phase: 'program' })
             const name = series.venue.toLowerCase()
             const program = 'https://' + name + '.cc/static/virtual/data/' + name + '-' + year + '-orals-posters.json'
             try {

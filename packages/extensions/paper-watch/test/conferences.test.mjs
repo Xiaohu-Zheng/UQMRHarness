@@ -16,7 +16,7 @@ import { sweep } from '../lib/watch.js'
 const preset = id => SOURCE_PRESETS.find(p => p.entry.id === id).entry
 const ok = data => ({ status: 200, body: typeof data === 'string' ? data : JSON.stringify(data) })
 
-test('upgrading CVPR preserves the old baseline and rolls forward once per publication', async t => {
+test('upgrading CVPR preserves the old baseline and indexes undated editions without false alerts', async t => {
   const old = {
     id: 'cvpr-2026', kind: 'listing', title: 'CVPR 2026 · Open Access',
     url: 'https://openaccess.thecvf.com/CVPR2026?day=all',
@@ -54,11 +54,11 @@ test('upgrading CVPR preserves the old baseline and rolls forward once per publi
   assert.match((await scan(source)).errors[0], /503/)
   assert.equal((await loadState(statePath)).state.sources[old.id].volumes[0].id, '2026')
   failed = false
-  assert.equal((await scan(source)).newPapers, 1)
+  assert.equal((await scan(source)).newPapers, 0)
   const repeated = await scan(source)
   assert.equal(repeated.newPapers, 0)
   assert.equal(repeated.sources[0].items, 2)
-  assert.equal((await loadState(statePath)).state.events.length, 1)
+  assert.equal((await loadState(statePath)).state.events.length, 0)
   const papers = Object.values((await loadIndex(statePath)).papers)
   assert.deepEqual(papers.map(p => p.volume).sort(), ['2026', '2027'])
   assert.ok(papers.every(p => p.pdf.endsWith('/papers/Test_paper.pdf')))
@@ -97,11 +97,12 @@ test('OpenReview pages through public acceptances and skips a future group witho
     if (searchParams.get('content.venueid') !== venue) return ok({ notes: [], count: 0 })
     const id = 'forum' + searchParams.get('offset')
     const content = { title: { value: 'Title' }, authors: { value: ['Ada'] }, venueid: { value: venue } }
-    return ok({ notes: [{ id, content }], count: 2 })
+    return ok({ notes: [{ id, content, pdate: Date.UTC(2026, 1, 15) }], count: 2 })
   }
   const result = await readConference(preset('openreview-iclr'), {}, {}, get)
   assert.deepEqual(result.items.map(item => item.id), ['forum0', 'forum1'])
   assert.equal(result.tracks[0].id, '2026')
+  assert.equal(result.items[1].publishedAt, '2026-02-15')
   assert.equal(result.items[1].pdf, 'https://openreview.net/pdf?id=forum1')
 })
 

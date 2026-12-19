@@ -125,6 +125,7 @@ export function parseCiteproc(text, base) {
     const published = typeof current.published === 'string' ? current.published.slice(0, 10) : null
     papers.push({
       id,
+      ...(current.DOI ? { doi: current.DOI } : {}),
       title,
       authors: authors.join(', '),
       pages: typeof current.page === 'string' ? current.page : '',
@@ -337,14 +338,19 @@ export function parseFeed(text, base) {
     const summaryHtml = matchGroup(record, isAtom
       ? /<(?:summary|content)[^>]*>([\s\S]*?)<\/(?:summary|content)>/i
       : /<description[^>]*>([\s\S]*?)<\/description>/i)
+    // Atom updated is a revision date, even when it precedes published.
     const date = plainText(matchGroup(record, isAtom
-      ? /<(?:updated|published)[^>]*>([\s\S]*?)<\/(?:updated|published)>/i
-      : /<pubDate[^>]*>([\s\S]*?)<\/pubDate>/i))
+      ? /<published\b[^>]*>([\s\S]*?)<\/published>/i
+      : /<pubDate\b[^>]*>([\s\S]*?)<\/pubDate>/i))
     const id = plainText(matchGroup(record, isAtom ? /<id[^>]*>([\s\S]*?)<\/id>/i : /<guid[^>]*>([\s\S]*?)<\/guid>/i)) || url
+    const doi = plainText(matchGroup(record, /<(?:prism:|dc:)?doi\b[^>]*>([\s\S]*?)<\/(?:prism:|dc:)?doi>/i))
     items.push({
       id,
+      ...(doi ? { doi } : {}),
       title: title.length > 0 ? title : url,
-      authors: plainText(matchGroup(record, /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i)),
+      authors: isAtom
+        ? [...record.matchAll(/<author\b[^>]*>[\s\S]*?<name\b[^>]*>([\s\S]*?)<\/name>/gi)].map(m => plainText(m[1])).join(', ')
+        : plainText(matchGroup(record, /<dc:creator[^>]*>([\s\S]*?)<\/dc:creator>/i)),
       pages: '',
       abstract: plainText(summaryHtml).slice(0, 2000),
       url,

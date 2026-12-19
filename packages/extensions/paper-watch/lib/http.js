@@ -56,9 +56,11 @@ export function fetchUrl(url, options = {}) {
   const { cache = {}, signal, timeoutMs = DEFAULT_TIMEOUT_MS, headers = {} } = options
   return new Promise((resolve) => {
     let settled = false
+    let deadline
     const finish = (value) => {
       if (settled) return
       settled = true
+      clearTimeout(deadline)
       resolve(value)
     }
 
@@ -128,7 +130,14 @@ export function fetchUrl(url, options = {}) {
       return
     }
 
-    request.setTimeout(timeoutMs, () => request.destroy(new Error(`request timed out after ${timeoutMs} ms`)))
+    // A socket inactivity timeout alone misses stalled DNS and trickling bodies.
+    if (!settled && timeoutMs > 0) {
+      deadline = setTimeout(() => {
+        const error = 'request timed out after ' + timeoutMs + ' ms'
+        finish({ status: 0, url, error, body: '' })
+        request.destroy()
+      }, timeoutMs)
+    }
     request.on('error', (error) => finish({ status: 0, url, error: String(error?.message ?? error), body: '' }))
   })
 }

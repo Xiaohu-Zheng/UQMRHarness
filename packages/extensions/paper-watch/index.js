@@ -191,8 +191,7 @@ function sourceLine(source) {
 /**
  * Drop the stored record of every source whose content-defining fields changed
  * or whose id returns after having been managed before, so the next sweep
- * re-establishes that baseline quietly instead of reporting the new content as
- * one burst of updates. Title and keyword edits keep the record: they never
+ * builds the index with a new 30-day publication window. Title and keyword edits keep the record: they never
  * reclassify stored papers.
  * @param file - absolute snapshot path.
  * @param before - effective sources prior to the change.
@@ -283,8 +282,9 @@ export function apply(ctx, config) {
   let running = null
   /** Progress of the sweep in flight, or null when none is running. */
   let progress = null
-  /** Whether the background abstract backfill is currently running. */
-  let backfilling = false
+  /** Keep the backfill task so the next sweep can safely take over writes. */
+  let backfill = null
+  let scheduleNext
 
   /**
    * Start the abstract backfill if it is not already running.
@@ -293,9 +293,8 @@ export function apply(ctx, config) {
    * call: a volume's metadata can take many minutes on a slow link.
    */
   const startBackfill = () => {
-    if (backfilling) return
-    backfilling = true
-    void backfillAbstracts(ctx, configured, file)
+    const controller = new AbortController()
+    const task = backfillAbstracts(ctx, configured, file, controller.signal)
       .then((result) => {
         if (result === undefined) return
         ctx.logger?.info?.(
@@ -304,7 +303,8 @@ export function apply(ctx, config) {
         )
       })
       .catch((error) => { ctx.logger?.warn?.(`paper-watch: abstract backfill failed: ${String(error)}`) })
-      .finally(() => { backfilling = false })
+      .finally(() => { backfill = null })
+    backfill = { controller, task }
   }
 
   /**
@@ -315,7 +315,11 @@ export function apply(ctx, config) {
   const runSweep = (signal) => {
     if (running !== null) return running
     progress = { phase: 'starting', done: 0, total: 0 }
-    running = effectiveSettings()
+    // Backfill also writes the snapshot. Stop it before reading a fresh one
+    // so a late abstract cannot roll the completed scan back to an older state.
+    backfill?.controller.abort()
+    running = Promise.resolve(backfill?.task)
+      .then(effectiveSettings)
       .then((settings) => sweep(ctx, settings, {
         signal,
         onProgress: (update) => { progress = { ...update, at: Date.now() } },
@@ -328,6 +332,7 @@ export function apply(ctx, config) {
       .finally(() => {
         running = null
         progress = null
+        scheduleNext?.()
       })
     return running
   }
@@ -336,7 +341,7 @@ export function apply(ctx, config) {
    * Validate and save a candidate source list, then sweep so callers report
    * real outcomes. A source whose content-defining fields changed, or whose id
    * returns after having been removed, loses its stored record and starts from
-   * a fresh quiet baseline.
+   * a fresh publication window.
    * @param entries - raw source entries, as the panel or a tool composed them.
    * @returns `{ sources, added, reset, sweep }`, or `{ error }` from the validator.
    */
@@ -363,19 +368,20 @@ export function apply(ctx, config) {
   // whatever the last sweep stored.
   ctx.effect(() => {
     let timer
-    const schedule = () => {
+    // Manual and scheduled runs share one clock, matching the displayed nextCheckAt.
+    scheduleNext = () => {
+      clearTimeout(first)
+      clearTimeout(timer)
       const delay = Math.max(60_000, Math.trunc(configured.intervalMinutes * 60_000))
       timer = setTimeout(() => {
         void runSweep()
           .catch((error) => { ctx.logger?.warn?.(`paper-watch: scheduled sweep failed: ${String(error)}`) })
-          .finally(schedule)
       }, delay)
       timer.unref?.()
     }
     const first = setTimeout(() => {
       void runSweep()
         .catch((error) => { ctx.logger?.warn?.(`paper-watch: first sweep failed: ${String(error)}`) })
-        .finally(schedule)
     }, configured.initialDelaySeconds * 1000)
     first.unref?.()
     ctx.logger?.info?.(
@@ -383,8 +389,10 @@ export function apply(ctx, config) {
       + `snapshot at ${file}`,
     )
     return () => {
+      scheduleNext = undefined
       clearTimeout(first)
       clearTimeout(timer)
+      backfill?.controller.abort()
     }
   }, 'paper-watch: background sweep')
 
@@ -531,7 +539,7 @@ export function apply(ctx, config) {
     scoped.effect(() => scoped.tools.register({
       name: 'paper_updates',
       description: 'List papers newly published on the sites a background watch is monitoring, or refresh that watch. '
-        + 'It reports only differences recorded since each source\'s baseline, not a site\'s whole catalogue; '
+        + 'The first sweep indexes all in-scope papers and shows 30 days of publications. Later sweeps report new publications across sources once. '
         + 'use paper_search to look something up across everything indexed.',
       parameters: {
         type: 'object',
@@ -575,7 +583,7 @@ export function apply(ctx, config) {
           }
           const baseline = result.sources.filter((entry) => entry.baseline === true)
           if (baseline.length > 0) {
-            lines.push(`已为 ${baseline.map((entry) => entry.id).join('、')} 建立基线快照，之后只报告新增内容。`)
+            lines.push(`已为 ${baseline.map((entry) => entry.id).join('、')} 建立检索索引，首次显示近 30 天发表的论文，之后按发表日期去重提醒。`)
           }
           for (const notice of result.notices ?? []) lines.push(`提示：${notice}`)
           const shown = state.events.filter((event) => sourceId === '' || event.sourceId === sourceId).slice(0, limit)
@@ -1051,12 +1059,15 @@ export function apply(ctx, config) {
           sendJson(res, 405, { error: 'method-not-allowed' })
           return
         }
+        // A sweep can finish between these reads. Never send a stale snapshot
+        // as the final idle response to a polling panel.
+        const scan = progress
         const { state } = await loadState(file)
         const index = await loadIndex(file)
         const settings = await effectiveSettings()
         sendJson(res, 200, publicState(state, settings, {
           indexedPapers: Object.keys(index.papers).length,
-          scan: progress === null ? null : { ...progress, running: running !== null },
+          scan: scan === null ? null : { ...scan, running: true },
         }))
       } catch (error) {
         sendJson(res, 500, { error: String(error instanceof Error ? error.message : error) })

@@ -8,7 +8,7 @@
 
 import { fetchVolumeAbstracts, mergeAbstracts } from './abstracts.js'
 import { loadIndex, loadState, saveIndex, saveState, indexPaper, paperKey, stateFile } from './store.js'
-import { recordEvents } from './history.js'
+import { dayKey, publicationDate, recordEvents } from './history.js'
 import { matchesKeywords, readSource } from './sources.js'
 
 /** Default ceiling on retained update events. */
@@ -66,8 +66,9 @@ function paperEvent(source, item, at) {
     at,
     sourceId: source.id,
     sourceTitle: source.title,
-    container: item.volume ?? item.container ?? '',
-    containerTitle: item.volumeTitle ?? '',
+    container: item.volume || item.container || '',
+    containerTitle: item.volumeTitle ?? item.container ?? '',
+    ...(item.doi ? { doi: item.doi } : {}),
     title: item.title,
     authors: item.authors ?? '',
     pages: item.pages ?? '',
@@ -81,8 +82,8 @@ function paperEvent(source, item, at) {
 /**
  * Compare every source with the snapshot, persist the result, and report.
  *
- * A source seen for the first time only records its baseline: without one, every
- * item already published would be reported as new.
+ * Seed the most recent 30 publication days, then revisit the last successful
+ * day inclusively. SQLite keeps the identities even after a feed drops them.
  * @param ctx - plugin context (logging only).
  * @param config - normalized configuration.
  * @param options - `signal` for cancellation.
@@ -96,7 +97,8 @@ export async function sweep(ctx, config, options = {}) {
   if (signal?.aborted) throw signal.reason ?? new Error('aborted')
 
   const index = await loadIndex(file)
-  const papers = index.papers
+  // Do not expose a partially updated scan through the shared index cache.
+  const papers = { ...index.papers }
   const notices = []
   // A version-3 snapshot kept its papers inline; fold them into the index once and
   // they migrate to their own file on this sweep's first write.
@@ -112,7 +114,10 @@ export async function sweep(ctx, config, options = {}) {
   if (loaded.problem !== null && loaded.papers === null) notices.push(loaded.problem)
   if (index.problem !== null) notices.push(index.problem)
 
-  const now = new Date().toISOString()
+  const started = options.now ?? new Date()
+  const now = started.toISOString()
+  const today = dayKey(started)
+  const windows = new Map()
   const summary = {
     at: now,
     sources: [],
@@ -123,10 +128,16 @@ export async function sweep(ctx, config, options = {}) {
     indexed: 0,
   }
 
-  for (const source of config.sources) {
+  const sourceCount = config.sources.length
+  for (const [i, source] of config.sources.entries()) {
+    const report = update => options.onProgress?.({
+      source: source.id, sourceTitle: source.title, sourceNumber: i + 1, sourceCount, ...update,
+    })
+    report({ phase: 'source' })
     if (signal?.aborted) throw signal.reason ?? new Error('aborted')
     const previous = state.sources[source.id]
-    const baseline = previous?.baselineAt === undefined || previous?.baselineAt === null
+    const baseline = !previous?.publishedThrough
+    const since = previous?.publishedThrough ?? dayKey(started, -29)
 
     let result
     try {
@@ -135,13 +146,16 @@ export async function sweep(ctx, config, options = {}) {
       result = await readSource(source, previous?.documents ?? {}, {
         signal,
         knownVolumes: previous?.volumes ?? [],
-        onProgress: (progress) => options.onProgress?.({ source: source.id, ...progress }),
+        onProgress: report,
       })
     } catch (error) {
+      if (signal?.aborted) throw signal.reason ?? error
       summary.errors.push(`${source.id}: ${error instanceof Error ? error.message : String(error)}`)
       continue
     }
-    const checkedAt = now
+    if (signal?.aborted) throw signal.reason ?? new Error('aborted')
+    report({ phase: 'indexing' })
+    const checkedAt = new Date().toISOString()
     const tracks = repairVolumeCounts(papers, source.id, result.tracks ?? previous?.volumes ?? [])
     // A source that reports its containers (PMLR) knows its total as the sum of
     // the per-container counts, including containers this sweep revalidated with a
@@ -157,7 +171,8 @@ export async function sweep(ctx, config, options = {}) {
       kind: source.kind,
       title: source.title,
       url: source.url,
-      baselineAt: previous?.baselineAt ?? null,
+      baselineAt: previous?.baselineAt ?? (result.items !== null ? checkedAt : null),
+      publishedThrough: result.errors.length ? previous?.publishedThrough ?? null : today,
       lastCheckAt: checkedAt,
       lastError: result.errors.length === 0 ? null : result.errors.join('; '),
       documents: result.documents,
@@ -165,79 +180,53 @@ export async function sweep(ctx, config, options = {}) {
       itemCount,
     }
     state.sources[source.id] = record
-    state.lastCheckAt = checkedAt
 
     summary.errors.push(...result.errors)
-    if (result.items === null) {
-      // Nothing changed: keep the sweep's count, but never report zero when the
-      // index does hold this source's papers.
-      if (record.itemCount === 0 || source.kind === 'conference') record.itemCount = indexedCount(papers, source.id)
-      summary.sources.push({ id: source.id, kind: source.kind, items: record.itemCount, new: 0, unchanged: true })
-      continue
+    if (result.items !== null) {
+      for (const item of result.items) indexPaper(papers, source.id, item, checkedAt)
+      summary.indexed += result.items.length
     }
-
-    // A source seen for the first time only records its baseline: without one,
-    // everything already published would be reported as new.
-    const firstSight = record.baselineAt === null
-    if (firstSight) record.baselineAt = checkedAt
-
-    // A container that failed last time and answers now is being indexed for the
-    // first time, not republished: its whole paper list would otherwise arrive as
-    // one burst of "new" papers. Its content is added quietly, exactly as on a
-    // baseline, and only later additions are reported.
-    const failedBefore = new Set()
-    for (const entry of previous?.lastError?.split('; ') ?? []) {
-      const match = /^([\w-]+\/[vr]\d+):/.exec(entry)
-      if (match !== null) failedBefore.add(match[1])
-    }
-    const caughtUp = new Set()
-
-    let fresh = 0
-    const keywords = source.keywords ?? []
-    for (const item of result.items) {
-      const added = indexPaper(papers, source.id, item, checkedAt)
-      if (!added || firstSight) continue
-      // A container whose papers were missing because its read failed before is
-      // caught up silently.
-      const container = item.volume
-      if (container !== undefined && failedBefore.has(`${source.id}/${container}`)) {
-        caughtUp.add(container)
-        continue
-      }
-      if (!matchesKeywords(item, keywords)) continue
-      fresh += 1
-      state.events.unshift(paperEvent(source, item, checkedAt))
-    }
-    summary.newPapers += fresh
-    summary.indexed += result.items.length
     if (record.itemCount === 0 || source.kind === 'conference') record.itemCount = indexedCount(papers, source.id)
-    summary.sources.push({
-      id: source.id,
-      kind: source.kind,
-      items: record.itemCount,
-      read: result.items.length,
-      new: fresh,
-      baseline: firstSight,
-      unchanged: false,
-      // Containers whose earlier failure is now repaired; their papers were
-      // indexed quietly rather than reported as new.
-      ...caughtUp.size > 0 ? { caughtUp: [...caughtUp] } : {},
-    })
-    ctx.logger?.info?.(
-      `paper-watch: ${source.id} (${source.kind}) ${firstSight ? 'baseline ' : ''}read ${result.items.length} item(s), ${fresh} new`
-      + `${caughtUp.size > 0 ? `, caught up ${[...caughtUp].join(', ')}` : ''}`,
-    )
+    const stats = {
+      id: source.id, kind: source.kind, items: record.itemCount, new: 0,
+      read: result.items?.length ?? 0, unchanged: result.items === null,
+      baseline: baseline && (result.items !== null || !result.errors.length),
+    }
+    summary.sources.push(stats)
+    // A partial read may include new papers, but must not advance the date
+    // past a failed volume. Revisit the same window on recovery.
+    if (result.items !== null || !result.errors.length) windows.set(source.id, { source, since, stats })
   }
 
-  // Include the legacy snapshot on the first sweep, before truncating it.
-  recordEvents(file, state.events)
-  // Keep the snapshot bounded.
-  if (state.events.length > config.maxEvents) state.events = state.events.slice(0, config.maxEvents)
+  options.onProgress?.({ phase: 'saving', sourceCount })
+  // Use the index even on 304. This seeds existing installations and lets
+  // ahead-of-print records become eligible on their actual publication day.
+  const candidates = []
+  for (const paper of Object.values(papers)) {
+    const window = windows.get(paper.sourceId)
+    if (!window) continue
+    const date = publicationDate(paper)
+    if (!date || date < window.since || date > today) continue
+    if (!matchesKeywords(paper, window.source.keywords ?? [])) continue
+    candidates.push(paperEvent(window.source, paper, now))
+  }
+  recordEvents(file, state.events, true)
+  // The history writer consumes a newest-first list in reverse. Prefer the
+  // earliest publication and preserve index order for same-day duplicates.
+  candidates.reverse().sort((a, b) => b.publishedAt.localeCompare(a.publishedAt))
+  const { added, recent } = recordEvents(file, candidates, false, config.maxEvents ?? DEFAULT_MAX_EVENTS)
+  for (const item of added) windows.get(item.sourceId).stats.new += 1
+  summary.newPapers = added.length
+  state.events = recent
+  for (const source of summary.sources) {
+    ctx.logger?.info?.(`paper-watch: ${source.id} (${source.kind}) read ${source.read} item(s), ${source.new} new`)
+  }
   state.lastCheckOk = summary.errors.length === 0
   state.lastError = summary.errors.length === 0 ? null : summary.errors.join('; ')
   state.lastSweep = summary
+  if (summary.indexed > 0 || migrated > 0) await saveIndex(file, papers)
+  state.lastCheckAt = new Date().toISOString()
   state.nextCheckAt = new Date(Date.now() + config.intervalMinutes * 60_000).toISOString()
-  await saveIndex(file, papers)
   await saveState(file, state)
   return summary
 }
@@ -277,6 +266,7 @@ export async function backfillAbstracts(ctx, config, file, signal) {
   for (const entry of pending) {
     if (signal?.aborted) break
     const result = await fetchVolumeAbstracts({ id: entry.volume.id, url: entry.url }, { signal })
+    if (signal?.aborted) break
     if (result.error !== undefined) {
       // Leave the flag set: the next run retries. One failure must not stall the
       // rest of the queue.

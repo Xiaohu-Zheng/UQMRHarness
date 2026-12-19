@@ -18,7 +18,7 @@ import { readConference } from './conferences.js'
 import { CONFERENCES } from './source-presets.js'
 import { fetchFollowing } from './http.js'
 import {
-  parseCiteproc, parseCompiledAt, parseFeed, parseListing, parseVolumeIndex, parseVolumePage, resolveLink,
+  parseCiteproc, parseCompiledAt, parseDate, parseFeed, parseListing, parseVolumeIndex, parseVolumePage, resolveLink,
 } from './parse.js'
 
 /** The built-in proceedings source id. */
@@ -406,8 +406,9 @@ export async function readSource(source, documents, options = {}) {
       // PMLR paper ids are unique only within their volume — v350 and v340 both
       // publish a `banerjee26a` — so the volume id is part of the item identity.
       // Without this prefix, papers from different volumes collide in the index.
+      const publishedAt = parseDate(result.publishedOn)
       for (const item of result.items) {
-        items.push({ ...item, id: `${volume.id}/${item.id}`, volume: volume.id, volumeTitle: volume.title })
+        items.push({ ...item, publishedAt: item.publishedAt ?? publishedAt, id: `${volume.id}/${item.id}`, volume: volume.id, volumeTitle: volume.title })
       }
       volumeInfo.push({ id: volume.id, title: volume.title, count: result.items.length, publishedOn: result.publishedOn ?? null })
     }

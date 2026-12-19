@@ -8,13 +8,15 @@ Watches configured research sites for newly published papers, and answers keywor
 
 A background sweep runs once a day (configurable). For each source it reads the current item list, compares it with a local snapshot, records what is new, and adds every item to a **search index**. An unchanged document costs one `304`, so a daily sweep of an unchanged site is cheap.
 
-The first sweep of a source only records its baseline: without one, everything already published would be reported as new.
+The first sweep builds the full in-scope index. Watch starts with the last 30 publication days (today and the previous 29 local calendar days), including on upgrade when a source returns HTTP 304. Later scans include the last successful day again to catch same-day publications. A failed or partial read does not advance that source's date. The progress strip identifies the current source, shows volume or paper counts within that source and then shows the save phase.
+
+The feed deduplicates across sources using DOI, arXiv identity without revision, canonical link, or normalized title and first author. Search retains the individual records. Undated papers remain searchable. Future dates become eligible on the publication day. Atom uses the original publication date, never the revision timestamp.
 
 ## Reviewing updates
 
-The **Watch** tab shows the last 30 calendar days by detection time. Change the window in the toolbar. Older updates remain searchable in **History** by date, title, author, and source. Open a weekly group to review older items. Ignoring an update is reversible and does not remove its library entry or pending plan.
+The **Watch** tab shows the last 30 calendar days by publication date. Change the window in the toolbar. Older updates remain searchable in **History** by date, title, author, and source. Open a weekly group to review older items. Ignoring an update is reversible and does not remove its library entry or pending plan.
 
-Saved papers stay in the feed. Open the library record from the card or retry a missing PDF. The panel reads current library status when it loads a page. The local SQLite file `monitor-history.db` beside `state.json` stores update metadata, the window setting, and ignored flags. The first visit imports retained updates. Baseline papers and updates already discarded by earlier versions are not reconstructed.
+Saved papers stay in the feed. Open the library record from the card or retry a missing PDF. The panel reads current library status when it loads a page. The local SQLite file `monitor-history.db` beside `state.json` stores update metadata, the window setting, and ignored flags. The first visit imports retained updates. On upgrade, previous alerts are grouped by publication date and undated legacy alerts remain in History. A shorter legacy display window is reset to 30 days once.
 
 ## Coverage
 
@@ -63,11 +65,11 @@ The two model services (`llm`, `agentDefaultModel`) are mounted by the compositi
   - Click **PDF** in an update, search result or archive entry to preview the paper in a new tab. The preview uses a local library copy when available. Otherwise it fetches and validates the PDF from the source or a mirror. Previewing a paper does not add it to the library. If the preview fails, retry or follow the original link.
   - **Sources** (the sliders button): list the monitored sites and add, edit, or remove one. The form takes a kind (`feed`, `listing`, or `pmlr`), a URL, and — for `listing` — the link pattern that decides which anchors are papers. **Add with the assistant** takes a natural-language description (site address, keywords, …), sends it to the chat on the left, and the assistant configures the source from there. Saving stores the list beside the plugin's snapshot and re-scans immediately; **Reset** drops the stored list and returns to the configured sources.
 - **Common source presets** group arXiv, ACL Anthology, CVPR, PMLR and selected engineering journals by research area. Select multiple entries and add them together. Existing sources are marked and kept. Presets supply feed URLs, listing patterns or conference catalogs.
-- **CVPR and NeurIPS Proceedings** use the official catalogs to follow new editions automatically. A `conference` source starts with the latest published edition as a silent baseline, checks for additions and indexes later editions as they appear. Previously indexed papers remain searchable. The original CVPR 2026 preset upgrades in place and keeps its source ID.
-- **OpenReview** offers separate ICLR, ICML and NeurIPS main conference presets with the same rollover behavior. Only public accepted papers are monitored. If the notes API fails, the reader uses OpenReview links in the official conference program, which may be incomplete or delayed. Papers are deduplicated within each source, so another source may list the same paper.
+- **CVPR and NeurIPS Proceedings** use the official catalogs to follow new editions automatically. A `conference` source indexes the latest published edition in full, checks for additions and indexes later editions as they appear. Previously indexed papers remain searchable. The original CVPR 2026 preset upgrades in place and keeps its source ID.
+- **OpenReview** offers separate ICLR, ICML and NeurIPS main conference presets with the same rollover behavior. Only public accepted papers are monitored. If the notes API fails, the reader uses OpenReview links in the official conference program, which may be incomplete or delayed. When available, the OpenReview publication timestamp (`pdate`) is the acceptance date. Programs and proceedings without a precise publication day contribute only to search.
   - IEEE, ScienceDirect and Springer presets include links to the publisher for institutional access. Sign in on the publisher or university page to read entitled full texts. Monitoring uses public feeds and does not receive browser credentials or sessions.
 - **`paper_updates` tool.** `list` returns recorded updates, `check` sweeps now, `status` reports every configured source.
-- **`paper_sources` tool.** Manages sources from the chat: `list` shows the current sources, `add`/`update`/`remove` change sites, `reset` returns to the configured defaults. A change to a content-defining field (address, kind, link pattern) quietly re-establishes the baseline, so the new address's existing catalogue is never reported as one burst of updates.
+- **`paper_sources` tool.** Manages sources from the chat: `list` shows the current sources, `add`/`update`/`remove` change sites, `reset` returns to the configured defaults. A change to a content-defining field (address, kind, link pattern) starts a new 30-day publication window.
 - **`paper_search` tool.** `query` (keywords), optional `source`, `since`, `limit`, and `abstracts`. Results carry labelled `abs:` and `PDF:` links.
 
 Search covers the indexed title, authors and abstract excerpt (up to 480 characters). The panel and `paper_search` share four modes. All ignore case. The search mode leaves monitoring alerts and venue filters unchanged.
@@ -131,6 +133,7 @@ Both halves have a test that runs without a browser or a running Host:
 ```sh
 node test/parse.test.mjs      # document parsers (HTML, citeproc YAML, RSS/Atom, listings)
 node test/search.test.mjs     # keyword parsing, ranking, and filters
+node test/publications.test.mjs # publication windows, migration and deduplication
 node test/conferences.test.mjs # conference rollover, migration and OpenReview fallback
 node test/selection.test.mjs  # PMLR volume selection across both series
 node test/abstracts.test.mjs  # abstract backfill merge

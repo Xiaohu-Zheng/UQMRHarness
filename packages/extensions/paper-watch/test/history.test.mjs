@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { historyPaper, readHistory, recordEvents, updateHistory } from '../lib/history.js'
+import { dayKey, historyPaper, readHistory, recordEvents, updateHistory } from '../lib/history.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'uqmr-watch-history-'))
 try {
@@ -10,8 +10,8 @@ try {
   const now = new Date(2026, 11, 17, 12)
   const event = (n, age) => ({
     key: 'pmlr\0v335/' + n, title: 'Paper ' + n, authors: 'Alex', sourceTitle: 'PMLR',
-    url: 'https://example.org/' + n, publishedAt: '2023-01-01',
-    at: new Date(2026, 11, 17 - age, 0).toISOString(),
+    url: 'https://example.org/' + n, publishedAt: dayKey(now, -age),
+    at: now.toISOString(),
   })
   const papers = [event(1, 0), event(2, 29), event(3, 30), event(4, 500)]
   const docs = [
@@ -51,7 +51,7 @@ try {
   assert.equal((await read('page=100')).events.length, 1)
   assert.equal((await read('sort=oldest')).events[0].title, 'Paper 549')
   assert.equal((await read('page=2')).events[0].title, 'Paper 129')
-  console.log('Monitor history, paging, detection dates and membership OK')
+  console.log('Monitor history, paging, publication dates and membership OK')
 } finally {
   await rm(dir, { recursive: true, force: true })
 }

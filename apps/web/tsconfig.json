@@ -31,6 +31,7 @@
     "tests/paper-watch-plan.e2e.ts",
     "tests/paper-watch-search.e2e.ts",
     "tests/paper-watch-presets.e2e.ts",
+    "tests/paper-watch-scan.e2e.ts",
     "tests/approval-composer.e2e.ts",
     "tests/plan-review.e2e.ts",
     "tests/steering.e2e.ts",

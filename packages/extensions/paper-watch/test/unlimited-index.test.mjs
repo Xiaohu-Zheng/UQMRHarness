@@ -15,7 +15,7 @@ test('sweeps retain old identities even with a legacy index limit', async (t) =>
   const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'application/rss+xml' })
     res.end('<?xml version="1.0"?><rss version="2.0"><channel><title>Test</title>'
-      + items.map(id => `<item><title>${id}</title><link>https://example.org/${id}</link><guid>${id}</guid></item>`).join('')
+      + items.map(id => `<item><title>${id}</title><link>https://example.org/${id}</link><guid>${id}</guid><pubDate>${id === 'three' ? '2026-12-19' : '2025-01-01'}</pubDate></item>`).join('')
       + '</channel></rss>')
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
@@ -27,10 +27,11 @@ test('sweeps retain old identities even with a legacy index limit', async (t) =>
     sources: [{ id: 'feed', kind: 'feed', url: `http://127.0.0.1:${server.address().port}/feed` }],
   })
   assert.deepEqual(errors, [])
-  assert.equal((await sweep({}, settings)).newPapers, 0)
+  const scan = () => sweep({}, settings, { now: new Date(2026, 11, 19) })
+  assert.equal((await scan()).newPapers, 0)
   items.push('three')
-  assert.equal((await sweep({}, settings)).newPapers, 1)
-  assert.equal((await sweep({}, settings)).newPapers, 0)
+  assert.equal((await scan()).newPapers, 1)
+  assert.equal((await scan()).newPapers, 0)
   const { papers } = await loadIndex(file)
   assert.equal(Object.keys(papers).length, 3)
   for (const id of items) assert.ok(papers[paperKey('feed', id)])
