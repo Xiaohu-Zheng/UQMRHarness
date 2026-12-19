@@ -244,7 +244,7 @@ window.__ModuleLoader__.load({
       'catalog.hint': '所选会议和研讨会将监测全部公开卷次，并跟踪后续更新。OpenReview 仅收录公开录用记录。',
       'catalog.main': '主会', 'catalog.other': '其他赛道', 'catalog.workshop': '研讨会',
       'catalog.allHint': '勾选后将监测OpenReview、PMLR、CVF Open Access所有会议、研讨会的全部卷次。可在会议目录中单独选择。',
-      'presets.background': '全量来源已保存，首次扫描将在后台进行，可在监测页面查看进度。',
+      'presets.background': '来源已保存，正在后台扫描。可在监测页面查看进度。',
       'presets.title': '常用来源预设',
       'presets.openreview': 'OpenReview · 主会录用论文',
       'sources.kindConference': '会议系列 · 自动跟踪新一届',
@@ -259,8 +259,25 @@ window.__ModuleLoader__.load({
       'presets.journals': '工业与可靠性期刊', 'presets.conferences': '会议论文集', 'presets.configured': '已配置',
       'presets.add': '添加所选来源', 'presets.saved': '已保存所选来源。',
       'presets.errors': '部分来源扫描失败，可稍后重试。',
-      'presets.access': '机构访问',
-      'presets.accessHint': '监测使用公开订阅。阅读受限全文时，可通过「机构访问」在出版平台选择学校并登录。',
+      'sources.journal': '添加期刊',
+      'journal.title': '查找期刊',
+      'journal.hint': '通过 Crossref 和 OpenAlex 监测新论文，无需机构登录。',
+      'journal.placeholder': '输入期刊名称或 ISSN',
+      'journal.find': '查找',
+      'journal.looking': '查找中',
+      'journal.guide': '支持纸质版和电子版 ISSN，例如 0888-3270。添加后会自动扫描近 30 天的论文。',
+      'journal.invalid': '请检查 ISSN 校验位，或输入至少两个字符的刊名。',
+      'journal.failed': '暂时无法连接期刊目录，请稍后重试。',
+      'journal.empty': '没有匹配的期刊，请尝试完整刊名或 ISSN。',
+      'journal.matches': '显示 {count} 本期刊，请核对刊名、出版商和 ISSN。',
+      'journal.add': '添加监测',
+      'journal.wait': '等待首次扫描',
+      'journal.retry': '下次重试',
+      'journal.indexed': '已索引 {count} 篇',
+      'journal.read': '读取 {count} 条',
+      'journal.noData': '本次未取得记录，请检查渠道状态或稍后重新扫描。',
+      'sources.kindJournal': '期刊',
+      'journal.edit': '期刊按 ISSN 监测。更换期刊请重新添加。',
 
       'sources.empty': '还没有任何来源。',
       'sources.managed': '当前使用面板里自定义的来源列表。',
@@ -502,7 +519,7 @@ window.__ModuleLoader__.load({
       'catalog.hint': 'Selected series include all public editions and follow future updates. OpenReview includes public accepted papers only.',
       'catalog.main': 'Main conferences', 'catalog.other': 'Other tracks', 'catalog.workshop': 'Workshops',
       'catalog.allHint': 'Selecting a platform monitors all conferences, workshops and volumes on OpenReview, PMLR or CVF Open Access. Use the catalog to select individual series.',
-      'presets.background': 'The full-platform source was saved. The initial scan runs in the background; see the watch page for progress.',
+      'presets.background': 'Source saved. The initial scan runs in the background; see the watch page for progress.',
       'presets.title': 'Common source presets',
       'presets.openreview': 'OpenReview · Accepted papers',
       'sources.kindConference': 'Conference series · automatic updates',
@@ -517,8 +534,25 @@ window.__ModuleLoader__.load({
       'presets.journals': 'Industry and reliability journals', 'presets.conferences': 'Conference proceedings', 'presets.configured': 'Configured',
       'presets.add': 'Add selected sources', 'presets.saved': 'Selected sources saved.',
       'presets.errors': 'Some sources could not be scanned. Retry later.',
-      'presets.access': 'Institutional access',
-      'presets.accessHint': 'Monitoring uses public feeds. For restricted articles, use Institutional access to sign in through your school.',
+      'sources.journal': 'Add journal',
+      'journal.title': 'Find a journal',
+      'journal.hint': 'Monitor publications via Crossref and OpenAlex without institutional sign-in.',
+      'journal.placeholder': 'Journal title or ISSN',
+      'journal.find': 'Search',
+      'journal.looking': 'Searching',
+      'journal.guide': 'Print and electronic ISSNs are supported, e.g. 0888-3270. Adding a journal starts a 30-day scan.',
+      'journal.invalid': 'Check the ISSN or enter at least two characters of the journal title.',
+      'journal.failed': 'Journal directories unavailable. Try again later.',
+      'journal.empty': 'No matches. Try the full title or ISSN.',
+      'journal.matches': 'Showing {count} journals. Check the title, publisher and ISSN.',
+      'journal.add': 'Monitor',
+      'journal.wait': 'Awaiting initial scan',
+      'journal.retry': 'Retry next scan',
+      'journal.indexed': '{count} indexed',
+      'journal.read': '{count} read',
+      'journal.noData': 'No records retrieved. Check provider status or scan again later.',
+      'sources.kindJournal': 'Journal',
+      'journal.edit': 'Monitoring uses the ISSN. Add a new source to change journals.',
 
       'sources.empty': 'No sources yet.',
       'sources.managed': 'Using the source list managed here.',
@@ -626,10 +660,27 @@ window.__ModuleLoader__.load({
 .pw-preset-item:has(input:enabled):hover, .pw-preset-item:focus-within { border-color: var(--pw-edge); }
 .pw-preset-item:has(input:enabled:checked) { border-color: var(--pw-accent); background: var(--pw-soft); }
 .pw-preset-option:has(input:disabled) { color: var(--pw-muted); cursor: default; }
-.pw-access-link { display: inline-flex; align-items: center; gap: 3px; color: var(--pw-accent); font-size: 12px; text-decoration: none; align-self: flex-start; }
-.pw-access-link svg { width: 14px; height: 14px; }
-.pw-access-link:hover { text-decoration: underline; }
-.pw-preset-item .pw-access-link { margin: -2px 0 9px 38px; }
+.pw-journals { gap: 12px; }
+.pw-journals > * { flex: none; }
+.pw-journal-search { display: grid; gap: 14px; padding: 16px; border-radius: 16px; border: 1px solid var(--pw-edge); background: linear-gradient(115deg,var(--pw-soft),var(--pw-surface) 78%); }
+.pw-journal-heading, .pw-journal-search form, .pw-journal-row { display: flex; gap: 10px; align-items: center; }
+.pw-journal-heading strong { font-size: 15px; }
+.pw-journal-heading .pw-tile { background: var(--pw-surface); box-shadow: var(--pw-shadow); width: 40px; height: 40px; border-radius: 13px; }
+.pw-journal-search .pw-field { flex: 1; }
+.pw-journal-row { flex-direction: row; flex-wrap: wrap; transition: border-color .16s, box-shadow .16s; }
+.pw-journal-row:hover { border-color: var(--pw-edge); box-shadow: 0 4px 14px rgb(50 36 112 / 7%); }
+.pw-journal-row .pw-btn:enabled { color: var(--pw-accent); background: var(--pw-soft); border-color: transparent; }
+.pw-journal-row .pw-journal-copy { flex: 1 1 190px; }
+.pw-journal-copy { min-width: 0; display: grid; gap: 5px; overflow-wrap: anywhere; }
+.pw-journal-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.pw-journal-badges span { font-size: 11px; font-weight: 500; color: var(--pw-accent); padding: 3px 8px; background: var(--pw-soft); border-radius: 7px; font-variant-numeric: tabular-nums; }
+.pw-journal-badges .pw-journal-warning { color: var(--pw-muted); background: var(--dsw-alias-interactive-bg-hover); }
+.pw-preset-heading .pw-link-btn { margin-inline-start: auto; color: var(--pw-accent); }
+@container pw-panel (max-width: 390px) {
+  .pw-source-switch { display: grid; grid-template-columns: 1fr 1fr; }
+  .pw-journal-search { padding: 12px; }
+  .pw-journal-row .pw-btn { margin-inline-start: auto; }
+}
 .pw-preset-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 10px 15px; background: var(--pw-surface); border-top: 1px solid var(--pw-line); font-size: 12px; color: var(--pw-muted); }
 .pw-preset-footer .pw-btn { margin-inline-start: auto; }
 .pw-source-scroll .pw-src-head { flex-wrap: wrap; }
@@ -662,7 +713,7 @@ window.__ModuleLoader__.load({
 @media (hover: hover) {
   .pw-tab:hover, .pw-manage:hover { color: var(--pw-accent); }
   .pw-page :is(.pw-btn, .pw-icon-btn, .pw-link-btn):hover:not(:disabled) { background: var(--pw-soft); color: var(--pw-accent); }
-  .pw-page .pw-btn.pw-btn-primary:hover:not(:disabled) { color: var(--dsw-alias-label-primary-foreground); background: var(--dsw-static-deepseek-600); box-shadow: 0 4px 10px rgb(78 52 147 / 22%); }
+  .pw-page .pw-btn.pw-btn-primary:hover:not(:disabled) { color: var(--dsw-alias-label-primary-foreground); background: var(--dsw-static-deepseek-600, var(--dsw-alias-button-primary-fill)); box-shadow: 0 4px 10px rgb(78 52 147 / 22%); }
   .pw-card:hover { border-color: var(--pw-edge); box-shadow: 0 5px 16px rgb(44 32 84 / 9%); }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -2265,7 +2316,7 @@ window.__ModuleLoader__.load({
       })
 
       const body = view === 'sources'
-        ? h(SourceManager, { t, sources, onReload: loadSources, onReset: resetSources, writeSources, sessions: props.sessions })
+        ? h(SourceManager, { t, sources, records: state.data?.sources, onReload: async () => { await Promise.all([loadSources(), load()]) }, onReset: resetSources, writeSources, sessions: props.sessions })
         : view === 'pending'
           ? h(PendingArchive, {
             t,
@@ -2923,6 +2974,63 @@ window.__ModuleLoader__.load({
               }))))))
     }
 
+    function JournalFinder({ t, pending, isConfigured, onAdd }) {
+      const [query, setQuery] = React.useState('')
+      const [result, setResult] = React.useState(null)
+      const [busy, setBusy] = React.useState(false)
+      const search = async event => {
+        event.preventDefault()
+        if (busy || !query.trim()) return
+        setBusy(true)
+        setResult(null)
+        try {
+          setResult(await requestJson(routeUrl('journals?q=' + encodeURIComponent(query.trim()))))
+        } catch {
+          setResult({ items: [], failed: true })
+        } finally {
+          setBusy(false)
+        }
+      }
+      const message = !result ? '' : result.invalid ? 'journal.invalid'
+        : result.failed || result.errors?.length === 2 ? 'journal.failed'
+        : !result.items.length ? 'journal.empty' : 'journal.matches'
+      return h('section', { className: 'pw-source-scroll pw-stack pw-journals' },
+        h('div', { className: 'pw-journal-search' },
+          h('div', { className: 'pw-journal-heading' },
+            h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconLibrary)),
+            h('div', null, h('strong', null, t('journal.title')), h('div', { className: 'pw-hint' }, t('journal.hint')))),
+          h('form', { onSubmit: search },
+            h('div', { className: 'pw-field' }, h(IconSearch),
+              h('input', { type: 'search', className: 'pw-input', autoFocus: true, maxLength: 160,
+                disabled: busy, value: query, placeholder: t('journal.placeholder'), 'aria-label': t('journal.placeholder'),
+                onChange: e => { setQuery(e.target.value); setResult(null) } })),
+            h('button', { type: 'submit', className: 'pw-btn pw-btn-primary', disabled: !query.trim() || busy },
+              busy && h('span', { className: 'pw-spin' }), t(busy ? 'journal.looking' : 'journal.find')))),
+        h('div', { className: 'pw-hint', role: 'status' },
+          result ? fill(t(message), { count: result.items.length }) : t(busy ? 'journal.looking' : 'journal.guide'),
+          result?.errors?.length ? ' · ' + result.errors.join(' · ') : ''),
+        result?.items.map(({ entry, publisher, providers }) => {
+          const configured = isConfigured(entry)
+          return h('article', { key: entry.id, className: 'pw-src-card pw-journal-row' },
+            h('div', { className: 'pw-journal-copy' },
+              h('strong', null, entry.title),
+              h('div', { className: 'pw-hint' }, [publisher, 'ISSN ' + entry.issns.join(' / ')].filter(Boolean).join(' · ')),
+              h('div', { className: 'pw-journal-badges' }, providers.map(name => h('span', { key: name }, name)))),
+            h('button', { type: 'button', className: 'pw-btn', disabled: configured || pending, onClick: () => onAdd(entry) },
+              !configured && h(IconPlus), t(configured ? 'presets.configured' : 'journal.add')))
+        }))
+    }
+
+    function JournalStatus({ t, source, record }) {
+      return h('div', { className: 'pw-journal-copy' },
+        h('div', { className: 'pw-hint' }, 'ISSN ' + source.issns.join(' / '),
+          record?.statuses ? ' · ' + fill(t('journal.indexed'), { count: record.items }) : ' · ' + t('journal.wait')),
+        record?.statuses && h('div', { className: 'pw-journal-badges' },
+          record.statuses.map(p => h('span', { key: p.name, className: p.error ? 'pw-journal-warning' : '' },
+            p.name + ' · ' + (p.error ? t('journal.retry') + ' (' + p.error + ')' : fill(t('journal.read'), { count: p.count }))))),
+        record?.statuses?.every(p => p.error || !p.count) && h('div', { className: 'pw-hint' }, t('journal.noData')))
+    }
+
     /**
      * The source-management view: the current list, a form to add or edit one
      * site, and an assistant box that hands a free-text request to the
@@ -2930,7 +3038,7 @@ window.__ModuleLoader__.load({
      * @param props - copy, loaded sources, the write paths, and the sessions service.
      * @returns the view element.
      */
-    function SourceManager({ t, sources, onReload, onReset, writeSources, sessions }) {
+    function SourceManager({ t, sources, records, onReload, onReset, writeSources, sessions }) {
       const emptyDraft = { kind: 'feed', url: '', id: '', title: '', hrefPattern: '', keywords: '' }
       const [draft, setDraft] = React.useState(emptyDraft)
       const [editing, setEditing] = React.useState(null)
@@ -2991,6 +3099,7 @@ window.__ModuleLoader__.load({
       /** One raw entry composed from the draft, keeping PMLR window fields. */
       const draftEntry = () => ({
         kind: draft.kind,
+        ...(draft.kind === 'journal' ? { issn: editing.issn, issns: editing.issns } : {}),
         url: draft.url.trim(),
         ...draft.id.trim().length > 0 ? { id: draft.id.trim() } : {},
         ...draft.title.trim().length > 0 ? { title: draft.title.trim() } : {},
@@ -3052,21 +3161,23 @@ window.__ModuleLoader__.load({
       }, [draft, editing, onReload, pending, sources, t, writeSources])
 
       const isConfigured = entry => sources.data.raw.some(source =>
-        source.id === entry.id || (!['cvf', 'review-catalog'].includes(entry.kind) && !['cvf', 'review-catalog'].includes(source.kind)
+        source.id === entry.id || source.issns?.some(n => entry.issns?.includes(n)) || (!['cvf', 'review-catalog'].includes(entry.kind) && !['cvf', 'review-catalog'].includes(source.kind)
           && !entry.seriesKey && !source.seriesKey && !entry.venueTemplate && !source.venueTemplate
           && source.url.replace(/\/+$/, '') === entry.url.replace(/\/+$/, '')))
 
-      const addPresets = async () => {
+      const addPresets = async (journal) => {
         if (pending || sources.phase !== 'ready') return
         const current = sources.data.raw
-        const entries = chosen.map(({ entry }) => entry)
+        const entries = journal ? [journal] : chosen.map(({ entry }) => entry)
         if (!entries.length) return
         setPending(true)
         setNotice(null)
         try {
-          const result = await writeSources([...current, ...entries])
-          setSelectedPresets([])
-          setNotice(result.sweep?.pending
+          // Scan a newly added journal before potentially long conference catalogs.
+          const result = await writeSources(journal ? [journal, ...current] : [...current, ...entries])
+          if (journal) setSection('active')
+          else setSelectedPresets([])
+          setNotice(result.sweep?.pending && !journal
             ? { tone: 'note', text: t('presets.background') }
             : result.sweep?.errors?.length
             ? { tone: 'error', text: t('presets.saved') + ' ' + t('presets.errors') + ' ' + result.sweep.errors.join(' · ') }
@@ -3166,12 +3277,7 @@ window.__ModuleLoader__.load({
         category, items: catalogItems.filter(p => catalogCategory(p) === category),
       })).filter(group => group.items.length)
       const chosen = presets.filter(({ entry }) => selectedPresets.includes(entry.id) && !isConfigured(entry))
-      const accessLink = url => url && h('a', {
-        className: 'pw-access-link', href: url, target: '_blank', rel: 'noreferrer',
-        title: t('presets.accessHint'),
-      }, t('presets.access'), h(IconExternal))
-
-      const presetCard = ({ entry, accessUrl, label = entry.title, provider = 'RSS' }) => {
+      const presetCard = ({ entry, label = entry.title, provider = 'RSS' }) => {
         const configured = isConfigured(entry)
         return h('div', { key: entry.id, className: 'pw-preset-item' },
           h('label', { className: 'pw-preset-option', title: entry.url },
@@ -3186,13 +3292,12 @@ window.__ModuleLoader__.load({
             h('span', { className: 'pw-preset-copy' },
               h('span', { className: 'pw-preset-meta' }, provider,
                 configured && h('span', { className: 'pw-preset-status' }, t('presets.configured'))),
-              label)),
-          accessLink(accessUrl))
+              label)))
       }
 
       return h('div', { className: 'pw-source-manager' },
         h('div', { className: 'pw-source-switch', role: 'group', 'aria-label': t('sources.title') },
-          [['presets', IconLibrary], ['active', IconSliders], ['custom', IconPlus]].map(([key, Icon]) =>
+          [['presets', IconLibrary], ['journal', IconSearch], ['active', IconSliders], ['custom', IconPlus]].map(([key, Icon]) =>
             h('button', {
               key, type: 'button', 'aria-pressed': section === key, disabled: pending,
               onClick: () => { setSection(key); setNotice(null) },
@@ -3202,17 +3307,18 @@ window.__ModuleLoader__.load({
           className: notice.tone === 'error' ? 'pw-notice pw-notice-error' : 'pw-notice',
           role: notice.tone === 'error' ? 'alert' : 'status',
         }, notice.text),
+        section === 'journal' && h(JournalFinder, { t, pending, isConfigured, onAdd: addPresets }),
         h('section', { className: 'pw-presets', hidden: section !== 'presets', 'aria-label': t('presets.title') },
           h('div', { className: 'pw-source-scroll' },
             h('div', { className: 'pw-hint' }, t('presets.hint')),
             ['learning', 'statistics', 'engineering', 'journals', 'applications', 'conferences', ...catalog ? [] : ['openreview']].map(group => {
               const items = presets.filter(p => p.group === group)
               return items.length > 0 && h('div', { key: group, className: 'pw-preset-group' },
-                h('h3', { className: 'pw-preset-heading' }, t('presets.' + group)),
+                h('h3', { className: 'pw-preset-heading' }, t('presets.' + group),
+                  group === 'journals' && h('button', { type: 'button', className: 'pw-link-btn', onClick: () => { setSection('journal'); setNotice(null) } }, h(IconPlus), t('sources.journal'))),
                 h('div', { className: items.length % 3 === 0 ? 'pw-preset-options' : 'pw-preset-options pw-preset-pairs' }, items.map(presetCard)),
                 group === 'conferences' && h('div', { className: 'pw-hint' }, t('catalog.allHint')),
-                group === 'openreview' && h('div', { className: 'pw-hint' }, t('sources.reviewHint')),
-                items.some(p => p.accessUrl) && h('div', { className: 'pw-hint' }, t('presets.accessHint')))
+                group === 'openreview' && h('div', { className: 'pw-hint' }, t('sources.reviewHint')))
             }),
             catalog && h('div', { className: 'pw-preset-group' },
               h('h3', { className: 'pw-preset-heading' }, t('catalog.title')),
@@ -3251,12 +3357,12 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'pw-list' },
               list.map((source) => h('div', { key: source.id, className: 'pw-src-card' },
                 h('div', { className: 'pw-src-head' },
-                  h('span', { className: 'pw-tile', 'aria-hidden': true }, h(IconSliders)),
+                  h('span', { className: 'pw-tile', 'aria-hidden': true }, h(source.kind === 'journal' ? IconLibrary : IconSliders)),
                   h('div', { className: 'pw-src-name' }, source.title),
                   h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => startEdit(source) }, t('action.edit')),
                   h('button', { type: 'button', className: 'pw-btn', disabled: pending, onClick: () => { void onRemove(source.id) } }, t('action.remove'))),
-                h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
-                accessLink(presets.find(p => p.entry.url === source.url)?.accessUrl),
+                source.kind === 'journal' ? h(JournalStatus, { t, source, record: records?.find(r => r.id === source.id) })
+                  : h('div', { className: 'pw-src-url' }, `${source.kind} · ${source.id} · ${source.url}`),
                 Array.isArray(source.keywords) && source.keywords.length > 0
                   ? h('div', { className: 'pw-src-url' }, `${t('sources.keywords')}: ${source.keywords.join(', ')}`)
                   : null)))),
@@ -3265,20 +3371,22 @@ window.__ModuleLoader__.load({
             h('div', { className: 'pw-form-title' }, t(editingTitle ? 'sources.editTitle' : 'sources.addTitle')),
             h('div', { className: 'pw-form-row' },
               h('label', { className: 'pw-label' }, t('sources.kind')),
-              h('select', { value: draft.kind, onChange: set('kind'), disabled: ['conference', 'cvf', 'review-catalog'].includes(draft.kind) },
+              h('select', { value: draft.kind, onChange: set('kind'), disabled: ['journal', 'conference', 'cvf', 'review-catalog'].includes(draft.kind) },
+                draft.kind === 'journal' && h('option', { value: 'journal' }, t('sources.kindJournal')),
                 ['conference', 'cvf', 'review-catalog'].includes(draft.kind) && h('option', { value: draft.kind }, t('sources.kindConference')),
                 h('option', { value: 'feed' }, t('sources.kindFeed')),
                 h('option', { value: 'listing' }, t('sources.kindListing')),
                 h('option', { value: 'pmlr' }, t('sources.kindPmlr'))),
               h('div', { className: 'pw-hint' }, t({
-                feed: 'sources.kindFeedHint',
+                journal: 'journal.edit', feed: 'sources.kindFeedHint',
                 conference: 'sources.kindConferenceHint',
                 listing: 'sources.kindListingHint',
                 pmlr: 'sources.kindPmlrHint', cvf: 'sources.kindConferenceHint', 'review-catalog': 'sources.kindConferenceHint',
               }[draft.kind]))),
             h('div', { className: 'pw-form-row' },
-              h('label', { className: 'pw-label' }, t('sources.url')),
-              h('input', { type: 'url', value: draft.url, readOnly: ['conference', 'cvf', 'review-catalog'].includes(draft.kind), placeholder: t('sources.urlHint'), onChange: set('url') })),
+              h('label', { className: 'pw-label' }, draft.kind === 'journal' ? 'ISSN' : t('sources.url')),
+              draft.kind === 'journal' ? h('input', { readOnly: true, value: editing.issns.join(' / ') })
+                : h('input', { type: 'url', value: draft.url, readOnly: ['conference', 'cvf', 'review-catalog'].includes(draft.kind), placeholder: t('sources.urlHint'), onChange: set('url') })),
             draft.kind === 'listing'
               ? h('div', { className: 'pw-form-row' },
                 h('label', { className: 'pw-label' }, t('sources.hrefPattern')),

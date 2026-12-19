@@ -144,6 +144,7 @@ function normalizeSourceRecord(id, record) {
     lastCheckAt: typeof record?.lastCheckAt === 'string' ? record.lastCheckAt : null,
     lastError: typeof record?.lastError === 'string' ? record.lastError : null,
     documents,
+    ...(Array.isArray(record?.statuses) ? { statuses: record.statuses } : {}),
     volumes,
     itemCount: Number.isFinite(record?.itemCount) ? Math.trunc(record.itemCount) : 0,
   }

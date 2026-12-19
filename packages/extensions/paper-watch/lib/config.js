@@ -12,50 +12,7 @@ import { DEFAULT_MAX_EVENTS } from './watch.js'
 /** Longest accepted sweep interval: a year. */
 const MAX_INTERVAL_MINUTES = 525_600
 
-/**
- * Project normalized sources back to the raw rows a config override stores.
- *
- * The panel edits the source list, and a saved override must be readable by the
- * same normalizer that reads the YAML patch: regular expressions become their
- * source text so the value stays plain JSON.
- * @param sources - normalized source descriptions.
- * @returns raw config entries.
- */
-export function rawSources(sources) {
-  return sources.map((source) => {
-    if (source.kind === 'pmlr') {
-      return {
-        id: source.id,
-        kind: 'pmlr',
-        title: source.title,
-        url: source.url,
-        recentVolumes: source.recentVolumes,
-        ...source.volumes.length > 0 ? { volumes: source.volumes } : {},
-        ...source.keywords.length > 0 ? { keywords: source.keywords } : {},
-      }
-    }
-    if (source.kind === 'listing') {
-      return {
-        id: source.id,
-        kind: 'listing',
-        title: source.title,
-        url: source.url,
-        hrefPattern: source.hrefPattern.source,
-        ...source.titlePattern === null ? {} : { titlePattern: source.titlePattern.source },
-        ...source.keywords.length > 0 ? { keywords: source.keywords } : {},
-        maxItems: source.maxItems,
-      }
-    }
-    return {
-      id: source.id,
-      kind: 'feed',
-      title: source.title,
-      url: source.url,
-      ...source.keywords.length > 0 ? { keywords: source.keywords } : {},
-      maxItems: source.maxItems,
-    }
-  })
-}
+export { rawSources } from './user-sources.js'
 
 /**
  * Read the row's configuration, applying defaults and validating sources.

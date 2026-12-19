@@ -314,6 +314,7 @@ seed({
   },
 })
 const sourcesText = JSON.stringify(expand(renderBody()))
+if (!sourcesText.includes(t('sources.journal')) || sourcesText.includes('pw-access-link')) throw new Error('journal manager entry missing or obsolete sign-in link')
 if (!sourcesText.includes(t('sources.title'))) throw new Error('source manager title missing')
 if (!sourcesText.includes('https://example.org/feed.xml')) throw new Error('source row missing its URL')
 if (!sourcesText.includes(t('action.add'))) throw new Error('add control missing')

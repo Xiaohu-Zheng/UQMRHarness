@@ -14,6 +14,7 @@
  *    which hrefs count with a regular expression.
  */
 
+import { journalSource, readJournal } from './journals.js'
 import { readConference, readReviewCatalog } from './conferences.js'
 import { cvfUrl, readCvf } from './cvf.js'
 import { CONFERENCES } from './source-presets.js'
@@ -66,6 +67,9 @@ export function normalizeSource(raw, defaults, index) {
   const id = typeof entry.id === 'string' && entry.id.trim().length > 0
     ? entry.id.trim().replace(/[^A-Za-z0-9_.-]/g, '-')
     : `source-${index + 1}`
+
+  const journal = journalSource(entry, id, keywords)
+  if (journal) return journal
 
   // Preserve the old preset's source id and paper URLs so its existing
   // index, history, library references and baseline continue to match.
@@ -318,6 +322,7 @@ function publishedOn(text) {
  */
 export async function readSource(source, documents, options = {}) {
   const { signal, knownVolumes = [], onProgress } = options
+  if (source.kind === 'journal') return readJournal(source, documents, options)
   if (source.kind === 'conference') return readConference(source, documents, options)
   if (source.kind === 'cvf') return readCvf(source, documents, options)
   if (source.kind === 'review-catalog') return readReviewCatalog(source, documents, options)

@@ -9,6 +9,7 @@
 import { fetchVolumeAbstracts, mergeAbstracts } from './abstracts.js'
 import { loadIndex, loadState, saveIndex, saveState, indexPaper, paperKey, stateFile } from './store.js'
 import { dayKey, publicationDate, recordEvents } from './history.js'
+import { mergeJournalItems } from './journals.js'
 import { matchesKeywords, readSource } from './sources.js'
 
 /** Default ceiling on retained update events. */
@@ -137,14 +138,20 @@ export async function sweep(ctx, config, options = {}) {
     if (signal?.aborted) throw signal.reason ?? new Error('aborted')
     const previous = state.sources[source.id]
     const baseline = !previous?.publishedThrough
-    const since = previous?.publishedThrough ?? dayKey(started, -29)
+    const recentStart = dayKey(started, -29)
+    const lastDay = previous?.publishedThrough ?? recentStart
+    const since = source.kind === 'journal' && lastDay > recentStart ? recentStart : lastDay
+    // A recovered provider may finish an older window after the other databases advanced.
+    const notifySince = source.kind === 'journal'
+      ? (previous?.statuses ?? []).reduce((day, p) => p.name !== 'RSS' && p.retryFrom && p.retryFrom < day ? p.retryFrom : day, since)
+      : since
 
     let result
     try {
       // A PMLR source reuses the volume list from the last sweep: the site index
       // may answer 304 while individual volume pages still change.
       result = await readSource(source, previous?.documents ?? {}, {
-        signal,
+        signal, since, today, fetcher: options.fetcher, previousStatuses: previous?.statuses,
         knownVolumes: previous?.volumes ?? [],
         onProgress: report,
       })
@@ -156,6 +163,9 @@ export async function sweep(ctx, config, options = {}) {
     if (signal?.aborted) throw signal.reason ?? new Error('aborted')
     report({ phase: 'indexing' })
     const checkedAt = new Date().toISOString()
+    if (source.kind === 'journal' && result.items) {
+      result.items = mergeJournalItems(Object.values(papers).filter(p => p.sourceId === source.id), result.items)
+    }
     const tracks = repairVolumeCounts(papers, source.id, result.tracks ?? previous?.volumes ?? [])
     // A source that reports its containers (PMLR) knows its total as the sum of
     // the per-container counts, including containers this sweep revalidated with a
@@ -172,7 +182,8 @@ export async function sweep(ctx, config, options = {}) {
       title: source.title,
       url: source.url,
       baselineAt: previous?.baselineAt ?? (result.items !== null ? checkedAt : null),
-      publishedThrough: result.errors.length ? previous?.publishedThrough ?? null : today,
+      publishedThrough: result.errors.length && (!result.statuses || result.items === null) ? previous?.publishedThrough ?? null : today,
+      ...(result.statuses ? { statuses: result.statuses } : {}),
       lastCheckAt: checkedAt,
       lastError: result.errors.length === 0 ? null : result.errors.join('; '),
       documents: result.documents,
@@ -186,7 +197,7 @@ export async function sweep(ctx, config, options = {}) {
       for (const item of result.items) indexPaper(papers, source.id, item, checkedAt)
       summary.indexed += result.items.length
     }
-    if (record.itemCount === 0 || ['conference', 'cvf', 'review-catalog'].includes(source.kind)) {
+    if (record.itemCount === 0 || ['journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) {
       record.itemCount = indexedCount(papers, source.id)
     }
     const stats = {
@@ -197,7 +208,7 @@ export async function sweep(ctx, config, options = {}) {
     summary.sources.push(stats)
     // A partial read may include new papers, but must not advance the date
     // past a failed volume. Revisit the same window on recovery.
-    if (result.items !== null || !result.errors.length) windows.set(source.id, { source, since, stats })
+    if (result.items !== null || !result.errors.length) windows.set(source.id, { source, since: notifySince, stats })
   }
 
   options.onProgress?.({ phase: 'saving', sourceCount })

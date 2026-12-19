@@ -21,6 +21,7 @@
  */
 
 import { normalizeConfig } from './lib/config.js'
+import { findJournals } from './lib/journals.js'
 import { SOURCE_PRESETS } from './lib/source-presets.js'
 import { cachedCatalog, getCatalog } from './lib/catalog.js'
 import { searchMode, searchPapers } from './lib/search.js'
@@ -154,6 +155,7 @@ function publicState(state, settings, options = {}) {
       keywords: source.keywords,
       baselineAt: record?.baselineAt ?? null,
       lastCheckAt: record?.lastCheckAt ?? null,
+      ...(record?.statuses ? { statuses: record.statuses } : {}),
       lastError: record?.lastError ?? null,
       items: record?.itemCount ?? 0,
     }
@@ -209,6 +211,7 @@ async function resetChangedBaselines(file, before, after) {
     const contentChanged = old === undefined
       || old.kind !== source.kind
       || old.url !== source.url
+      || old.issn !== source.issn
       || (old.hrefPattern?.source ?? null) !== (source.hrefPattern?.source ?? null)
       || (old.recentVolumes ?? null) !== (source.recentVolumes ?? null)
       || (old.seriesKey ?? null) !== (source.seriesKey ?? null)
@@ -362,8 +365,8 @@ export function apply(ctx, config) {
     const reset = await resetChangedBaselines(file, previous.sources, validated.sources)
     // Platform-wide catalogs can contain thousands of editions. Save immediately
     // and let the shared progress view report the background scan.
-    if (validated.sources.some(source => added.includes(source.id)
-      && (source.kind === 'review-catalog' || (source.kind === 'cvf' && !source.cvfSeries)))) {
+    if (validated.sources.some(source => (added.includes(source.id) || reset.includes(source.id))
+      && (source.kind === 'journal' || source.kind === 'review-catalog' || (source.kind === 'cvf' && !source.cvfSeries)))) {
       void Promise.resolve(running).catch(() => {}).then(() => runSweep())
         .catch(error => ctx.logger?.warn?.('paper-watch: background scan failed: ' + String(error)))
       return { sources: validated.sources, added, reset, sweep: { newPapers: 0, errors: [], pending: true } }
@@ -1203,6 +1206,11 @@ export function apply(ctx, config) {
         sendJson(res, 502, { error: String(error.message ?? error) })
       }
     })
+    registerRoute('exact', '/paper-watch/journals', async (req, res) => {
+      if (req.method !== 'GET') return sendJson(res, 405, { error: 'method-not-allowed' })
+      const query = new URL(req.url, 'http://localhost').searchParams.get('q')
+      sendJson(res, 200, await findJournals(query))
+    }, 'paper-watch: public journal lookup')
     registerRoute('exact', ROUTE_SOURCES, async (req, res) => {
       try {
         // GET lists the effective sources plus the raw entries the panel edits;
@@ -1219,6 +1227,7 @@ export function apply(ctx, config) {
               title: source.title,
               url: source.url,
               keywords: source.keywords,
+              ...(source.issn ? { issn: source.issn, issns: source.issns } : {}),
               ...source.kind !== 'pmlr' ? { maxItems: source.maxItems } : {},
               ...source.kind === 'pmlr' ? { recentVolumes: source.recentVolumes, volumes: source.volumes, ...source.seriesKey ? { seriesKey: source.seriesKey } : {} } : {},
               ...source.venueTemplate ? { venueTemplate: source.venueTemplate } : {},

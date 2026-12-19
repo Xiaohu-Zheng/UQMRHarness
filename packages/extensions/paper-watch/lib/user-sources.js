@@ -48,6 +48,10 @@ export function validateSources(entries, defaults) {
       problems.push(`${normalized.source.id}: 重复的来源 id（duplicate source id）`)
       return
     }
+    if (normalized.source.issns && sources.some(s => s.issns?.some(n => normalized.source.issns.includes(n)))) {
+      problems.push(normalized.source.issn + ' · 已添加该期刊 (journal already monitored)')
+      return
+    }
     sources.push(normalized.source)
   })
   if (problems.length > 0) return { error: problems.join('; ') }
@@ -61,7 +65,7 @@ export function validateSources(entries, defaults) {
  */
 export function rawSources(sources) {
   return sources.map((source) => {
-    if (['conference', 'cvf', 'review-catalog'].includes(source.kind)) return { ...source }
+    if (['journal', 'conference', 'cvf', 'review-catalog'].includes(source.kind)) return { ...source }
     if (source.kind === 'pmlr') {
       return {
         id: source.id,

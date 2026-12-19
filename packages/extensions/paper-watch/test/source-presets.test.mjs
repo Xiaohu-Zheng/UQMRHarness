@@ -16,9 +16,9 @@ test('every preset is a valid, unique source configuration', () => {
     ids.add(entry.id)
     urls.add(entry.url)
     assert.equal(new URL(entry.url).protocol, 'https:')
-    if (preset.accessUrl) assert.equal(new URL(preset.accessUrl).protocol, 'https:')
+    if (preset.group === 'journals') assert.equal(result.source.issns.length, 2)
   }
-  assert.equal(SOURCE_PRESETS.filter(p => p.accessUrl).length, 3)
+  assert.equal(SOURCE_PRESETS.filter(p => p.entry.kind === 'journal').length, 3)
 })
 
 test('conference readers are restricted to known catalogs', () => {
